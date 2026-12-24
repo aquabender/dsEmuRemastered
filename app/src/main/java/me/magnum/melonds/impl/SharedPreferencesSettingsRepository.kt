@@ -370,7 +370,7 @@ class SharedPreferencesSettingsRepository(
     }
 
     override fun saveNextToRomFile(): Boolean {
-        return preferences.getBoolean("use_rom_dir", true)
+        return preferences.getBoolean("use_rom_dir", false)
     }
 
     override fun getSaveFileDirectory(): Uri? {
@@ -379,22 +379,13 @@ class SharedPreferencesSettingsRepository(
     }
 
     override fun getSaveFileDirectory(rom: Rom): Uri {
-        return if (!saveNextToRomFile() && getSaveFileDirectory() != null) {
-            getSaveFileDirectory()!!
-        } else {
-            if (rom.parentTreeUri != null) {
-                getRomParentDirectory(rom)
-            } else {
-                // We don't know the ROM's directory, so we can't save next to it. Put save file in an app folder
-                val externalFilesDir = context.getExternalFilesDir(null)
-                val saveFileDirectory = File(externalFilesDir, "saves")
-                if (!saveFileDirectory.isDirectory && !saveFileDirectory.mkdirs()) {
-                    throw Exception("Could not create internal save directory")
-                }
+        if (saveNextToRomFile() && rom.parentTreeUri != null) return getRomParentDirectory(rom)
+        if (!saveNextToRomFile()) getSaveFileDirectory()?.let { return it }
 
-                Uri.fromFile(saveFileDirectory)
-            }
-        }
+        // Never fall back to a shared ROM folder unless the user opted in.
+        val directory = File(context.getExternalFilesDir(null) ?: context.filesDir, "saves")
+        check(directory.isDirectory || directory.mkdirs()) { "Could not create Twinleaf save directory" }
+        return Uri.fromFile(directory)
     }
 
     override fun getSaveStateLocation(rom: Rom): SaveStateLocation {

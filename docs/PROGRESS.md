@@ -20,3 +20,9 @@ Next work covers identity, save isolation, physical assignment, touch release, t
 ## Original homebrew
 
 Built tools/panel-test with NDK clang for ARM7 and ARM9. Only source and instructions are tracked. Runtime checks follow the app build.
+
+## Coexistence
+
+Changed app/build.gradle.kts, launcher resources, manifest and save preferences. Debug ID io.github.aquabender.twinleaf.dev. JNI namespace retained. App-specific saves by default. The startup authority, launcher actions and ROM shortcuts already derive from the package.
+
+Baseline assembleGitHubProdDebug passed for all three ABIs. Retained a local comparison APK outside Git.
