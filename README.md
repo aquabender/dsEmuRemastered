@@ -1,62 +1,35 @@
-# melonDS Android port
-Android port of [melonDS](https://melonds.kuribo64.net/), a DS and DSi emulator.
+# Twinleaf DS
 
-[<img src="https://play.google.com/intl/en_us/badges/static/images/badges/en_badge_web_generic.png" alt="Get it on Google Play" height="80">](https://play.google.com/store/apps/details?id=me.magnum.melonds&pcampaignid=pcampaignidMKT-Other-global-all-co-prtnr-py-PartBadge-Mar2515-1)[<img src="https://raw.githubusercontent.com/Kunzisoft/Github-badge/main/get-it-on-github.png" alt="Get it on GitHub" height="80">](https://github.com/rafaelvcaetano/melonDS-android/releases/latest)
+An Android 13 handheld fork of [melonDS Android 2.0.1](UPSTREAM.md). It keeps the upstream native core, JNI namespace, emulator clock, audio, library and storage picker. The Thor Dual preset adds independent physical display assignment, shared-frame rendering on two panels, configurable scaling and stylus handling. See [progress](docs/PROGRESS.md) and the [test report](docs/TESTS.md).
 
-|Rom List|Dark Theme|Pocket Physics|Layout Editor|
-|---|---|---|---|
-|![Screenshot 1](./.github/images/screenshot_mobile0.png)|![Screenshot 2](./.github/images/screenshot_mobile1.png)|![Screenshot 3](./.github/images/screenshot_mobile2.png)|![Screenshot 4](./.github/images/screenshot_mobile3.png)|
+## Build and install
 
-# Missing Features
-*  Local Multiplayer
-*  DSi SD card support
-*  Customizable button skins
-*  More display filters
+Use JDK 21, Android SDK 36, Android build tools 36.0.0, NDK 28.0.13004108 and CMake 3.22.1. Set JAVA_HOME and ANDROID_HOME. This workspace has both under the parent directory.
 
-# Performance
-Performance is solid on 64 bit devices with thread rendering and JIT enabled, and should run at full speed on flagship devices. Performance on older devices, specially
-32 bit devices, is very poor due to the lack of JIT support.
+```powershell
+# From TwinleafDS in this Windows workspace
+$env:JAVA_HOME = (Get-Item ../jdk-21*).FullName
+$env:ANDROID_HOME = (Get-Item ../sdk).FullName
+$env:GRADLE_USER_HOME = (Get-Item ../gradle-cache).FullName
+git submodule update --init --recursive
+.\gradlew.bat --max-workers=4 :app:assembleGitHubProdDebug :app:testGitHubProdDebugUnitTest
+& "$env:ANDROID_HOME/platform-tools/adb.exe" install -r app/build/outputs/apk/gitHubProd/debug/app-gitHub-prod-debug.apk
+```
 
-# Integration with third-party frontends
-It's possible to launch melonDS from third part frontends. For that, you will need to have the ROMs you want to launch already scanned by melonDS. Then, you can configure your
-third-party frontend with the following configuration:
-*  Package name: `me.magnum.melonds`
-*  Activity name: `me.magnum.melonds.ui.emulator.EmulatorActivity`
-*  Parameters (choose one):
-    * Intent data (preferred) - a URI of the NDS ROM (ZIP and 7z files are supported). Ensure [read permission is granted](https://developer.android.com/reference/android/content/Intent#FLAG_GRANT_READ_URI_PERMISSION)
-    * `uri` (deprecated) - a string with the [SAF](https://developer.android.com/guide/topics/providers/create-document-provider) URI of the NDS ROM (ZIP and 7z files are supported)
-    * `PATH` (deprecated) - a string with the absolute path to the NDS ROM (ZIP and 7z files are supported)
+On Linux or macOS use your SDK and JDK paths and `./gradlew`. For an offline install copy the APK to the Thor, open it in Files and approve installation when prompted. The debug package is `io.github.aquabender.twinleaf.dev`. Use the same signing key to update in place.
 
-### Pegasus metadata files
-* [melonds.metadata.txt](./.github/pegasus/melonds.metadata.txt) 
-* [melonds-nightly.metadata.txt](./.github/pegasus/melonds-nightly.metadata.txt) 
+## Play
 
-### Info regarding save files
-When launching ROMs from third-party frontends, if melonDS hasn't scanned that particular ROM previously, it won't be able to create the save file next to the ROM file if the
-option "Save next to ROM file" is enabled in the settings or the save file directory is not set. Instead, melonDS will create a save file in
-`Android/data/me.magnum.melonds/files/saves`
+1. Open **Twinleaf DS**. Choose **Set ROM directory**, select a dedicated folder of your own software and grant access. Select a game. An [original test program](tools/panel-test/README.md) is included as source.
+2. On Thor the physical upper LCD should show the DS top, regardless of launch panel. For unknown displays choose which symbol is above the other. The triangle identifies the host. Only the LCD with touch content accepts the stylus.
+3. **R3** swaps the images. **L3**, Mode or Android Back opens pause. In **Thor Dual**, choose **Assign displays** to correct the panel order, **Auto** to forget the assignment or **Single screen** to stack the LCDs. Toggle integer scaling or multi-finger averaging here. To restore Classic select Auto, confirm the panels if asked, then swap once if the grid is above the cursor.
+4. D-pad and left stick move. The east, south, north and west buttons map to DS A, B, X and Y with Android standard button positions. L1/R1, Start and Select map directly. Remap keys under controller settings if the system swaps labels or intercepts Mode. Thor Dual keeps both images clear of virtual buttons.
+5. Save in-game and exit cleanly through pause. Default save RAM and states use the package's external files directory under `Android/data/io.github.aquabender.twinleaf.dev/files/saves`. Back up before uninstalling. Avoid sharing folders with upstream or importing states from different builds. Equal ROM filenames can collide in the same save folder. Select a separate directory in save settings if needed.
 
-# Nightly Builds
+## Troubleshooting
 
-To have access to the latest changes, you can install nightly builds that you can find [here](https://github.com/rafaelvcaetano/melonDS-android/releases/tag/nightly-release).
+The debug **Twinleaf · Panel test** launcher runs without a ROM. A swaps, X assigns, and the same controls are available at the top of the host. Its frame numbers count diagnostic ticks. To troubleshoot a missing LCD, turn on both displays, reopen the app and use Assign displays. If Android refuses the window, both images remain on the host. Reconnect or use Auto to retry. A virtual overlay cannot verify a physical touchscreen or panel latency.
 
-Be aware that these builds can contain more bugs than usual and you may need to clear your app data to get it to work properly after updates.
+## Source and attribution
 
-# Building
-To build the project you will need Android SDK, NDK and CMake.
-
-## Build steps:
-1.  Clone the project, including submodules with:
-    
-    `git clone --recurse-submodules https://github.com/rafaelvcaetano/melonDS-android.git`
-2.  Install the Android SDK, NDK and CMake
-3.  Build with:
-    1.  Unix: `./gradlew :app:assembleGitHubProdDebug`
-    2.  Windows: `gradlew.bat :app:assembleGitHubProdDebug`
-4.  The generated APK can be found at `app/gitHubProd/debug`
-
-If you want to create a release build, you will need to modify your `local.properties` file to include the following fields:  
-*  `MELONDS_KEYSTORE=<path_to_your_keystore>`
-*  `MELONDS_KEYSTORE_PASSWORD=<keystore_password>`
-*  `MELONDS_KEY_ALIAS=<name_of_your_key_alias>`
-*  `MELONDS_KEY_PASSWORD=<key_alias_password>`
+Keep the [license](LICENSE), [upstream credits](UPSTREAM.md) and submodule notices with the project. For any distributed build, supply the exact fork revision, source of all pinned submodules including nested ones, local modifications and these build instructions alongside the APK. Check the revision with `git rev-parse HEAD` and `git submodule status --recursive`. Build from that checkout with the task above. Keep games, dumps, saves and private keys out of source distribution.

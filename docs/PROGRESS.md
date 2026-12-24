@@ -41,7 +41,7 @@ Added L3 pause and R3 swap defaults, D-pad key fallback to HAT bindings, and rep
 
 - 20f0b260 changed identity and save isolation. dd0e8b5d added a title banner after the upstream scanner rejected an empty banner offset.
 - cd30f268 built after correcting the empty background to RuntimeBackground.None. All 18 JVM tests and 3 on-device migration tests passed. Installed alongside upstream. On the API 33 x86_64 AVD, used the folder picker to load the original homebrew. Confirmed R3, host drawing, D-pad movement, L3 pause, state creation and fallback with drawing retained.
-- The initial Presentation showed a black peer. RuntimeLayoutView now prepares children before FrameLayout measures them. ExternalPresentation logs its actual LCD rectangles in debug builds. Retest the dual-display session before declaring the APK ready.
+- The initial Presentation showed a black peer. RuntimeLayoutView now prepares children before FrameLayout measures them. ExternalPresentation logs its actual LCD rectangles in debug builds. The next test confirmed the fix.
 - Debug launcher showed two distinct moving patterns and remembered the pair after Android changed the peer ID. Diagnostic redraws may appear at different times on the virtual overlay.
 
 ## Presentation fix and launch direction
@@ -49,3 +49,11 @@ Added L3 pause and R3 swap defaults, D-pad key fallback to HAT bindings, and rep
 530bda7c3dcfbac6af17f23f54d531d70589fb15 fixed the black peer. APK signed with v2 and verified both ARM64 melonDS libraries. Android 13 x86_64 simulated gameplay showed different LCDs, simultaneous swipe and D-pad, swap, disconnect and reconnect with stroke retained, sleep/wake and slot 2 save/clear/load. The test program now carries a stroke counter between processors, preventing its line interpolator from joining rapid separate taps. Rebuilt the ROM and checked nine distinct dots.
 
 A lower-host AVD launch exposed WindowManager.InvalidDisplayException for a Presentation on the Android default display. The stacked fallback worked. GameLaunch.kt, RomListActivity and RomDetailsActivity now select a suitable host before starting a session. This does not change the user's physical panel choice.
+
+## Handoff
+
+- APK source `b11b931435c445e89710af21c39f7a2c26fe70f5` on `thor-dual-screen`. Later documentation commits do not change the binary. Open the TwinleafDS checkout, not the parent workspace, for Git operations.
+- Final build passed in 2m 51s. Verified v2 signature, both ARM64 melonDS libraries, 18 JVM tests and three on-device migration tests. Confirmed the same screen roles and stylus drawing after launching from either simulated panel. See [test evidence](TESTS.md).
+- Build output `app/build/outputs/apk/gitHubProd/debug/app-gitHub-prod-debug.apk`. Identical local copy `../Milestone-1/Twinleaf-DS-debug.apk` with separate original homebrew and instructions. APK SHA-256 `5f868defd0c08adf0c41c1670f464eb822f92082fa4e6f5d0801be4f02dd17a8`.
+- The Android 13 AVD is Twinleaf33. Set ANDROID_AVD_HOME to the absolute parent workspace avds folder and ANDROID_HOME to its sdk folder. Launch with `emulator -avd Twinleaf33 -no-snapshot -gpu swiftshader_indirect`. Rebuild the test ROM before using new states. Old slot files are local AVD test data.
+- Next task is the physical Thor test sequence in TESTS.md. Confirm the panel names, gamepad positions, touch-up during swap, HDMI, reconnect, audio, battery saves, remapping, fast-forward and 60/120 Hz pacing. Direct external activity launches may fall back to stacked mode. No automatic incompatible-save detection was added. No Milestone 2 features are claimed.
