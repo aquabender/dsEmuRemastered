@@ -8,3 +8,14 @@
 /captures
 .externalNativeBuild
 .kotlin
+# Local software, saves and signing material
+*.nds
+*.srl
+*.sav
+*.dsv
+*.ml[0-9]*
+*.jks
+*.keystore
+*.apk
+bios*.bin
+firmware*.bin
