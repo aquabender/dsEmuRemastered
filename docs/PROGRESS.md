@@ -16,3 +16,7 @@ Installed JDK 21, Android SDK 36, build tools 35 and 36, NDK 28.0.13004108 and C
 FrameRenderCoordinator coalesces queued requests and calls MelonEmulator.presentFrame once. Its callback hands the same texture to each EmulatorSurfaceView. DSRenderer samples separate LCD UVs into the rectangles from RuntimeLayoutView. ExternalPresentation is non-focusable. Its controls share the host MelonTouchHandler through TouchscreenInputHandler. Upstream drops CANCEL and uses the first eligible display. The default save preference permits writes beside ROMs.
 
 Next work covers identity, save isolation, physical assignment, touch release, tests and APK verification. Hardware acceptance remains open.
+
+## Original homebrew
+
+Built tools/panel-test with NDK clang for ARM7 and ARM9. Only source and instructions are tracked. Runtime checks follow the app build.

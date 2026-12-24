@@ -1,0 +1,40 @@
+# Python 3.10+ and Android NDK r28. No SDK assets, BIOS or logo required.
+import os
+from pathlib import Path
+from struct import pack_into
+from subprocess import run
+from tempfile import TemporaryDirectory
+
+here = Path(__file__).resolve().parent
+ndk = Path(os.environ['ANDROID_HOME']) / 'ndk/28.0.13004108'
+tools = next((ndk / 'toolchains/llvm/prebuilt').glob('*/bin'))
+rom = bytearray(128 * 1024)
+rom[:16] = b'TWINLEAF    ####'
+pack_into('<II', rom, 0x80, len(rom), 0x200)
+
+with TemporaryDirectory() as temp:
+    for cpu, arch, addr, offset, header in [
+        (9, 'arm946e-s', 0x02000000, 0x200, 0x20),
+        (7, 'arm7tdmi', 0x03800000, 0x8000, 0x30),
+    ]:
+        out = Path(temp) / 'panel.bin'
+        run([tools / 'clang', '--target=arm-none-eabi', '-mcpu=' + arch,
+             '-marm', '-DARM' + str(cpu), '-O2', '-ffreestanding', '-nostdlib',
+             '-fuse-ld=lld', '-Wl,--oformat=binary,-Ttext=' + hex(addr) + ',-e,start',
+             here / 'panels.c', '-o', out], check=True)
+        data = out.read_bytes()
+        assert len(data) < 0x7000
+        rom[offset:offset+len(data)] = data
+        pack_into('<IIII', rom, header, offset, addr, addr, len(data))
+
+def crc(data):
+    value = 0xffff
+    for byte in data:
+        value ^= byte
+        for _ in range(8):
+            value = (value >> 1) ^ (0xa001 if value & 1 else 0)
+    return value
+
+pack_into('<H', rom, 0x15c, crc(rom[0xc0:0x15c]))
+pack_into('<H', rom, 0x15e, crc(rom[:0x15e]))
+(here / 'Twinleaf.nds').write_bytes(rom)
