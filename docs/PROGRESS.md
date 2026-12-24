@@ -1,4 +1,4 @@
-# Twinleaf DS ? Milestone 1
+# Twinleaf DS · Milestone 1
 
 Branch `thor-dual-screen`. Local commits only. Origin is https://github.com/aquabender/dsEmuRemastered.git and upstream is https://github.com/rafaelvcaetano/melonDS-android.git.
 
@@ -9,7 +9,7 @@ Branch `thor-dual-screen`. Local commits only. Origin is https://github.com/aqua
 - faad2 2653c918d788c5dc83826c97aaa4de4dd8931a8b
 - oboe a81bb9f87d4105b84b682685d3bfbb5beca371d1
 
-Installed JDK 21, Android SDK 36, build tools 35 and 36, NDK 28.0.13004108 and CMake 3.22.1 in the parent workspace. Launched the unchanged GitHubProdDebug build. No Thor attached at setup.
+Installed JDK 21, Android SDK 36, build tools 35 and 36, NDK 28.0.13004108 and CMake 3.22.1 in the parent workspace. The unchanged assembleGitHubProdDebug passed in 14m 48s for all three ABIs. A local comparison APK is outside Git. No Thor attached at setup.
 
 ## Trace
 
@@ -25,4 +25,14 @@ Built tools/panel-test with NDK clang for ARM7 and ARM9. Only source and instruc
 
 Changed app/build.gradle.kts, launcher resources, manifest and save preferences. Debug ID io.github.aquabender.twinleaf.dev. JNI namespace retained. App-specific saves by default. The startup authority, launcher actions and ROM shortcuts already derive from the package.
 
-Baseline assembleGitHubProdDebug passed for all three ABIs. Retained a local comparison APK outside Git.
+## Routing and stylus
+
+Added ThorPanels, ThorSettings and Stylus. TouchscreenInputHandler now uses LCD-local coordinates, handles history and cancellation, and can disable multi-pointer averaging. RuntimeLayoutView releases contacts before listener replacement.
+
+## Gameplay integration
+
+Implemented the pause menu preset, automatic Thor names, identification, saved panel characteristics, non-focusable presentation, swap and stacked fallback. See EmulatorActivity, RuntimeLayoutView, ExternalPresentation, SecondaryDisplaySelector and ThorIdentification. Test both launch directions on hardware.
+
+## Controller and diagnostics
+
+Added L3 pause and R3 swap defaults, D-pad key fallback to HAT bindings, and repeat suppression in InputProcessor. Debug PanelTestActivity uses separate moving diagnostics. ThorTest contains fixture, routing, fallback and release tests.

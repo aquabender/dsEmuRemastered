@@ -2,51 +2,50 @@ package me.magnum.melonds.ui.emulator.input
 
 import android.annotation.SuppressLint
 import android.view.MotionEvent
-import android.view.MotionEvent.PointerCoords
 import android.view.View
-import me.magnum.melonds.MelonEmulator.onScreenRelease
+import me.magnum.melonds.MelonEmulator
 import me.magnum.melonds.domain.model.Input
-import me.magnum.melonds.domain.model.Point
+import me.magnum.melonds.domain.model.Rect
 
-class TouchscreenInputHandler(inputListener: IInputListener) : BaseInputHandler(inputListener) {
-    private val touchPoint: Point = Point()
+class TouchscreenInputHandler(listener: IInputListener, private val average: Boolean) : BaseInputHandler(listener) {
+    private val stylus = Stylus {
+        inputListener.onKeyReleased(Input.TOUCHSCREEN)
+        MelonEmulator.onScreenRelease()
+    }
+
+    fun cancel() = stylus.cancel()
 
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouch(v: View, event: MotionEvent): Boolean {
-        when (event.action) {
-            MotionEvent.ACTION_DOWN -> {
-                inputListener.onKeyPress(Input.TOUCHSCREEN)
-                inputListener.onTouch(normalizeTouchCoordinates(event, v.width, v.height))
+        val action = event.actionMasked
+        when (action) {
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                cancel()
+                return true
             }
-            MotionEvent.ACTION_MOVE -> {
-                inputListener.onTouch(normalizeTouchCoordinates(event, v.width, v.height))
+            MotionEvent.ACTION_MOVE, MotionEvent.ACTION_DOWN,
+            MotionEvent.ACTION_POINTER_DOWN, MotionEvent.ACTION_POINTER_UP -> Unit
+            else -> return false
+        }
+        val down = action == MotionEvent.ACTION_DOWN
+        val skip = if (action == MotionEvent.ACTION_POINTER_UP) event.actionIndex else -1
+        val viewport = Rect(0, 0, v.width, v.height)
+        // Android already transforms events to this LCD view's local coordinates.
+        for (history in 0..event.historySize) {
+            var x = 0f
+            var y = 0f
+            var count = 0
+            for (i in 0 until event.pointerCount) {
+                if (i == skip) continue
+                x += if (history == event.historySize) event.getX(i) else event.getHistoricalX(i, history)
+                y += if (history == event.historySize) event.getY(i) else event.getHistoricalY(i, history)
+                count++
+                if (!average) break
             }
-            MotionEvent.ACTION_UP -> {
-                inputListener.onKeyReleased(Input.TOUCHSCREEN)
-                onScreenRelease()
-            }
+            val point = stylus.sample(viewport, x / count, y / count, down && history == 0) ?: return false
+            if (down && history == 0) inputListener.onKeyPress(Input.TOUCHSCREEN)
+            inputListener.onTouch(point)
         }
         return true
-    }
-
-    private fun normalizeTouchCoordinates(event: MotionEvent, viewWidth: Int, viewHeight: Int): Point {
-        var averageTouchX = 0f
-        var averageTouchY = 0f
-        val pointerCoordinates = PointerCoords()
-
-        // Average out touch positions. Even though the DS has a resistive touch screen, some games rely on the nuances
-        // of this technology for some mechanics. Averaging out the coordinates of the touch position allows us to
-        // simulate those nuances to some degree
-        for (i in 0 until event.pointerCount) {
-            event.getPointerCoords(i, pointerCoordinates)
-            averageTouchX += pointerCoordinates.x
-            averageTouchY += pointerCoordinates.y
-        }
-        averageTouchX /= event.pointerCount
-        averageTouchY /= event.pointerCount
-
-        touchPoint.x = (averageTouchX / viewWidth * 256).toInt().coerceIn(0, 255)
-        touchPoint.y = (averageTouchY / viewHeight * 192).toInt().coerceIn(0, 191)
-        return touchPoint
     }
 }

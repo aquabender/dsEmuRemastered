@@ -2,6 +2,12 @@ package me.magnum.melonds.ui.emulator
 
 import android.content.Context
 import android.util.AttributeSet
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import me.magnum.melonds.domain.model.Rect
+import me.magnum.melonds.domain.model.layout.PositionedLayoutComponent
+import me.magnum.melonds.impl.layout.ThorPanels
+import me.magnum.melonds.impl.layout.ThorSettings
 import androidx.core.view.isGone
 import androidx.core.view.isVisible
 import dagger.hilt.android.AndroidEntryPoint
@@ -72,10 +78,68 @@ class RuntimeLayoutView(context: Context, attrs: AttributeSet? = null) : LayoutV
 
     fun instantiateLayout(runtimeLayout: RuntimeInputLayoutConfiguration, layoutTarget: LayoutTarget) {
         currentRuntimeLayout = runtimeLayout
+        if (thorPreset) {
+            rebuildPanels()
+            return
+        }
         instantiateLayout(runtimeLayout.layout, layoutTarget)
         updateInputs()
         updateVisibility()
         setLayoutComponentToggleState(LayoutComponent.BUTTON_TOGGLE_SOFT_INPUT, isSoftInputVisible)
+    }
+
+    private var thorPreset = false
+    private var upperPanel: Boolean? = null
+    private var integerScaling = false
+    private var lastArea: Rect? = null
+    var onScreensLaidOut: (() -> Unit)? = null
+
+    // Null means both LCDs on one usable panel. Swap is entirely independent.
+    fun configurePanels(settings: ThorSettings, upper: Boolean?) {
+        if (!settings.enabled) return
+        thorPreset = true
+        integerScaling = settings.integer
+        upperPanel = upper
+        rebuildPanels()
+    }
+
+    private fun contentArea(): Rect {
+        val cutout = ViewCompat.getRootWindowInsets(this)
+            ?.getInsets(WindowInsetsCompat.Type.displayCutout())
+        val x = cutout?.left ?: 0
+        val y = cutout?.top ?: 0
+        return Rect(x, y, width - x - (cutout?.right ?: 0), height - y - (cutout?.bottom ?: 0))
+    }
+
+    private fun rebuildPanels() {
+        releaseStylus()
+        destroyLayout()
+        if (currentRuntimeLayout == null) return
+        val area = contentArea()
+        lastArea = area
+        val (upper, lower) = ThorPanels.viewports(area, upperPanel, integerScaling)
+        fun add(rect: Rect?, component: LayoutComponent) {
+            if (rect != null && rect.width > 0 && rect.height > 0) {
+                views[component] = addPositionedLayoutComponent(PositionedLayoutComponent(rect, component))
+            }
+        }
+        add(upper, LayoutComponent.TOP_SCREEN)
+        add(lower, LayoutComponent.BOTTOM_SCREEN)
+        isVisible = true
+        updateScreenInputs()
+    }
+
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        if (thorPreset) rebuildPanels()
+    }
+
+    override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
+        super.onLayout(changed, l, t, r, b)
+        if (thorPreset && currentRuntimeLayout != null && contentArea() != lastArea) {
+            post { if (contentArea() != lastArea) rebuildPanels() }
+        }
+        onScreensLaidOut?.invoke()
     }
 
     private fun updateInputs() {
@@ -121,14 +185,28 @@ class RuntimeLayoutView(context: Context, attrs: AttributeSet? = null) : LayoutV
         updateScreenInputs()
     }
 
+    private var touchscreen: TouchscreenInputHandler? = null
+
+    fun releaseStylus() {
+        touchscreen?.cancel()
+    }
+
+    override fun onDetachedFromWindow() {
+        releaseStylus()
+        super.onDetachedFromWindow()
+    }
+
     private fun updateScreenInputs() {
+        releaseStylus()
         val (touchScreenComponent, nonTouchScreenComponent) = if (areScreensSwapped) {
             LayoutComponent.TOP_SCREEN to LayoutComponent.BOTTOM_SCREEN
         } else {
             LayoutComponent.BOTTOM_SCREEN to LayoutComponent.TOP_SCREEN
         }
         systemInputHandler?.let {
-            getLayoutComponentView(touchScreenComponent)?.view?.setOnTouchListener(TouchscreenInputHandler(it))
+            val settings = ThorSettings(context)
+            touchscreen = TouchscreenInputHandler(it, settings.average)
+            getLayoutComponentView(touchScreenComponent)?.view?.setOnTouchListener(touchscreen)
         }
         getLayoutComponentView(nonTouchScreenComponent)?.view?.setOnTouchListener(null)
     }

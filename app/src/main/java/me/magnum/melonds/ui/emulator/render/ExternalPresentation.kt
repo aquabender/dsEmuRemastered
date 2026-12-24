@@ -66,7 +66,7 @@ class ExternalPresentation(
             }
         }
 
-        frameRenderCoordinator.addSurface(surfaceView)
+        layoutView.onScreensLaidOut = ::updateRendererScreenAreas
 
         (context as? LifecycleOwner)?.let { owner ->
             container.setViewTreeLifecycleOwner(owner)
@@ -126,7 +126,13 @@ class ExternalPresentation(
         surfaceView.updateRendererConfiguration(newRendererConfiguration)
     }
 
+    override fun onStart() {
+        super.onStart()
+        frameRenderCoordinator.addSurface(surfaceView)
+    }
+
     override fun onStop() {
+        layoutView.releaseStylus()
         super.onStop()
         frameRenderCoordinator.removeSurface(surfaceView)
     }

@@ -24,7 +24,15 @@ class InputProcessor(private val controllerConfiguration: ControllerConfiguratio
     }
 
     override fun onKeyEvent(keyEvent: KeyEvent): Boolean {
-        val input = controllerConfiguration.keyToInput(keyEvent.keyCode) ?: return false
+        val input = controllerConfiguration.keyToInput(keyEvent.keyCode)
+            ?: when (keyEvent.keyCode) {
+                KeyEvent.KEYCODE_DPAD_LEFT -> controllerConfiguration.axisToInput(MotionEvent.AXIS_HAT_X, InputConfig.Assignment.Axis.Direction.NEGATIVE)
+                KeyEvent.KEYCODE_DPAD_RIGHT -> controllerConfiguration.axisToInput(MotionEvent.AXIS_HAT_X, InputConfig.Assignment.Axis.Direction.POSITIVE)
+                KeyEvent.KEYCODE_DPAD_UP -> controllerConfiguration.axisToInput(MotionEvent.AXIS_HAT_Y, InputConfig.Assignment.Axis.Direction.NEGATIVE)
+                KeyEvent.KEYCODE_DPAD_DOWN -> controllerConfiguration.axisToInput(MotionEvent.AXIS_HAT_Y, InputConfig.Assignment.Axis.Direction.POSITIVE)
+                else -> null
+            } ?: return false
+        if (keyEvent.action == KeyEvent.ACTION_DOWN && keyEvent.repeatCount > 0) return true
         if (input.isSystemInput) {
             when (keyEvent.action) {
                 KeyEvent.ACTION_DOWN -> {

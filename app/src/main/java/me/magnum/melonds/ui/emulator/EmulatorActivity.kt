@@ -56,6 +56,7 @@ import me.magnum.melonds.domain.model.ConsoleType
 import me.magnum.melonds.domain.model.ControllerConfiguration
 import me.magnum.melonds.domain.model.FpsCounterPosition
 import me.magnum.melonds.domain.model.Rect
+import me.magnum.melonds.domain.model.RuntimeBackground
 import me.magnum.melonds.domain.model.SaveStateSlot
 import me.magnum.melonds.domain.model.layout.Insets
 import me.magnum.melonds.domain.model.layout.LayoutComponent
@@ -67,6 +68,8 @@ import me.magnum.melonds.extensions.setLayoutOrientation
 import me.magnum.melonds.impl.emulator.LifecycleOwnerProvider
 import me.magnum.melonds.impl.layout.DeviceLayoutDisplayMapper
 import me.magnum.melonds.impl.layout.SecondaryDisplaySelector
+import me.magnum.melonds.impl.layout.ThorSettings
+import me.magnum.melonds.impl.layout.panel
 import me.magnum.melonds.impl.system.AppForegroundStateObserver
 import me.magnum.melonds.parcelables.RomInfoParcelable
 import me.magnum.melonds.parcelables.RomParcelable
@@ -275,6 +278,7 @@ class EmulatorActivity : AppCompatActivity() {
             presentation?.setPauseOverlayVisibility(false)
         },
         onOverlaysPresent = {
+            releaseStylus()
             enableScreenTimeOut()
             presentation?.setPauseOverlayVisibility(true)
         }
@@ -326,6 +330,8 @@ class EmulatorActivity : AppCompatActivity() {
         }
 
         binding.textFps.visibility = View.INVISIBLE
+        if (savedInstanceState?.getBoolean("twinleaf.swap") == true) binding.viewLayoutControls.swapScreens()
+        binding.viewLayoutControls.onScreensLaidOut = ::updateRendererScreenAreas
         binding.viewLayoutControls.setLayoutComponentViewBuilderFactory(RuntimeLayoutComponentViewBuilderFactory())
         binding.layoutRewind.setOnClickListener {
             closeRewindWindow()
@@ -407,6 +413,7 @@ class EmulatorActivity : AppCompatActivity() {
             lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 viewModel.runtimeLayout.collectLatest {
                     setupSoftInput(it)
+                    if (it != null) updateDisplays()
                 }
             }
         }
@@ -429,14 +436,14 @@ class EmulatorActivity : AppCompatActivity() {
         lifecycleScope.launch {
             lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 viewModel.mainScreenBackground.collectLatest {
-                    mainScreenRenderer.setBackground(it)
+                    mainScreenRenderer.setBackground(if (panels.enabled) RuntimeBackground.None else it)
                 }
             }
         }
         lifecycleScope.launch {
             lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 viewModel.secondaryScreenBackground.collectLatest {
-                    presentation?.updateBackground(it)
+                    presentation?.updateBackground(if (panels.enabled) RuntimeBackground.None else it)
                 }
             }
         }
@@ -604,8 +611,7 @@ class EmulatorActivity : AppCompatActivity() {
         lifecycleScope.launch {
             lifecycle.repeatOnLifecycle(Lifecycle.State.CREATED) {
                 appForegroundStateObserver.onAppMovedToBackgroundEvent.collect {
-                    presentation?.dismiss()
-                    presentation = null
+                    detachPeer()
                 }
             }
         }
@@ -613,61 +619,155 @@ class EmulatorActivity : AppCompatActivity() {
 
     override fun onStart() {
         super.onStart()
-        updateDisplays()
+        started = true
+        updateDisplays(force = true)
         getSystemService<DisplayManager>()?.registerDisplayListener(displayListener, null)
         getSystemService<InputManager>()?.registerInputDeviceListener(connectedControllerManager, null)
         connectedControllerManager.startTrackingControllers()
         frameRenderCoordinator.addSurface(binding.surfaceMain)
     }
 
-    private fun updateDisplays() {
-        val currentDisplay = ContextCompat.getDisplayOrDefault(this)
-        val secondaryDisplay = secondaryDisplaySelector.getSecondaryDisplay(this)
+    private val panels by lazy { ThorSettings(this) }
+    private var identification: ThorIdentification? = null
+    private var started = false
+    private var hostUpper: Boolean? = null
 
-        val displays = deviceLayoutDisplayMapper.mapDisplaysToLayoutDisplays(currentDisplay, secondaryDisplay)
-        viewModel.setConnectedDisplays(displays)
-
-        showExternalDisplay(secondaryDisplay)
+    private fun releaseStylus() {
+        binding.viewLayoutControls.releaseStylus()
+        presentation?.layoutView?.releaseStylus()
     }
 
-    private fun showExternalDisplay(secondaryDisplay: Display?) {
-        if (presentation?.display?.displayId == secondaryDisplay?.displayId) {
-            return
-        }
-
-        presentation?.dismiss()
+    private fun detachPeer() {
+        releaseStylus()
+        val previous = presentation
         presentation = null
+        previous?.dismiss()
+    }
 
-        if (secondaryDisplay != null) {
-            presentation = ExternalPresentation(
-                context = this,
-                display = secondaryDisplay,
-                frameRenderCoordinator = frameRenderCoordinator,
-            ).apply {
-                layoutView.apply {
-                    setLayoutComponentViewBuilderFactory(RuntimeLayoutComponentViewBuilderFactory())
-                    setFrontendInputHandler(frontendInputHandler)
-                    setSystemInputHandler(melonTouchHandler)
-                    viewModel.runtimeLayout.value?.let {
-                        updateLayout(it)
-                    }
-
-                    setLayoutComponentToggleState(LayoutComponent.BUTTON_FAST_FORWARD_TOGGLE, frontendInputHandler.fastForwardEnabled)
-                    setLayoutComponentToggleState(LayoutComponent.BUTTON_MICROPHONE_TOGGLE, frontendInputHandler.microphoneEnabled)
-                    setConnectedControllersState(connectedControllerManager.controllersState.value)
+    private fun updateDisplays(force: Boolean = false) {
+        if (!started || isFinishing || isDestroyed || identification != null) return
+        val host = ContextCompat.getDisplayOrDefault(this)
+        val candidates = secondaryDisplaySelector.candidates(this)
+        if (candidates.isNotEmpty() && !panels.enabled) panels.enable()
+        val route = panels.route(host.panel(), candidates.map { it.panel() })
+        val peer = candidates.firstOrNull { it.displayId == route.peer?.id }
+        val previous = presentation
+        val previousRole = hostUpper
+        if (peer == null || previous == null || previous.display.displayId != peer.displayId || !previous.isShowing) {
+            if (previous != null) detachPeer()
+            if (peer != null && peer.isValid) {
+                try {
+                    showExternalDisplay(peer)
+                } catch (error: RuntimeException) {
+                    if (error !is WindowManager.InvalidDisplayException && error !is WindowManager.BadTokenException &&
+                        error !is SecurityException && error !is IllegalArgumentException) throw error
+                    android.util.Log.w("Twinleaf", "Presentation unavailable, using stacked LCDs", error)
+                    detachPeer()
                 }
-
-                updateRendererConfiguration(viewModel.runtimeRendererConfiguration.value)
-                updateBackground(viewModel.secondaryScreenBackground.value)
-                if (binding.viewLayoutControls.areScreensSwapped()) {
-                    swapScreens()
-                }
-                if (activeOverlays.hasActiveOverlays()) {
-                    setPauseOverlayVisibility(true)
-                }
-
-                show()
             }
+        }
+        hostUpper = if (presentation == null) null else route.hostUpper
+        if (panels.enabled && (force || !panelsConfigured || previous !== presentation || previousRole != hostUpper)) {
+            panelsConfigured = true
+            releaseStylus()
+            binding.viewLayoutControls.configurePanels(panels, hostUpper)
+            presentation?.layoutView?.configurePanels(panels, !route.hostUpper)
+            mainScreenRenderer.setBackground(RuntimeBackground.None)
+            presentation?.updateBackground(RuntimeBackground.None)
+        }
+        // Thor viewports use the actual laid-out windows, independent of the upstream layout editor.
+        viewModel.setConnectedDisplays(deviceLayoutDisplayMapper.mapDisplaysToLayoutDisplays(host, null))
+        if (route.identify && !activeOverlays.hasActiveOverlays() && viewModel.emulatorState.value.isRunning()) {
+            identifyPanels()
+        }
+    }
+
+    private var panelsConfigured = false
+
+    private fun identifyPanels() {
+        if (identification != null || !started) return
+        detachPeer()
+        hostUpper = null
+        binding.viewLayoutControls.configurePanels(panels, null)
+        activeOverlays.addActiveOverlay(EmulatorOverlay.PANEL_SETTINGS)
+        viewModel.pauseEmulator(false)
+        identification = ThorIdentification(this, panels) {
+            identification = null
+            finishPanelSettings()
+        }.also {
+            it.show(ContextCompat.getDisplayOrDefault(this).panel(), secondaryDisplaySelector.candidates(this))
+        }
+    }
+
+    private fun finishPanelSettings() {
+        activeOverlays.removeActiveOverlay(EmulatorOverlay.PANEL_SETTINGS)
+        updateDisplays(force = true)
+        if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) && !activeOverlays.hasActiveOverlays()) {
+            viewModel.resumeEmulator()
+        }
+    }
+
+    private fun showPanelSettings() {
+        activeOverlays.addActiveOverlay(EmulatorOverlay.PANEL_SETTINGS)
+        val options = arrayOf(
+            "Auto · reset assignment", "Assign displays", "Swap screens", "Single screen",
+            "Integer scaling · " + if (panels.integer) "On" else "Off",
+            "Average fingers · " + if (panels.average) "On" else "Off",
+        )
+        AlertDialog.Builder(this).setTitle("Thor Dual")
+            .setItems(options) { _, index ->
+                panels.enable()
+                when (index) {
+                    0 -> panels.reset()
+                    1 -> identifyPanels()
+                    2 -> swapScreen()
+                    3 -> panels.singleScreen()
+                    4 -> panels.toggleInteger()
+                    5 -> panels.toggleAverage()
+                }
+            }
+            .setOnDismissListener { finishPanelSettings() }
+            .show()
+    }
+
+    private fun showExternalDisplay(secondaryDisplay: Display) {
+        presentation = ExternalPresentation(
+            context = this,
+            display = secondaryDisplay,
+            frameRenderCoordinator = frameRenderCoordinator,
+        ).apply {
+            layoutView.apply {
+                setLayoutComponentViewBuilderFactory(RuntimeLayoutComponentViewBuilderFactory())
+                setFrontendInputHandler(frontendInputHandler)
+                setSystemInputHandler(melonTouchHandler)
+                viewModel.runtimeLayout.value?.let {
+                    updateLayout(it)
+                }
+
+                setLayoutComponentToggleState(LayoutComponent.BUTTON_FAST_FORWARD_TOGGLE, frontendInputHandler.fastForwardEnabled)
+                setLayoutComponentToggleState(LayoutComponent.BUTTON_MICROPHONE_TOGGLE, frontendInputHandler.microphoneEnabled)
+                setConnectedControllersState(connectedControllerManager.controllersState.value)
+            }
+
+            updateRendererConfiguration(viewModel.runtimeRendererConfiguration.value)
+            updateBackground(viewModel.secondaryScreenBackground.value)
+            if (binding.viewLayoutControls.areScreensSwapped()) {
+                swapScreens()
+            }
+            if (activeOverlays.hasActiveOverlays()) {
+                setPauseOverlayVisibility(true)
+            }
+
+            setOnDismissListener {
+                if (presentation === this) {
+                    presentation = null
+                    releaseStylus()
+                    hostUpper = null
+                    binding.viewLayoutControls.configurePanels(panels, null)
+                    handler.postDelayed({ updateDisplays(force = true) }, 300L)
+                }
+            }
+            show()
         }
     }
 
@@ -705,6 +805,7 @@ class EmulatorActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        updateDisplays()
         choreographerFrameRenderer.startRendering()
 
         if (!activeOverlays.hasActiveOverlays()) {
@@ -715,6 +816,7 @@ class EmulatorActivity : AppCompatActivity() {
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
+        if (!hasFocus && ::binding.isInitialized) releaseStylus()
         setupFullscreen()
     }
 
@@ -770,6 +872,7 @@ class EmulatorActivity : AppCompatActivity() {
     }
 
     private fun setupSoftInput(layoutConfiguration: RuntimeInputLayoutConfiguration?) {
+        releaseStylus()
         if (layoutConfiguration != null) {
             setLayoutOrientation(layoutConfiguration.layoutOrientation)
             with(binding.viewLayoutControls) {
@@ -793,6 +896,7 @@ class EmulatorActivity : AppCompatActivity() {
     }
 
     private fun swapScreen() {
+        releaseStylus()
         binding.viewLayoutControls.swapScreens()
         presentation?.swapScreens()
 
@@ -837,9 +941,9 @@ class EmulatorActivity : AppCompatActivity() {
         activeOverlays.addActiveOverlay(EmulatorOverlay.PAUSE_MENU)
         AlertDialog.Builder(this)
                 .setTitle(R.string.pause)
-                .setItems(options) { _, which ->
-                    val selectedOption = pauseMenu.options[which]
-                    viewModel.onPauseMenuOptionSelected(selectedOption)
+                .setItems(arrayOf("Thor Dual") + options) { _, which ->
+                    if (which == 0) showPanelSettings()
+                    else viewModel.onPauseMenuOptionSelected(pauseMenu.options[which - 1])
                 }
                 .setOnDismissListener {
                     activeOverlays.removeActiveOverlay(EmulatorOverlay.PAUSE_MENU)
@@ -859,14 +963,14 @@ class EmulatorActivity : AppCompatActivity() {
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-        if (!activeOverlays.hasActiveOverlays() && nativeInputListener.onKeyEvent(event))
+        if (!activeOverlays.hasActiveOverlays() && ::nativeInputListener.isInitialized && nativeInputListener.onKeyEvent(event))
             return true
 
         return super.dispatchKeyEvent(event)
     }
 
     override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean {
-        if (!activeOverlays.hasActiveOverlays() && nativeInputListener.onMotionEvent(event))
+        if (!activeOverlays.hasActiveOverlays() && ::nativeInputListener.isInitialized && nativeInputListener.onMotionEvent(event))
             return true
 
         return super.dispatchGenericMotionEvent(event)
@@ -990,7 +1094,13 @@ class EmulatorActivity : AppCompatActivity() {
         viewModel.setSystemOrientation(orientation)
     }
 
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putBoolean("twinleaf.swap", binding.viewLayoutControls.areScreensSwapped())
+        super.onSaveInstanceState(outState)
+    }
+
     override fun onPause() {
+        releaseStylus()
         super.onPause()
         enableScreenTimeOut()
         choreographerFrameRenderer.stopRendering()
@@ -1008,6 +1118,9 @@ class EmulatorActivity : AppCompatActivity() {
     }
 
     override fun onStop() {
+        started = false
+        identification?.dismiss()
+        detachPeer()
         super.onStop()
         getSystemService<DisplayManager>()?.unregisterDisplayListener(displayListener)
         getSystemService<InputManager>()?.unregisterInputDeviceListener(connectedControllerManager)
@@ -1016,8 +1129,8 @@ class EmulatorActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        detachPeer()
         super.onDestroy()
         frameRenderCoordinator.stop()
-        presentation?.dismiss()
     }
 }

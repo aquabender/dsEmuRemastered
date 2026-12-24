@@ -22,7 +22,8 @@ class DefaultControllerConfigurationFactory : ControllerConfigurationFactory {
             InputConfig(Input.R, InputConfig.Assignment.Key(null, KeyEvent.KEYCODE_BUTTON_R1)),
             InputConfig(Input.START, InputConfig.Assignment.Key(null, KeyEvent.KEYCODE_BUTTON_START)),
             InputConfig(Input.SELECT, InputConfig.Assignment.Key(null, KeyEvent.KEYCODE_BUTTON_SELECT)),
-            InputConfig(Input.PAUSE, InputConfig.Assignment.Key(null, KeyEvent.KEYCODE_BUTTON_MODE)),
+            InputConfig(Input.PAUSE, InputConfig.Assignment.Key(null, KeyEvent.KEYCODE_BUTTON_MODE), InputConfig.Assignment.Key(null, KeyEvent.KEYCODE_BUTTON_THUMBL)),
+            InputConfig(Input.SWAP_SCREENS, InputConfig.Assignment.Key(null, KeyEvent.KEYCODE_BUTTON_THUMBR)),
         )
 
         return ControllerConfiguration(inputList)

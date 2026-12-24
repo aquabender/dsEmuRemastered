@@ -16,12 +16,23 @@ class SecondaryDisplaySelector @Inject constructor() {
         )
     }
 
-    fun getSecondaryDisplay(context: Context): Display? {
-        val currentDisplay = ContextCompat.getDisplayOrDefault(context)
-        return context.getSystemService<DisplayManager>()?.let { displayManager ->
-            displayManager.getDisplays(DisplayManager.DISPLAY_CATEGORY_PRESENTATION).firstOrNull {
-                it.displayId != currentDisplay.displayId && it.name !in ExcludedDisplays
+    fun getSecondaryDisplay(context: Context): Display? = candidates(context).firstOrNull()
+
+    fun candidates(context: Context): List<Display> {
+        val host = ContextCompat.getDisplayOrDefault(context)
+        val manager = context.getSystemService<DisplayManager>() ?: return emptyList()
+        return manager.getDisplays(DisplayManager.DISPLAY_CATEGORY_PRESENTATION)
+            .plus(hostFallback(manager))
+            .filterNotNull()
+            .distinctBy { it.displayId }
+            .filter {
+                it.displayId != host.displayId && it.isValid &&
+                    it.state != Display.STATE_OFF && it.name !in ExcludedDisplays &&
+                    !it.name.contains("capture", true) && !it.name.contains("record", true)
             }
-        }
+            .sortedBy { it.panel().key }
     }
+
+    // Android may omit the default panel from the presentation category on lower-panel launch.
+    private fun hostFallback(manager: DisplayManager): Display? = manager.getDisplay(Display.DEFAULT_DISPLAY)
 }
