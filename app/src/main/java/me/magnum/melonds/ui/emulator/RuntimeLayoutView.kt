@@ -103,19 +103,18 @@ class RuntimeLayoutView(context: Context, attrs: AttributeSet? = null) : LayoutV
         rebuildPanels()
     }
 
-    private fun contentArea(): Rect {
+    private fun contentArea(w: Int = width, h: Int = height): Rect {
         val cutout = ViewCompat.getRootWindowInsets(this)
             ?.getInsets(WindowInsetsCompat.Type.displayCutout())
         val x = cutout?.left ?: 0
         val y = cutout?.top ?: 0
-        return Rect(x, y, width - x - (cutout?.right ?: 0), height - y - (cutout?.bottom ?: 0))
+        return Rect(x, y, w - x - (cutout?.right ?: 0), h - y - (cutout?.bottom ?: 0))
     }
 
-    private fun rebuildPanels() {
+    private fun rebuildPanels(area: Rect = contentArea()) {
         releaseStylus()
         destroyLayout()
         if (currentRuntimeLayout == null) return
-        val area = contentArea()
         lastArea = area
         val (upper, lower) = ThorPanels.viewports(area, upperPanel, integerScaling)
         fun add(rect: Rect?, component: LayoutComponent) {
@@ -129,16 +128,18 @@ class RuntimeLayoutView(context: Context, attrs: AttributeSet? = null) : LayoutV
         updateScreenInputs()
     }
 
-    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
-        super.onSizeChanged(w, h, oldw, oldh)
-        if (thorPreset) rebuildPanels()
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        // Both roots are MATCH_PARENT. Build LCD children before FrameLayout measures them.
+        // Adding them in onSizeChanged leaves an initially empty Presentation at zero size.
+        if (thorPreset && currentRuntimeLayout != null) {
+            val area = contentArea(MeasureSpec.getSize(widthMeasureSpec), MeasureSpec.getSize(heightMeasureSpec))
+            if (area != lastArea) rebuildPanels(area)
+        }
+        super.onMeasure(widthMeasureSpec, heightMeasureSpec)
     }
 
     override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
         super.onLayout(changed, l, t, r, b)
-        if (thorPreset && currentRuntimeLayout != null && contentArea() != lastArea) {
-            post { if (contentArea() != lastArea) rebuildPanels() }
-        }
         onScreensLaidOut?.invoke()
     }
 

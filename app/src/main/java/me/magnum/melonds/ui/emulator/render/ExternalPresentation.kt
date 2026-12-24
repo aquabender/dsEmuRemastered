@@ -94,6 +94,9 @@ class ExternalPresentation(
         }
         val topView = layoutView.getLayoutComponentView(topScreen)
         val bottomView = layoutView.getLayoutComponentView(bottomScreen)
+        if ((context.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0) {
+            android.util.Log.d("Twinleaf", "Panel ${display.displayId} top=${topView?.getRect()} bottom=${bottomView?.getRect()}")
+        }
         emulatorRenderer.updateScreenAreas(
             topScreenRect = topView?.getRect(),
             bottomScreenRect = bottomView?.getRect(),

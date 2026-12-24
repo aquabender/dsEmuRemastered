@@ -15,11 +15,11 @@ Installed JDK 21, Android SDK 36, build tools 35 and 36, NDK 28.0.13004108 and C
 
 FrameRenderCoordinator coalesces queued requests and calls MelonEmulator.presentFrame once. Its callback hands the same texture to each EmulatorSurfaceView. DSRenderer samples separate LCD UVs into the rectangles from RuntimeLayoutView. ExternalPresentation is non-focusable. Its controls share the host MelonTouchHandler through TouchscreenInputHandler. Upstream drops CANCEL and uses the first eligible display. The default save preference permits writes beside ROMs.
 
-Next work covers identity, save isolation, physical assignment, touch release, tests and APK verification. Hardware acceptance remains open.
+The fork retains the shared texture path. Hardware acceptance remains open.
 
 ## Original homebrew
 
-Built tools/panel-test with NDK clang for ARM7 and ARM9. Only source and instructions are tracked. Runtime checks follow the app build.
+Built tools/panel-test with NDK clang for ARM7 and ARM9. Only source and instructions are tracked. The original ROM boots through the Android library on the baseline and the fork.
 
 ## Coexistence
 
@@ -36,3 +36,10 @@ Implemented the pause menu preset, automatic Thor names, identification, saved p
 ## Controller and diagnostics
 
 Added L3 pause and R3 swap defaults, D-pad key fallback to HAT bindings, and repeat suppression in InputProcessor. Debug PanelTestActivity uses separate moving diagnostics. ThorTest contains fixture, routing, fallback and release tests.
+
+## Android 13 simulator pass
+
+- 20f0b260 changed identity and save isolation. dd0e8b5d added a title banner after the upstream scanner rejected an empty banner offset.
+- cd30f268 built after correcting the empty background to RuntimeBackground.None. All 18 JVM tests and 3 on-device migration tests passed. Installed alongside upstream. On the API 33 x86_64 AVD, used the folder picker to load the original homebrew. Confirmed R3, host drawing, D-pad movement, L3 pause, state creation and fallback with drawing retained.
+- The initial Presentation showed a black peer. RuntimeLayoutView now prepares children before FrameLayout measures them. ExternalPresentation logs its actual LCD rectangles in debug builds. Retest the dual-display session before declaring the APK ready.
+- Debug launcher showed two distinct moving patterns and remembered the pair after Android changed the peer ID. Diagnostic redraws may appear at different times on the virtual overlay.
