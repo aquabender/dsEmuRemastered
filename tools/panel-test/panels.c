@@ -22,6 +22,7 @@ static unsigned sample(unsigned command) {
 }
 
 void start(void) {
+    unsigned stroke = 0, pressed = 0;
     for (;;) {
         unsigned extra = ~IO16(0x136);
         unsigned contact = 0;
@@ -31,7 +32,10 @@ void start(void) {
             if (!(IO16(0x136) & 64) && x < 256 && y < 192)
                 contact = 0x10000 | (y << 8) | x;
         }
-        PEN = contact | ((extra & 3) << 20);
+        // ARM9 samples once per frame. Preserve short pen-up intervals between samples.
+        if (contact && !pressed) stroke++;
+        pressed = contact;
+        PEN = contact | ((extra & 3) << 20) | (stroke << 24);
     }
 }
 #else
@@ -67,6 +71,7 @@ void start(void) {
     }
     for (int i = 0; i < 256*192; i++) TOP[i] = 0xc484;
     grid();
+    unsigned lastStroke = 0;
     int x=128, y=96, frame=0, px=-1, py=0;
     for (;;) {
         while (IO16(6) >= 192) {}
@@ -89,7 +94,8 @@ void start(void) {
         if (buttons & 2) grid();
         if (pen & 0x10000) {
             int tx=pen&255, ty=(pen>>8)&255;
-            if (px<0) { px=tx; py=ty; }
+            if (px<0 || (pen >> 24) != lastStroke) { px=tx; py=ty; }
+            lastStroke = pen >> 24;
             while (px!=tx || py!=ty) {
                 px += (tx>px)-(tx<px);
                 py += (ty>py)-(ty<py);

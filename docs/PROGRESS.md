@@ -43,3 +43,9 @@ Added L3 pause and R3 swap defaults, D-pad key fallback to HAT bindings, and rep
 - cd30f268 built after correcting the empty background to RuntimeBackground.None. All 18 JVM tests and 3 on-device migration tests passed. Installed alongside upstream. On the API 33 x86_64 AVD, used the folder picker to load the original homebrew. Confirmed R3, host drawing, D-pad movement, L3 pause, state creation and fallback with drawing retained.
 - The initial Presentation showed a black peer. RuntimeLayoutView now prepares children before FrameLayout measures them. ExternalPresentation logs its actual LCD rectangles in debug builds. Retest the dual-display session before declaring the APK ready.
 - Debug launcher showed two distinct moving patterns and remembered the pair after Android changed the peer ID. Diagnostic redraws may appear at different times on the virtual overlay.
+
+## Presentation fix and launch direction
+
+530bda7c3dcfbac6af17f23f54d531d70589fb15 fixed the black peer. APK signed with v2 and verified both ARM64 melonDS libraries. Android 13 x86_64 simulated gameplay showed different LCDs, simultaneous swipe and D-pad, swap, disconnect and reconnect with stroke retained, sleep/wake and slot 2 save/clear/load. The test program now carries a stroke counter between processors, preventing its line interpolator from joining rapid separate taps. Rebuilt the ROM and checked nine distinct dots.
+
+A lower-host AVD launch exposed WindowManager.InvalidDisplayException for a Presentation on the Android default display. The stacked fallback worked. GameLaunch.kt, RomListActivity and RomDetailsActivity now select a suitable host before starting a session. This does not change the user's physical panel choice.
