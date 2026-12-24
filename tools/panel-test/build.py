@@ -35,6 +35,22 @@ def crc(data):
             value = (value >> 1) ^ (0xa001 if value & 1 else 0)
     return value
 
+# The Android library reads the English title from a version 1 DS banner.
+banner = 0x10000
+pack_into('<I', rom, 0x68, banner)
+pack_into('<H', rom, banner, 1)
+for y in range(32):
+    for x in range(32):
+        tile = (y // 8) * 4 + x // 8
+        pixel = (y % 8) * 8 + (x % 8)
+        color = (2 if y < 16 else 3) if 4 <= x <= 27 and 3 <= y % 16 <= 12 else 1
+        rom[banner + 32 + 32 * tile + pixel // 2] |= color << (4 * (x % 2))
+pack_into('<HHHH', rom, banner + 0x220, 0, 0x2841, 0x7ee0, 0x37e4)
+title = 'Panel Test\nTwinleaf DS'.encode('utf-16-le')
+for lang in range(6):
+    pos = banner + 0x240 + lang * 256
+    rom[pos:pos+len(title)] = title
+pack_into('<H', rom, banner + 2, crc(rom[banner+32:banner+0x840]))
 pack_into('<H', rom, 0x15c, crc(rom[0xc0:0x15c]))
 pack_into('<H', rom, 0x15e, crc(rom[:0x15e]))
 (here / 'Twinleaf.nds').write_bytes(rom)
