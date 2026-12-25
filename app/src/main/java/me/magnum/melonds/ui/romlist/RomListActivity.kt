@@ -64,6 +64,12 @@ class RomListActivity : AppCompatActivity() {
         val binding = ActivityRomListBinding.inflate(layoutInflater)
         setContentView(binding.root)
         setSupportActionBar(binding.toolbar)
+        val ui = me.magnum.melonds.profiles.TwinUi(this)
+        val header = if (ui.dark) ui.paper else 0xff0b2347.toInt()
+        binding.toolbar.setBackgroundColor(header)
+        binding.viewStatusBarBackground.setBackgroundColor(header)
+        binding.toolbar.setTitleTextColor(android.graphics.Color.WHITE)
+        WindowCompat.getInsetsController(window, binding.root).isAppearanceLightStatusBars = false
 
         var defaultContentInsetLeft = -1
         ViewCompat.setOnApplyWindowInsetsListener(binding.root) { _, windowInsets ->
@@ -145,6 +151,12 @@ class RomListActivity : AppCompatActivity() {
 
     override fun onCreateOptionsMenu(menu: Menu): Boolean {
         menuInflater.inflate(R.menu.rom_list_menu, menu)
+        val ui = me.magnum.melonds.profiles.TwinUi(this)
+        menu.add(if (ui.dark) "Light theme" else "OLED dark theme").setOnMenuItemClickListener {
+            ui.toggleTheme()
+            recreate()
+            true
+        }
 
         val searchItem =  menu.findItem(R.id.action_search_roms)
         getSystemService<SearchManager>()?.let { searchManager ->
@@ -178,6 +190,12 @@ class RomListActivity : AppCompatActivity() {
         })
 
         return true
+    }
+
+    override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
+        val list = supportFragmentManager.findFragmentByTag(FRAGMENT_ROM_LIST) as? RomListFragment
+        if (currentFocus !is android.widget.EditText && list?.libraryKey(event) == true) return true
+        return super.dispatchKeyEvent(event)
     }
 
     override fun onOptionsItemSelected(item: MenuItem): Boolean {

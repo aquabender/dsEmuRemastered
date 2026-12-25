@@ -38,6 +38,8 @@ class RomListViewModel @Inject constructor(
     private val directoryAccessValidator: DirectoryAccessValidator,
 ) : ViewModel() {
 
+    var librarySelection: android.net.Uri? = null
+
     private val _searchQuery = MutableStateFlow("")
     private val _sortingMode = MutableStateFlow(settingsRepository.getRomSortingMode())
     private val _sortingOrder = MutableStateFlow(settingsRepository.getRomSortingOrder())

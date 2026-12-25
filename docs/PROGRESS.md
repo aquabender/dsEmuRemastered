@@ -71,3 +71,9 @@ The owner reported Twinleaf.nds working on the Thor and requested Milestone 2. T
 - After 02087690, connected right-stick cursor, configurable press and held lower-panel pad to PenTools, InputProcessor and the existing touch path. Added overlay drawing, cancellation and the two-panel ruler with stored width trim.
 - Debug, instrumentation APK and 25 JVM tests passed. The two new tests cover pen ownership and trimmed bounds. Thumbstick ranges, trigger events and physical ruler alignment need Thor verification.
 - Next connect a shared library selection to the lower display and move pause actions below the frozen upper frame.
+
+## Milestone 2 · library
+
+- Replaced configurable launcher rows with a responsive grid, original local icons or Twinleaf fallback, last-played dates and an OLED theme. LibraryPanels shares selection with the ViewModel, displays local state slots and exact profile status, and offers Play, Profile and Settings. Long-press or use a shoulder for details in single-screen mode. The shortcut picker retains its simple list.
+- Build and 25 JVM tests passed. On API 33, Panel Test displayed slots 1 and 2 plus global defaults. The first D-pad press after touch initially went to Android focus. Fixed it by requesting focus on the card when switching sections. Retested R1, Right, A opening Profile, B returning, then A launching the game.
+- Next put pause actions on the physical lower panel and verify controller and touch isolation.
