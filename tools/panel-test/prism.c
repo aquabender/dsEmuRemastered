@@ -45,6 +45,16 @@ static void crystal(int x, int y, unsigned angle) {
     }
 }
 
+#ifdef HORIZON
+static void landscape(void);
+static void overlay(void);
+#define WEST (-44)
+#define EAST 300
+#else
+#define WEST 0
+#define EAST 256
+#endif
+
 static void scene(int x, int y, unsigned phase) {
     GX(0x29) = (31<<16) | (3<<6); // opaque, two-sided
     GX(0x40) = 0;
@@ -52,10 +62,10 @@ static void scene(int x, int y, unsigned phase) {
     for (int h=0; h<2; h++) {
         int top=h?111:0, bottom=h?192:111;
         unsigned a=h?0x6f19:0x5d67, b=h?0x38a2:0x373f;
-        GX(0x20)=a; vertex(0,top,3600); vertex(256,top,3600);
-        GX(0x20)=b; vertex(0,bottom,3600);
-        GX(0x20)=a; vertex(256,top,3600);
-        GX(0x20)=b; vertex(256,bottom,3600); vertex(0,bottom,3600);
+        GX(0x20)=a; vertex(WEST,top,3600); vertex(EAST,top,3600);
+        GX(0x20)=b; vertex(WEST,bottom,3600);
+        GX(0x20)=a; vertex(EAST,top,3600);
+        GX(0x20)=b; vertex(EAST,bottom,3600); vertex(WEST,bottom,3600);
     }
     for (int i=0; i<32; i++)
         tri(RGB(31,29,20),3200,193,57,193+sine[i]*27/128,57+sine[(i+8)&31]*27/128,
@@ -77,8 +87,14 @@ static void scene(int x, int y, unsigned phase) {
     }
     tri(RGB(5,8,17),400,77,153,130,146,177,153);
     tri(RGB(5,8,17),400,77,153,130,160,177,153);
+#ifdef HORIZON
+    landscape();
+#endif
     crystal(x,y,phase);
     GX(0x41)=0;
+#ifdef HORIZON
+    overlay();
+#endif
     GX(0x50)=0;
 }
 
@@ -99,6 +115,27 @@ static void text(int x, int y, const char *s, int size, u16 color) {
     }
 }
 
+static inline void init(void) {
+    IO16(0x304)=0x820f;
+    REG(u8,0x04000242)=0x84;
+    IO32(0x000)=0x10108; // engine A, 3D BG0
+    IO32(0x1000)=0x10405; // engine B, direct color bitmap
+    IO16(0x100c)=0x4084;
+    IO16(0x1020)=IO16(0x1026)=256;
+    IO16(0x1022)=IO16(0x1024)=0;
+    IO32(0x1028)=IO32(0x102c)=0;
+    IO32(0x600)=1u<<29;
+    IO16(0x60)=0;
+    IO32(0x350)=31<<16;
+    IO16(0x354)=0x7fff;
+    GX(0x60)=0xbfff0000;
+    GX(0x10)=0; GX(0x15)=0;
+    GX(0x10)=2; GX(0x15)=0;
+}
+
+#ifdef HORIZON
+#include "horizon.c"
+#else
 static void chart(void) {
     u16 bg=RGB(1,3,7), white=RGB(29,30,31), teal=RGB(11,30,26);
     rect(0,0,256,192,bg);
@@ -120,21 +157,7 @@ static void chart(void) {
 }
 
 void start(void) {
-    IO16(0x304)=0x820f;
-    REG(u8,0x04000242)=0x84;
-    IO32(0x000)=0x10108; // engine A, 3D BG0
-    IO32(0x1000)=0x10405; // engine B, direct color bitmap
-    IO16(0x100c)=0x4084;
-    IO16(0x1020)=IO16(0x1026)=256;
-    IO16(0x1022)=IO16(0x1024)=0;
-    IO32(0x1028)=IO32(0x102c)=0;
-    IO32(0x600)=1u<<29;
-    IO16(0x60)=0;
-    IO32(0x350)=31<<16;
-    IO16(0x354)=0x7fff;
-    GX(0x60)=0xbfff0000;
-    GX(0x10)=0; GX(0x15)=0;
-    GX(0x10)=2; GX(0x15)=0;
+    init();
     chart();
     int x=128,y=86,spin=0;
     unsigned frame=8, last=0;
@@ -156,3 +179,4 @@ void start(void) {
         last=keys;
     }
 }
+#endif
