@@ -84,6 +84,7 @@ import me.magnum.melonds.packs.ActivePack
 import me.magnum.melonds.packs.PackRef
 import me.magnum.melonds.packs.PackStore
 import me.magnum.melonds.profiles.GraphicsChoice
+import me.magnum.melonds.profiles.WideView
 import me.magnum.melonds.ui.emulator.model.ToastEvent
 import me.magnum.melonds.ui.emulator.rewind.model.RewindSaveState
 import me.magnum.melonds.ui.emulator.rom.RomPauseMenuOption
@@ -734,6 +735,18 @@ class EmulatorViewModel @Inject constructor(
 
     private val graphics = MutableStateFlow(GraphicsChoice())
     val showingOriginal get() = graphics.value.original
+    private var wideView: WideView? = null
+
+    /** What widescreen is doing right now, or null if it is off. */
+    val widescreenStatus: String? get() {
+        val wanted = graphics.value.wideView ?: return null
+        if (wideView == null) return "Widescreen is off in hardcore mode"
+        return when (MelonEmulator.getWidescreenState()) {
+            3 -> "Widescreen ${if (wanted.shape > 1.3f) "16:9" else "16:10"}"
+            2 -> "Widescreen is ready. This scene is 4:3"
+            else -> "Widescreen is waiting for the game"
+        }
+    }
 
     /** The wanted pack, with the store revision so a reinstalled pack loads again. */
     private val packRequest = MutableStateFlow<Pair<PackRef, Int>?>(null)
@@ -752,6 +765,10 @@ class EmulatorViewModel @Inject constructor(
         val rom = (_emulatorState.value as? EmulatorState.RunningRom)?.rom ?: return
         val old = graphics.value
         if (old.wide != choice.wide) MelonEmulator.setHorizonWide(choice.wide)
+        // Changing the game's memory is not allowed in hardcore mode, like cheats.
+        val view = choice.wideView.takeIf { emulatorSession.areCheatsEnabled() }
+        if (view !== wideView) MelonEmulator.setWidescreen(view?.numbers ?: IntArray(0), view?.shape ?: 1f)
+        wideView = view
         graphics.value = choice
         // Final filters use the presentation shader only. Native settings are applied
         // by the emulator thread on the next frame when the 3D choice changes.
@@ -788,6 +805,7 @@ class EmulatorViewModel @Inject constructor(
 
     private fun startObservingRendererConfiguration() {
         graphics.value = GraphicsChoice()
+        wideView = null
         startLoadingPacks()
         sessionCoroutineScope.launch {
             combine(settingsRepository.observeRenderConfiguration(), graphics) { base, choice ->

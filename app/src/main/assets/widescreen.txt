@@ -1,0 +1,9 @@
+# Widescreen patches. Each line is one version of one game, named by its game code and the
+# checksum in its ROM header, followed by the numbers that hold its 4:3 view ratio:
+#   ADDRESS:ORIGINAL>16:10/16:9
+# Addresses are in main memory. All values are 16-bit and hexadecimal. Values joined by commas
+# are only written together, while every one of them still has a known value. A line without the
+# value for 16:9 only supports 16:10.
+
+# Prism Road, this project's own test scene (tools/panel-test/road.c)
+TLRE-94F1 02002074:1555>199A/1C72

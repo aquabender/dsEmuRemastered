@@ -104,7 +104,8 @@ class ExternalPresentation(
             bottomAlpha = bottomView?.baseAlpha ?: 1f,
             topOnTop = topView?.onTop ?: false,
             bottomOnTop = bottomView?.onTop ?: false,
-            horizonViewport = layoutView.horizonViewport(),
+            horizonViewport = layoutView.wideViewport(9),
+            tallViewport = layoutView.wideViewport(10),
         )
     }
 

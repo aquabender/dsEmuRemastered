@@ -20,15 +20,19 @@ data class GraphicsChoice(
     /** The HD pack this game should use. It only counts once it is loaded. */
     val pack: PackRef? = null,
     val packReady: Boolean = false,
+    private val view: WideView? = null,
 ) {
     val wide get() = horizon && !original
+    /** The wider view that this game should use, if any. */
+    val wideView get() = view.takeIf { !original }
 
     companion object {
-        fun from(profile: GameProfile?, canScale: Boolean) = if (profile == null) GraphicsChoice() else GraphicsChoice(
+        fun from(profile: GameProfile?, canScale: Boolean, widescreen: WidePatch? = null) = if (profile == null) GraphicsChoice() else GraphicsChoice(
             if (canScale) profile[Field.scale3d] else 0, profile[Field.topFilter], profile[Field.touchFilter],
             horizon = HorizonCamera.enabled(profile),
             // Packs draw through the scaled 3D renderer.
             pack = profile.assetPackId?.takeIf { canScale }?.let { PackRef(profile.game, it) },
+            view = widescreen?.get(profile[Field.widescreen]),
         )
     }
 

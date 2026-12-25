@@ -47,7 +47,7 @@ object ThorPanels {
 
     // Only the 3D LCD has an alternate frame. Preserve the touch viewport and
     // its inverse mapping even if the physical panels are reversed or stacked.
-    fun horizon(area: Rect, upper: Boolean?, swapped: Boolean, trim: Int = 0): Rect {
+    fun wide(area: Rect, upper: Boolean?, swapped: Boolean, trim: Int = 0, rows: Int = 9): Rect {
         val slot = if (upper == null) {
             val half = area.height / 2
             area.copy(y = area.y + if (swapped) half else 0, height = half)
@@ -57,10 +57,10 @@ object ThorPanels {
             false -> -trim
             null -> 0
         }.coerceIn(0, 60)
-        val units = minOf(slot.width / 16, slot.height / 9).coerceAtLeast(0)
+        val units = minOf(slot.width / 16, slot.height / rows).coerceAtLeast(0)
         val scale = units * (100 - reduction) / 100
         val w = 16 * scale
-        val h = 9 * scale
+        val h = rows * scale
         val y = if (upper != null) slot.y + (slot.height - h) / 2
             else if (swapped) slot.y else slot.bottom - h
         return Rect(slot.x + (slot.width - w) / 2, y, w, h)

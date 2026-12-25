@@ -160,8 +160,9 @@ class RuntimeLayoutView(context: Context, attrs: AttributeSet? = null) : LayoutV
         return Rect(x, y, w - x - (cutout?.right ?: 0), h - y - (cutout?.bottom ?: 0))
     }
 
-    fun horizonViewport(): Rect? = if (thorPreset) {
-        ThorPanels.horizon(contentArea(), upperPanel, areScreensSwapped, widthTrim)
+    /** Where a picture of 16 to [rows] from the upper LCD goes. */
+    fun wideViewport(rows: Int): Rect? = if (thorPreset) {
+        ThorPanels.wide(contentArea(), upperPanel, areScreensSwapped, widthTrim, rows)
     } else null
 
     private fun rebuildPanels(area: Rect = contentArea()) {

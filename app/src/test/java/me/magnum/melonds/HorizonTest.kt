@@ -34,20 +34,20 @@ class HorizonTest {
     @Test fun onlyTheLogicalTopGetsTheWideFrustum() {
         val upper = Rect(0, 0, 1920, 1080)
         val lower = Rect(0, 0, 1080, 1240)
-        assertEquals(upper, ThorPanels.horizon(upper, true, false))
+        assertEquals(upper, ThorPanels.wide(upper, true, false))
         assertEquals(Rect(240, 0, 1440, 1080), ThorPanels.fit(upper, false))
-        val swapped = ThorPanels.horizon(lower, false, true)
+        val swapped = ThorPanels.wide(lower, false, true)
         assertTrue(lower.contains(swapped))
         assertEquals(swapped.height * 16, swapped.width * 9)
         assertTrue(kotlin.math.abs(lower.height - swapped.y * 2 - swapped.height) <= 1)
-        assertEquals(960, ThorPanels.horizon(upper, true, false, 50).width)
+        assertEquals(960, ThorPanels.wide(upper, true, false, 50).width)
     }
 
     @Test fun stackedAndSwappedRespectInsetsAndTouchBounds() {
         val area = Rect(33, 7, 891, 1531)
         val (a, b) = ThorPanels.viewports(area, null, false)
         for (swap in listOf(false, true)) {
-            val wide = ThorPanels.horizon(area, null, swap)
+            val wide = ThorPanels.wide(area, null, swap)
             assertTrue(area.contains(wide))
             assertEquals(wide.height * 16, wide.width * 9)
             if (swap) assertEquals(a!!.bottom, wide.y) else assertEquals(b!!.y, wide.bottom)

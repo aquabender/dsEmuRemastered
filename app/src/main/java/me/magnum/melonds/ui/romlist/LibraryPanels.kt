@@ -30,7 +30,7 @@ import me.magnum.melonds.impl.layout.SecondaryDisplaySelector
 import me.magnum.melonds.impl.layout.ThorSettings
 import me.magnum.melonds.impl.layout.panel
 import me.magnum.melonds.profiles.Field
-import me.magnum.melonds.profiles.GameKey
+import me.magnum.melonds.profiles.GameIdentity
 import me.magnum.melonds.profiles.ProfileActivity
 import me.magnum.melonds.profiles.ProfileStore
 import me.magnum.melonds.profiles.TwinUi
@@ -203,10 +203,10 @@ internal class LibraryPanels(
             val icon = ImageView(context)
             val slots = label("Checking save states…", 14, soft)
             val profile = label("Checking profile…", 14, soft)
-            var key: GameKey? = null
+            var identity: GameIdentity? = null
             val launch = button("Play", true) { runAction { play(game) } }
             val edit = button("Profile") {
-                key?.let { runAction { activity.startActivity(ProfileActivity.intent(activity, it, title)) } }
+                identity?.let { runAction { activity.startActivity(ProfileActivity.intent(activity, it, title)) } }
             }.apply { isEnabled = false; alpha = .45f }
             val options = button("Settings") { runAction { settings(game) } }
             actions = listOf(launch, edit, options)
@@ -254,9 +254,9 @@ internal class LibraryPanels(
                     }
                 }
                 try {
-                    val identity = profiles.identify(activity, game)
-                    val current = profiles.read(activity, identity)
-                    key = identity
+                    val found = profiles.identify(activity, game)
+                    val current = profiles.read(activity, found.key)
+                    identity = found
                     edit.isEnabled = true
                     edit.alpha = 1f
                     profile.text = if (current == null) "Profile   ·   Global defaults" else {

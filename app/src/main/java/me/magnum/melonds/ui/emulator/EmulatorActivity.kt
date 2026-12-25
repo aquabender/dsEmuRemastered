@@ -52,6 +52,7 @@ import me.magnum.melonds.MelonEmulator
 import me.magnum.melonds.profiles.Field
 import me.magnum.melonds.profiles.GameKey
 import me.magnum.melonds.profiles.GameProfile
+import me.magnum.melonds.profiles.GameIdentity
 import me.magnum.melonds.profiles.GraphicsChoice
 import me.magnum.melonds.profiles.HorizonCamera
 import me.magnum.melonds.profiles.supportsScaled3D
@@ -563,7 +564,7 @@ class EmulatorActivity : AppCompatActivity() {
             lifecycle.repeatOnLifecycle(Lifecycle.State.CREATED) {
                 viewModel.emulatorState.collectLatest {
                     if (!it.isRunning()) {
-                        gameKey = null
+                        game = null
                         melonTouchHandler.pens.profile = null
                     }
                     when (it) {
@@ -589,7 +590,7 @@ class EmulatorActivity : AppCompatActivity() {
                             binding.textLoading.isGone = true
                             binding.viewLayoutControls.isVisible = true
                             backPressedCallback.isEnabled = true
-                            gameKey = if (it is EmulatorState.RunningRom) {
+                            game = if (it is EmulatorState.RunningRom) {
                                 try {
                                     profiles.identify(this@EmulatorActivity, it.rom)
                                 } catch (cancel: CancellationException) {
@@ -662,7 +663,8 @@ class EmulatorActivity : AppCompatActivity() {
 
     @Inject lateinit var profiles: ProfileStore
     @Inject lateinit var packs: PackStore
-    private var gameKey: GameKey? = null
+    private var game: GameIdentity? = null
+    private val gameKey get() = game?.key
     private var restoreSwap = false
     private val profileEditor = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         if (it.resultCode == RESULT_OK) applyProfile()
@@ -676,19 +678,19 @@ class EmulatorActivity : AppCompatActivity() {
         }
         // Swapping cancels an existing stroke. Arm the new steering profile afterwards.
         melonTouchHandler.pens.profile = profile
-        viewModel.setGraphics(GraphicsChoice.from(profile, supportsScaled3D()))
+        viewModel.setGraphics(GraphicsChoice.from(profile, supportsScaled3D(), game?.widescreen))
         restoreSwap = false
     }
 
     private fun openProfile() {
-        val key = gameKey
+        val game = game
         val rom = (viewModel.emulatorState.value as? EmulatorState.RunningRom)?.rom
-        if (key == null || rom == null) {
+        if (game == null || rom == null) {
             Toast.makeText(this, "No verified game identity yet", Toast.LENGTH_SHORT).show()
             viewModel.resumeEmulator()
             return
         }
-        profileEditor.launch(ProfileActivity.intent(this, key, rom.config.customName ?: rom.name))
+        profileEditor.launch(ProfileActivity.intent(this, game, rom.config.customName ?: rom.name))
     }
 
     private val panels by lazy { ThorSettings(this) }
@@ -1038,7 +1040,8 @@ class EmulatorActivity : AppCompatActivity() {
             bottomView?.baseAlpha ?: 1f,
             topView?.onTop ?: false,
             bottomView?.onTop ?: false,
-            binding.viewLayoutControls.horizonViewport(),
+            binding.viewLayoutControls.wideViewport(9),
+            binding.viewLayoutControls.wideViewport(10),
         )
     }
 
@@ -1069,10 +1072,11 @@ class EmulatorActivity : AppCompatActivity() {
         val canScale = supportsScaled3D()
         val saved = profiles.read(this, key) ?: GameProfile.empty(key)
         var draft = saved
-        fun choice(field: Field): QuickMenu.Action {
+        val widescreen = game?.widescreen
+        fun choice(field: Field, last: Int = field.range.last): QuickMenu.Action {
             fun caption() = field.title + "\n" + field.describe(draft[field])
             return QuickMenu.Action(caption(), cycle = {
-                val next = (draft[field] + 1) % (field.range.last + 1)
+                val next = (draft[field] + 1) % (last + 1)
                 draft = draft.copy(overrides = draft.overrides + (field.name to next))
                 caption()
             })
@@ -1093,12 +1097,12 @@ class EmulatorActivity : AppCompatActivity() {
         val compare = if (viewModel.showingOriginal) "Use profile" else "Original"
         return listOf(
             QuickMenu.Action(compare) {
-                viewModel.setGraphics(GraphicsChoice.from(saved, canScale).copy(original = !viewModel.showingOriginal))
+                viewModel.setGraphics(GraphicsChoice.from(saved, canScale, widescreen).copy(original = !viewModel.showingOriginal))
                 viewModel.resumeEmulator()
             },
             QuickMenu.Action("Save & play") {
                 if (draft != saved) profiles.save(this, key, draft)
-                viewModel.setGraphics(GraphicsChoice.from(draft, canScale))
+                viewModel.setGraphics(GraphicsChoice.from(draft, canScale, widescreen))
                 viewModel.resumeEmulator()
             },
             QuickMenu.Action("Global video") {
@@ -1110,12 +1114,15 @@ class EmulatorActivity : AppCompatActivity() {
             if (canScale) choice(Field.scale3d)
             else QuickMenu.Action("3D · 1× only\nNeeds ES 3.1", enabled = false),
             packChoice,
-        ) + if (key == HorizonCamera.game) listOf(
-            QuickMenu.Action(cameraName(), cycle = {
-                draft = draft.copy(cameraRule = if (HorizonCamera.enabled(draft)) null else HorizonCamera.ID)
-                cameraName()
-            }),
-        ) else emptyList()
+            when {
+                key == HorizonCamera.game -> QuickMenu.Action(cameraName(), cycle = {
+                    draft = draft.copy(cameraRule = if (HorizonCamera.enabled(draft)) null else HorizonCamera.ID)
+                    cameraName()
+                })
+                widescreen == null -> QuickMenu.Action("Widescreen\nNo patch", enabled = false)
+                else -> choice(Field.widescreen, widescreen.best)
+            },
+        )
     }
 
     private fun graphicsSummary(): String {
@@ -1129,7 +1136,8 @@ class EmulatorActivity : AppCompatActivity() {
             "\n${viewModel.packName}   ·   ${it.textures} of ${it.seen} textures" +
                 if (it.letters > 0) "   ·   ${it.letters} letters" else ""
         }.orEmpty()
-        return "$engine ${current.resolutionScaling}×   ·   $fps   ·   $time$pack"
+        val widescreen = viewModel.widescreenStatus?.let { "\n$it" }.orEmpty()
+        return "$engine ${current.resolutionScaling}×   ·   $fps   ·   $time$pack$widescreen"
     }
 
     private fun showPauseMenu(pauseMenu: PauseMenu) {

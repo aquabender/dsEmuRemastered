@@ -35,9 +35,10 @@ import javax.inject.Inject
 @AndroidEntryPoint
 class ProfileActivity : AppCompatActivity() {
     companion object {
-        fun intent(context: Context, key: GameKey, title: String) =
+        fun intent(context: Context, game: GameIdentity, title: String) =
             Intent(context, ProfileActivity::class.java)
-                .putExtra("identity", Json.encodeToString(GameKey.serializer(), key))
+                .putExtra("identity", Json.encodeToString(GameKey.serializer(), game.key))
+                .putExtra("widescreen", game.widescreen?.best ?: 0)
                 .putExtra("gameName", title)
     }
 
@@ -45,6 +46,7 @@ class ProfileActivity : AppCompatActivity() {
     @Inject lateinit var packs: PackStore
     private val ui by lazy { TwinUi(this) }
     private val key by lazy { Json.decodeFromString(GameKey.serializer(), requireNotNull(intent.getStringExtra("identity"))) }
+    private val widescreen by lazy { intent.getIntExtra("widescreen", 0) }
     private lateinit var draft: GameProfile
     private val captions = mutableMapOf<Field, TextView>()
     private lateinit var preview: View
@@ -167,7 +169,7 @@ class ProfileActivity : AppCompatActivity() {
             }
             Field.entries.forEach { field ->
                 val caption = button("") { edit(field) }.apply { gravity = Gravity.START or Gravity.CENTER_VERTICAL }
-                if (field == Field.scale3d && !supportsScaled3D()) {
+                if (field == Field.scale3d && !supportsScaled3D() || field == Field.widescreen && widescreen == 0) {
                     caption.isEnabled = false
                     caption.alpha = .65f
                 }
@@ -230,6 +232,11 @@ class ProfileActivity : AppCompatActivity() {
                 view.text = "3D resolution · 1× software\nOpenGL ES 3.1 required"
                 return@forEach
             }
+            if (field == Field.widescreen && !view.isEnabled) {
+                view.text = "Widescreen   ·   Original 4:3\n" + if (key == HorizonCamera.game)
+                    "This test scene uses Camera in Graphics" else "No patch for this version of the game"
+                return@forEach
+            }
             view.text = "${field.title}   ·   ${field.describe(draft[field])}\n$origin"
         }
         preview.invalidate()
@@ -284,7 +291,8 @@ class ProfileActivity : AppCompatActivity() {
         }
         val dialog = AlertDialog.Builder(this).setTitle(field.title)
         if (field.labels.isNotEmpty()) {
-            dialog.setSingleChoiceItems(field.labels, draft[field]) { d, value -> change(value); d.dismiss() }
+            val labels = if (field == Field.widescreen) field.labels.copyOf(widescreen + 1) else field.labels
+            dialog.setSingleChoiceItems(labels, draft[field]) { d, value -> change(value); d.dismiss() }
         } else {
             val slider = SeekBar(this).apply {
                 max = field.range.last - field.range.first

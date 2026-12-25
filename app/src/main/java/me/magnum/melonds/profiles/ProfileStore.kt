@@ -17,8 +17,11 @@ class ProfileStore @Inject constructor(private val processors: RomFileProcessorF
         val uri = processors.getFileRomProcessorForDocument(rom.uri)?.getRealRomUri(rom)
             ?: error("Cannot open ROM")
         val job = currentCoroutineContext()
-        requireNotNull(context.contentResolver.openInputStream(uri)).use { input ->
-            GameKey.read(input) { job.ensureActive() }
+        requireNotNull(context.contentResolver.openInputStream(uri)).buffered().use { input ->
+            input.mark(Widescreen.HEADER)
+            val version = Widescreen.version(input)
+            input.reset()
+            GameIdentity(GameKey.read(input) { job.ensureActive() }, version?.let { Widescreen.find(context, it) })
         }
     }
 

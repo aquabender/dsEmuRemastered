@@ -80,5 +80,5 @@ pack_into('<H', rom, 0x15e, crc(rom[:0x15e]))
 (here / ('Gallery.nds' if gallery else 'Horizon.nds' if wide else 'Road.nds' if road else 'Prism.nds' if prism else 'Twinleaf.nds')).write_bytes(rom)
 
 if road:
-    # One line of app/src/main/assets/widescreen.txt: this exact build, and 16:10 in place of 4:3.
-    print(f"TLRE-{int.from_bytes(rom[0x15e:0x160], 'little'):04X} {camera:08X}:1555>199A")
+    # The line for this exact build in app/src/main/assets/widescreen.txt.
+    print(f"TLRE-{int.from_bytes(rom[0x15e:0x160], 'little'):04X} {camera:08X}:1555>199A/1C72")

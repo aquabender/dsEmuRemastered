@@ -33,7 +33,10 @@ class DSRenderer(private val context: Context) : EmulatorRenderer {
     private var backgroundTexture = 0
 
     private val screenShaders = mutableMapOf<ShaderProgramSource, Shader>()
+    // The upper LCD at 16:9 and 16:10, for pictures that were drawn wider than 4:3.
     private var horizonViewport: Rect? = null
+    private var tallViewport: Rect? = null
+    private var shape = 1f
     private val horizonBounds = FloatArray(4)
     private var passes = emptyList<Shader>()
     private lateinit var backgroundShader: Shader
@@ -79,9 +82,11 @@ class DSRenderer(private val context: Context) : EmulatorRenderer {
         topOnTop: Boolean,
         bottomOnTop: Boolean,
         horizonViewport: Rect? = null,
+        tallViewport: Rect? = null,
     ) {
         synchronized(configurationLock) {
             this.horizonViewport = horizonViewport
+            this.tallViewport = tallViewport
             this.topScreenRect = topScreenRect
             this.bottomScreenRect = bottomScreenRect
             this.topAlpha = topAlpha
@@ -185,12 +190,19 @@ class DSRenderer(private val context: Context) : EmulatorRenderer {
             1f, 1f,
         )
 
+        val topRect = topScreenRect?.let {
+            when {
+                shape > 1.25f -> horizonViewport ?: ThorPanels.wide(it, true, false)
+                shape > 1f -> tallViewport ?: ThorPanels.wide(it, true, false, rows = 10)
+                else -> it
+            }
+        }
         val (overScreenVertexData, underScreenVertexData) = if (bottomOnTop) {
             val over = bottomScreenRect?.let { buildScreenVertexData(it, bottomUvs, bottomAlpha) }
-            val under = topScreenRect?.let { buildScreenVertexData(it, topUvs, topAlpha) }
+            val under = topRect?.let { buildScreenVertexData(it, topUvs, topAlpha) }
             over to under
         } else {
-            val over = topScreenRect?.let { buildScreenVertexData(it, topUvs, topAlpha) }
+            val over = topRect?.let { buildScreenVertexData(it, topUvs, topAlpha) }
             val under = bottomScreenRect?.let { buildScreenVertexData(it, bottomUvs, bottomAlpha) }
             over to under
         }
@@ -234,7 +246,7 @@ class DSRenderer(private val context: Context) : EmulatorRenderer {
         val top = topScreenRect?.let { original ->
             val filter = rendererConfiguration?.videoFiltering ?: VideoFiltering.NONE
             if (rendererConfiguration?.horizonWide == true) {
-                val rect = horizonViewport ?: ThorPanels.horizon(original, true, false)
+                val rect = horizonViewport ?: ThorPanels.wide(original, true, false)
                 horizonBounds[0] = screenXToViewportX(rect.x)
                 horizonBounds[1] = screenYToViewportY(rect.y)
                 horizonBounds[2] = screenXToViewportX(rect.right)
@@ -270,6 +282,10 @@ class DSRenderer(private val context: Context) : EmulatorRenderer {
 
     override fun drawFrame(presentFrameWrapper: PresentFrameWrapper) {
         synchronized(configurationLock) {
+            if (presentFrameWrapper.isValidFrame && presentFrameWrapper.shape != shape) {
+                shape = presentFrameWrapper.shape
+                mustUpdateConfiguration = true
+            }
             if (mustUpdateConfiguration) {
                 applyRendererConfiguration()
                 mustUpdateConfiguration = false
