@@ -1,6 +1,6 @@
 # Twinleaf DS test report
 
-## Scope
+## Milestone 1 scope
 
 The inherited melonDS CPU, graphics, audio, file picker, controller mapper, fast-forward and state implementation are still in use. This fork changes app identity, default save paths, panel assignment and view sizing, touch cancellation and controller defaults. The independent debug activity and homebrew serve different purposes.
 
@@ -39,7 +39,7 @@ From a cold start on each display, D-pad Down followed by Android Button A launc
 
 The small rectangle at the upper left is the virtual secondary display superimposed by Android. It represents the physical lower panel. The overlay caption belongs to Android. The fallback and reconnect images were taken on 530bda7c before changing the library launch policy.
 
-## Pending hardware
+## Milestone 1 hardware checklist
 
 No authorized AYN Thor was attached. Do not sign off on hardware or audio from simulator results.
 
@@ -48,3 +48,33 @@ No authorized AYN Thor was attached. Do not sign off on hardware or audio from s
 3. Verify all 12 indicators by position. Remap controls and test pause, fast-forward, D-pad library navigation and A confirmation. Confirm no virtual buttons or unintended game inputs during pause.
 4. Save a drawing to an empty state slot, clear with B, reload and compare. With user-provided save-capable software, save normally, exit via pause, reopen and check progress. Back up before any import. Verify other apps' files remain unchanged.
 5. For both builds run ten minutes each at 60 and 120 Hz where supported. Record emulator speed and audio glitches using suitable audio-capable software. Sample `adb shell dumpsys meminfo PACKAGE` at start and end. Use SurfaceFlinger frame timelines per surface for presentation intervals. Inspect both physical panels for tearing, stalls and latency. Report submitted frames separately from measured presentation. No timings or memory claims are inferred here.
+
+## Milestone 2 test report
+
+**Build** — [9d29b21e](https://github.com/aquabender/dsEmuRemastered/tree/9d29b21e52994400353410506b2dd90b6a730191), package `io.github.aquabender.twinleaf.dev`, same signing certificate as the local Milestone 1 APK. Built with the three Gradle tasks above. Verified v2 signature and both arm64-v8a melonDS libraries. APK SHA-256 `265d9eb965d51c9efaef56c121f6b7e1bc439012d01afc2ed852ea3bb39653fa`.
+
+The fork still uses upstream ROM discovery, the storage picker, save-state repository, settings fragments, input mapper, frame clock and native emulation. Milestone 2 adds the shared grid and details, pause navigation, width rulers, exact per-game profiles, pen tools and OLED styles for the new views.
+
+### Automated passes
+
+- 25 JVM tests passed with no skips. The seven GameProfileTest cases add full-content identity, mismatch and invalid import checks, version migration, override precedence and defaults, radial steering with hysteresis, cancellation, cursor and pad priority and ruler bounds.
+- Six tests passed through AndroidJUnitRunner on the API 33 x86_64 AVD. Three Room migration tests and three new PenToolsTest cases used Android views and events to check pad coordinates and release, direct-touch priority with neutral rearming, plus cursor and pad button ownership. These do not measure physical sticks or latency.
+
+### Android 13 simulator
+
+The translucent rectangle at the upper left of each screenshot is Android's 800 × 600 overlay for the lower display. All game content was the original Panel Test homebrew. The following observations span the incremental M2 builds.
+
+1. Opened the [library from the lower display](avd/m2-library.png) and saw the grid on the primary and slots 1 and 2 on the lower display. The OLED theme changed both. R1, Right, A opened Profile. B returned and A launched the selection.
+2. Saved Touch Focus with steering, force-stopped, relaunched and observed the touch LCD on top. Imported the sample JSON using the Android picker, added cursor and pad overrides and saved. The [injected L2 plus lower swipe](avd/m2-pad.png) produced an upper diagonal. Exported through the picker and inspected version, identity, base values and both overrides.
+3. Opened pause with L3 and used the shoulder, D-pad and A to reach Graphics. Checked both calibration rulers. Reducing the lower width to 98% yielded a centered 784 × 588 viewport and Cancel restored full width. Tapped Resume on the lower display. A swipe performed above while paused left no extra drawing after B resumed.
+4. Removed the virtual peer during pause and observed the menu on the host. Restored the overlay with a new display ID. The [reconnected menu](avd/m2-pause.png) matched the screenshot before disconnect byte for byte. Removed the profile and observed [Classic with the original drawing intact](avd/m2-classic.png).
+
+### Physical AYN Thor
+
+The owner confirmed Milestone 1 and Twinleaf.nds working on their Thor. Only the AVD was attached for this build. No Milestone 2 hardware results are claimed. Install over M1 and use the same homebrew. Check both launch panels, focus return with several files, L3 pause, R3 swap, real analog axes, cursor speed, trigger release, direct finger priority, matching ruler widths, sleep and reconnect. Recheck saves, audio and 60/120 Hz behavior from the earlier checklist. Do not assume commercial game compatibility from Panel Test.
+
+### Limitations
+
+- Matching reads the whole unpacked file. Large or remote ROMs may take time. The editor cannot activate unsupported camera, patch or asset-pack backends. Enhanced stays unavailable and the LCDs keep their aspect ratio.
+- If no assigned upper/lower pair can be used, library details remain accessible by long-press or shoulder on the host. Full settings and state pickers are Android screens. The new OLED palette applies to the library, pause actions and profile editor.
+- Physical calibration and analog behavior need hardware checks. AVD input injection cannot measure real controller latency or confirm the Thor's axis conventions.

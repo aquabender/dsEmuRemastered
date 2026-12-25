@@ -1,6 +1,6 @@
 # Twinleaf game profiles
 
-Pause a DS game and choose Game profile. Touch Focus + stick steering is a one-tap preset, then Save commits it to this ROM only. Back discards edits. To return to inherited settings, reset one row or all overrides. Remove game profile deletes its imported values and local overrides. R3 is a temporary swap. The ROM is never modified.
+Pause a DS game and choose Tools → Profile, or choose Profile in the library. Touch Focus + stick steering is a one-tap preset, then Save commits it to this ROM only. Back discards edits. To return to inherited settings, reset one row or all overrides. Remove game profile deletes its imported values and local overrides. R3 is a temporary swap. The ROM is never modified.
 
 The supplied [test profile](panel-test.json) targets the exact original Panel Test binary published in the Milestone 1 release. Copy the JSON to Android storage and choose Import while editing the matching game. Review it and save. Import replaces the draft only. The full SHA-256 of the decompressed game, four-byte game code (non-alphanumeric bytes normalized to #), final region character and header byte 0x1E must match. Generic homebrew is distinguished by digest. Another build of Panel Test needs its own profile.
 

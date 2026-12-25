@@ -2,6 +2,16 @@
 
 An Android 13 handheld fork of [melonDS Android 2.0.1](UPSTREAM.md). It keeps the upstream native core, JNI namespace, emulator clock, audio, library and storage picker. The Thor Dual preset adds independent physical display assignment, shared-frame rendering on two panels, configurable scaling and stylus handling. See [progress](docs/PROGRESS.md) and the [test report](docs/TESTS.md).
 
+## Milestone 2 on the Thor
+
+Install the debug APK over the Milestone 1 build using the same signing key. Keep your game directory and saves. The original Twinleaf.nds still works. The JSON example is optional and opens from Profile → Import.
+
+- Move between cards with the D-pad and start the selected game with A. The second panel shows its local save slots, last-played date and active profile. Press L1 or R1 to switch to those actions, use Left and Right, then A. Press B to return. On a single panel, hold a card or use a shoulder. The gear opens game settings. Use the overflow menu to toggle OLED dark mode.
+- Open pause with L3, Mode or Android Back. Game has Resume and the available core actions, including save and load state where supported. Switch to Tools with either shoulder. Open Display, Profile, Graphics, Sound, Controls or Settings. B resumes from the quick menu. Detailed settings still use Android screens. The full emulator settings retain their upstream theme.
+- Under Tools → Display, **Classic** restores the original order now. **Touch Focus** puts the touch LCD above. R3 swaps at any time during play. **Match physical widths** shows two rulers. Reduce the physically wider LCD until the marks align, then Save. Reset and Save to remove trim. Trimming uses fractional scaling on that LCD.
+- For a persistent layout, open Profile on the selected game. Use **Touch Focus + stick steering**, check the movement preview and Save. Steering starts a stroke outside the dead zone. Lift the stick to neutral after direct touch. The optional right stick moves a cursor. Hold its configured press button to draw. In Touch Focus, set the lower stylus pad to L2 or R2 and hold it while dragging across the map. Pick different buttons for pad and cursor.
+- Reset a field to its profile value, reset overrides together or remove the game profile to restore defaults on the next launch. See the [profile format, schema and Panel Test example](docs/profiles/README.md). A file hash check can take time on large games. Unverified files use global defaults. Enhanced rendering and asset packs have no active backend.
+
 ## Build and install
 
 Use JDK 21, Android SDK 36, Android build tools 36.0.0, NDK 28.0.13004108 and CMake 3.22.1. Set JAVA_HOME and ANDROID_HOME. This workspace has both under the parent directory.
@@ -22,7 +32,7 @@ On Linux or macOS use your SDK and JDK paths and `./gradlew`. For an offline ins
 
 1. Open **Twinleaf DS**. Choose **Set ROM directory**, select a dedicated folder of your own software and grant access. Select a game. An [original test program](tools/panel-test/README.md) is included as source.
 2. On Thor the physical upper LCD should show the DS top, regardless of launch panel. For unknown displays choose which symbol is above the other. The triangle identifies the host. Only the LCD with touch content accepts the stylus.
-3. **R3** swaps the images. **L3**, Mode or Android Back opens pause. In **Thor Dual**, choose **Assign displays** to correct the panel order, **Auto** to forget the assignment or **Single screen** to stack the LCDs. Toggle integer scaling or multi-finger averaging here. To restore Classic select Auto, confirm the panels if asked, then swap once if the grid is above the cursor.
+3. **R3** swaps the images. **L3**, Mode or Android Back opens pause. In **Tools → Display**, choose **Assign displays** to correct the panel order, **Auto** to forget the assignment or **Single screen** to stack the LCDs. Toggle integer scaling or multi-finger averaging here. Use **Classic** to restore screen order. Remove any Touch Focus profile if you also want Classic on the next launch.
 4. D-pad and left stick move. The east, south, north and west buttons map to DS A, B, X and Y with Android standard button positions. L1/R1, Start and Select map directly. Remap keys under controller settings if the system swaps labels or intercepts Mode. Thor Dual keeps both images clear of virtual buttons.
 5. Save in-game and exit cleanly through pause. Default save RAM and states use the package's external files directory under `Android/data/io.github.aquabender.twinleaf.dev/files/saves`. Back up before uninstalling. Avoid sharing folders with upstream or importing states from different builds. Equal ROM filenames can collide in the same save folder. Select a separate directory in save settings if needed.
 
