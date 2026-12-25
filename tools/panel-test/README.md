@@ -83,3 +83,28 @@ Unlike Prism Horizon, it knows nothing about the emulator and never asks for a w
 | Touch | Draws on the lower LCD |
 
 A change to the scene or the toolchain can move the numbers or change the header checksum. Then copy the printed line to `OWN` in [convert.py](../widescreen/convert.py) and run it again.
+
+## Prism Isle
+
+Run `python tools/panel-test/build.py --isle` with the same NDK. Copy **Isle.nds** to the DS folder. This scene tests widescreen without a patch. The other five ROMs are unchanged by it.
+
+The 3D world is on the touch LCD and is played with the pen, like in many adventure games. The program knows nothing about the emulator and has no ratio that a patch could change. The upper LCD names the current view and effect.
+
+| Input | Effect |
+| --- | --- |
+| Pen | Picks a gem and shows the position that the game reads. Gems 8 and 9 lie outside of a 4:3 view, so the pen cannot reach them |
+| D-pad, L, R | Moves the camera sideways |
+| DS X | Next view: island, shore, a 2D sky behind 3D trees, backpack |
+| DS B | Next effect: none, 3D fade, 2D fade, screen brightness, a window that cuts out the middle, a 2D tint |
+| DS Y | What the game leaves out: nothing, what fails the box test of the DS, or what its own 4:3 test calls invisible |
+| DS Select | 3D on both LCDs, each drawn every other frame and kept with display capture |
+| DS Start | Opens and closes a flat menu |
+| DS A | Returns to the starting frame |
+
+What a wider view has to get right:
+
+- The island, the sea, the pier and the log continue beside the old picture. The trees, white balls and gold and teal posts stand there.
+- The hearts bar starts at the very first pixel of the LCD. It stays in the middle picture and is not repeated in the sides.
+- The sky of the shore is one flat 3D picture that is exactly as wide as the LCD. The 3D fade is another one.
+- The backpack is a flat 2D page. It stays 4:3.
+- With its own 4:3 test the game leaves out most of what stands in the sides. The emulator cannot bring that back.

@@ -9,10 +9,11 @@ from tempfile import TemporaryDirectory
 here = Path(__file__).resolve().parent
 wide = sys.argv[1:] == ['--wide']
 road = sys.argv[1:] == ['--road']
-prism = wide or road or sys.argv[1:] == ['--prism']
+isle = sys.argv[1:] == ['--isle']
+prism = wide or road or isle or sys.argv[1:] == ['--prism']
 gallery = sys.argv[1:] == ['--gallery']
 if sys.argv[1:] and not prism and not gallery:
-    raise SystemExit('Usage: build.py [--prism | --wide | --road | --gallery]')
+    raise SystemExit('Usage: build.py [--prism | --wide | --road | --isle | --gallery]')
 ndk = Path(os.environ['ANDROID_HOME']) / 'ndk/28.0.13004108'
 tools = next((ndk / 'toolchains/llvm/prebuilt').glob('*/bin'))
 rom = bytearray((256 if gallery else 128) * 1024)
@@ -21,9 +22,11 @@ if wide:
     rom[:16] = b'HORIZON     TLWE'
 if road:
     rom[:16] = b'ROAD        TLRE'
+if isle:
+    rom[:16] = b'ISLE        TLIE'
 if gallery:
     rom[:16] = b'GALLERY     TLTE'
-flags = ['-DHORIZON'] if wide else ['-DROAD'] if road else []
+flags = ['-DHORIZON'] if wide else ['-DROAD'] if road else ['-DISLE'] if isle else []
 if gallery:
     # Written by gallery_art.py and kept in Git, so this build needs no image libraries.
     flags = ['-DART="' + (here / 'gallery.bin').as_posix() + '"']
@@ -71,14 +74,14 @@ for y in range(32):
         color = (2 if y < 16 else 3) if 4 <= x <= 27 and 3 <= y % 16 <= 12 else 1
         rom[banner + 32 + 32 * tile + pixel // 2] |= color << (4 * (x % 2))
 pack_into('<HHHH', rom, banner + 0x220, 0, 0x2841, 0x7ee0, 0x37e4)
-title = (('Prism Gallery' if gallery else 'Prism Horizon' if wide else 'Prism Road' if road else 'Prism Ridge' if prism else 'Panel Test') + '\nTwinleaf DS').encode('utf-16-le')
+title = (('Prism Gallery' if gallery else 'Prism Horizon' if wide else 'Prism Road' if road else 'Prism Isle' if isle else 'Prism Ridge' if prism else 'Panel Test') + '\nTwinleaf DS').encode('utf-16-le')
 for lang in range(6):
     pos = banner + 0x240 + lang * 256
     rom[pos:pos+len(title)] = title
 pack_into('<H', rom, banner + 2, crc(rom[banner+32:banner+0x840]))
 pack_into('<H', rom, 0x15c, crc(rom[0xc0:0x15c]))
 pack_into('<H', rom, 0x15e, crc(rom[:0x15e]))
-(here / ('Gallery.nds' if gallery else 'Horizon.nds' if wide else 'Road.nds' if road else 'Prism.nds' if prism else 'Twinleaf.nds')).write_bytes(rom)
+(here / ('Gallery.nds' if gallery else 'Horizon.nds' if wide else 'Road.nds' if road else 'Isle.nds' if isle else 'Prism.nds' if prism else 'Twinleaf.nds')).write_bytes(rom)
 
 if road:
     # The line for this exact build in app/src/main/assets/widescreen.txt.

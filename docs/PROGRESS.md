@@ -227,3 +227,5 @@ The owner reported M2 working on the Thor and asked to proceed. Specific hardwar
 ## Milestone 5, plan
 
 The owner asked for widescreen in games without a published patch, such as Phantom Hourglass, and approved the plan on 2026-12-25. [MILESTONE-5.md](MILESTONE-5.md) has the goal, the rules, the steps and the checks. The emulator will draw the 3D view 342 pixels wide and keep the game's own 256 pixels unchanged in the middle, on whichever LCD shows the 3D world.
+
+- **Step 1, test scene: done.** `tools/panel-test/isle.c` is Prism Isle, an original homebrew with its 3D world on the touch LCD. It has no number that a patch could change. It covers what a wider view has to cope with: a HUD at the border, skies and fades that are one flat 3D picture, 2D effects, three ways to leave out hidden objects, a flat page, a small second viewport, and 3D on both LCDs with display capture. `python tools/panel-test/build.py --isle` builds it. The other five test games are byte-identical to before.
