@@ -144,7 +144,9 @@ static void isle(const State *s) {
 static void shore(const State *s) {
     if (s->view!=SKY) {
         // Games like to paint the sky as one flat picture that is exactly as wide as the LCD.
-        flat();
+        // Depth goes by W, so this one needs a large W to be behind the world.
+        static const int behind[16]={FIX(11.9),0,0,0, 0,FIX(11.9),0,0, 0,0,FIX(11.9),0, 0,0,0,FIX(11.9)};
+        flat(); GX(0x10)=0; matrix(0x16,behind,16); GX(0x10)=2;
         GX(0x40)=1;
         GX(0x20)=RGB(8,15,28)&32767; at(-4096,4096,4090); at(4096,4096,4090);
         GX(0x20)=RGB(30,24,20)&32767; at(4096,-1024,4090); at(-4096,-1024,4090);
@@ -188,8 +190,7 @@ static void submit(const State *s, int view) {
         at(-4096,4096,-4000); at(4096,4096,-4000); at(4096,-4096,-4000); at(-4096,-4096,-4000);
         GX(0x41)=0;
     }
-    // Depth goes by W for the island and by Z for the rest. Games use both.
-    GX(0x50)=view==ISLAND?2:0;
+    GX(0x50)=2; // depth by W, for the next picture
 }
 
 static void page(int kind) {

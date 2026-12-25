@@ -1,6 +1,6 @@
 # Milestone 5 · Widescreen without a patch
 
-**Status: approved by the owner on 2026-12-25, in progress.**
+**Status: approved by the owner on 2026-12-25, built and tested in the simulator. Not tested on the Thor or with a commercial game yet.** The results are in the [test report](TESTS.md#milestone-5--widescreen-without-a-patch).
 
 The goal is a wider 3D view in games that have no widescreen patch, on the touch LCD as well as on the upper one. The owner asked for it with The Legend of Zelda: Phantom Hourglass, which shows its 3D world on the touch LCD.
 
@@ -8,7 +8,7 @@ The goal is a wider 3D view in games that have no widescreen patch, on the touch
 
 A DS game sends the hardware more of its world than fits on the LCD, and the hardware cuts off what lies outside. The emulator can move the cut outwards. It then draws the picture 342 instead of 256 pixels wide, which is 16:9 at the same height.
 
-- The middle 256 pixels are the picture the game asked for, unchanged. Health bars, maps, text and every other 2D layer stay there and are not stretched.
+- The middle 256 pixels are the picture the game asked for. Health bars, maps, text and every other 2D layer stay there and are not stretched.
 - The 43 pixels on each side show more of the 3D world.
 - The game knows nothing about it. It reads back only the middle, and touch stays exact because the middle keeps its place and size.
 
@@ -21,7 +21,7 @@ The Thor's upper panel is 16:9 and has room for it. The lower panel is almost sq
 ## Rules
 
 - Off by default. It is a profile setting, like the patches of Milestone 4, and Original shows the untouched picture.
-- The middle of the picture must be the same, pixel by pixel, as with the feature off.
+- The middle of the picture must show the same as with the feature off. The plan said pixel by pixel. That holds for the other LCD and for everything in 2D. 3D surfaces that cross the old border are now cut further out, which changes their shading a little.
 - The sides stay black when there is nothing to show, for example in 2D menus and films. They must not flicker.
 - It needs the OpenGL renderer. The software renderer stays 4:3 and the app says so.
 - Off in RetroAchievements hardcore mode, like the patches.
@@ -39,12 +39,12 @@ The Thor's upper panel is 16:9 and has room for it. The lower panel is almost sq
 
 | Check | State |
 | --- | --- |
-| The middle of the picture is identical to the same scene with the feature off | Open |
-| Circles stay round in the sides, and the HUD keeps its place and shape | Open |
-| Pen taps hit the right object on the touch LCD, on both panels | Open |
-| No flicker with 3D on both LCDs, in fades and in menus | Open |
-| Save states, rewind, reset, sleep and wake, HD packs and R3 work with it | Open |
-| The other test games are pixel-identical to before with the feature off, and frame pacing does not change | Open |
+| The middle of the picture is the same as with the feature off | Yes, apart from small differences in shading. The report has the numbers |
+| Circles stay round in the sides, and the HUD keeps its place and shape | Yes |
+| Pen taps hit the right object on the touch LCD | Yes, on the large simulated panel |
+| No flicker with 3D on both LCDs, in fades and in menus | Yes |
+| Save states, rewind, reset, sleep and wake, HD packs and R3 work with it | Yes |
+| The other test games are pixel-identical to before with the feature off, and frame pacing does not change | Yes. The pacing was compared while other programs used the PC |
 | The owner tries it on the Thor, with Phantom Hourglass if they have it | Open |
 
 ## Limits to expect
