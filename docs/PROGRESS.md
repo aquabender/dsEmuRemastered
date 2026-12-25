@@ -1,6 +1,6 @@
 # Twinleaf DS · development log
 
-Branch `thor-dual-screen`. Milestones 1 to 3 part 3 are confirmed on the Thor. Milestone 4 is published and waits for the owner's check. [Milestone 5](MILESTONE-5.md) is built and tested in the simulator. It has not been published and not been tried on the Thor. See the latest entries below. Origin is https://github.com/aquabender/dsEmuRemastered.git and upstream is https://github.com/rafaelvcaetano/melonDS-android.git.
+Branch `thor-dual-screen`. Milestones 1 to 3 part 3 are confirmed on the Thor. Milestone 4 and [Milestone 5](MILESTONE-5.md) are published and wait for the owner's check. See the latest entries below. Origin is https://github.com/aquabender/dsEmuRemastered.git and upstream is https://github.com/rafaelvcaetano/melonDS-android.git.
 
 ## Starting point
 
@@ -244,5 +244,6 @@ The owner asked for widescreen in games without a published patch, such as Phant
   - Prism Isle now measures depth the same way in every view. Before, its second screen lost the sun and the tops of the trees when both screens showed 3D. That was a mistake in the scene and not in the app.
   - The Graphics tab has its own text for a single display without room at the sides.
 - Limits: a game can leave out what lies beside the LCD, and then it is missing there. A sky made of several flat pieces is not stretched to the new edges. A game that only shows a stored copy of its 3D picture stays 4:3. Fully 2D games gain nothing.
-- Open: the owner's check on the Thor, with Prism Isle and at least one of their own games. Until then every commercial game counts as unverified. The build has not been published. That needs the owner's approval.
+- At the owner's request the build was published on 2026-12-25 as the pre-release [twinleaf-m5-debug](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m5-debug), tagged at b21ecab7.
+- Open: the owner's check on the Thor, with Prism Isle and at least one of their own games. Until then every commercial game counts as unverified.
 - **Next task:** act on that report. If a game leaves out too much at the sides, look for the camera number in the owner's own copy, as in the patches of Milestone 4. After that, the remaining Milestone 3 topics are texture capture for HD packs, model smoothing, lighting and frame interpolation.

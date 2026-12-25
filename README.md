@@ -8,7 +8,7 @@ An Android 13 handheld fork of [melonDS Android 2.0.1](UPSTREAM.md). It keeps th
 
 ![Prism Isle at 4:3 and with Wide 3D](docs/avd/isle-compare.jpg)
 
-1. Install **Twinleaf-DS-debug.apk** over the previous build. Copy **Isle.nds** to your DS folder and refresh the library. You can also [build the scene](tools/panel-test/README.md#prism-isle) yourself.
+1. Download the files from the [Milestone 5 pre-release](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m5-debug). Install **Twinleaf-DS-debug.apk** over the previous build. Copy **Isle.nds** to your DS folder and refresh the library. You can also [build the scene](tools/panel-test/README.md#prism-isle) yourself.
 2. Open **Prism Isle**. The island is on the lower screen. Press **L3 → L1** for Graphics, change **Widescreen** to Wide 3D and choose **Save & play**.
 3. Press **R3**. The island should fill the upper screen, with a white ball, trees and a post on each side. The three hearts keep their shape and place.
 4. Tap the gems in the middle of the upper screen. The one you tap should turn white.

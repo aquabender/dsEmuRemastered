@@ -35,7 +35,7 @@ A DS game sends more of its world than fits on the LCD, and the hardware cuts of
 
 Passing. JDK 21, Gradle 9.1, SDK and build tools 36, NDK 28.0.13004108, CMake 3.22.1. All three ABIs build. 53 JVM tests, eight instrumentation tests and 24,933 native checks passed. The [test report](docs/TESTS.md#milestone-5--widescreen-without-a-patch) has the simulator results.
 
-The local package is `../Milestone-5/`: Twinleaf-DS-debug.apk, Isle.nds, START-HERE.txt, SHA256.txt and LICENSE. The APK has the same signer as before and installs over Milestone 4. **It has not been published. Ask the owner first.** Do not publish Milestone 4 or part 3 again.
+The local package is `../Milestone-5/`: Twinleaf-DS-debug.apk, Isle.nds, START-HERE.txt, SHA256.txt and LICENSE. The APK has the same signer as before and installs over Milestone 4. At the owner's request it was published on 2026-12-25 as the pre-release [twinleaf-m5-debug](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m5-debug), tagged at b21ecab7. Do not publish it again. Ask the owner before any other release.
 
 - APK SHA-256 `857497d811156787cc3071a5d1f80312bc772ced6c99f024111b2ad96c574474`
 - Isle.nds SHA-256 `058aa59712cbd39a933f8202d15fb37c970d2c58d798fa09584a710ecefab8f9`
@@ -53,12 +53,11 @@ The local package is `../Milestone-5/`: Twinleaf-DS-debug.apk, Isle.nds, START-H
 
 ## 5. Exact next step
 
-1. Ask the owner whether to publish `../Milestone-5/` as a pre-release, unless they have already answered.
-2. Wait for their Thor report on the checks at the end of the [test report](docs/TESTS.md#milestone-5--widescreen-without-a-patch), then act on it:
-   - **Things missing at the sides in one game:** ask whether they appear late or never. The game leaves them out, so look for its camera number in the owner's own copy. 121 of the 124 patched games use `1555`. Never guess an address.
-   - **Flicker, or a menu that stays wide:** start with `SideLines.cpp` and the registers of that scene.
-   - **Too slow:** compare 3D resolutions first. The app draws a third more.
-   - **Widescreen in a patched game is wrong:** see the notes for Milestone 4 in `docs/PROGRESS.md`.
+Wait for the owner's Thor report on the checks at the end of the [test report](docs/TESTS.md#milestone-5--widescreen-without-a-patch), then act on it:
+- **Things missing at the sides in one game:** ask whether they appear late or never. The game leaves them out, so look for its camera number in the owner's own copy. 121 of the 124 patched games use `1555`. Never guess an address.
+- **Flicker, or a menu that stays wide:** start with `SideLines.cpp` and the registers of that scene.
+- **Too slow:** compare 3D resolutions first. The app draws a third more.
+- **Widescreen in a patched game is wrong:** see the notes for Milestone 4 in `docs/PROGRESS.md`.
 
 After that, the remaining Milestone 3 topics are texture capture for HD packs, model smoothing, lighting and frame interpolation.
 
@@ -87,10 +86,10 @@ The last line needs a running simulator or device.
 
 ### Publishing a release
 
-Only when the owner asks. `gh` is not installed on this PC, so part 3 and Milestone 4 were published with a git push and a [one-off GitHub Actions job](https://github.com/aquabender/dsEmuRemastered/actions/runs/51847329378):
+Only when the owner asks. `gh` is not installed on this PC, so part 3, Milestone 4 and Milestone 5 were published with a git push and a [one-off GitHub Actions job](https://github.com/aquabender/dsEmuRemastered/actions/runs/51847329378):
 
 1. Make a new Git repository outside this one with `core.autocrlf` set to false. Add the release files, SHA256.txt, notes.md and a workflow with `permissions: contents: write`.
-2. Let the workflow run on pushes to a temporary branch such as `publish/m4`. It runs `sha256sum --check --strict SHA256.txt`, then `gh release create <tag> --repo "$GITHUB_REPOSITORY" --target <commit> --prerelease --title <title> --notes-file notes.md <files>` with `GH_TOKEN: ${{ github.token }}`.
+2. Let the workflow run on pushes to a temporary branch such as `publish/m5`. It runs `sha256sum --check --strict SHA256.txt`, then `gh release create <tag> --repo "$GITHUB_REPOSITORY" --target <commit> --prerelease --title <title> --notes-file notes.md <files>` with `GH_TOKEN: ${{ github.token }}`.
 3. Push only that branch. Read the files back from the public links, compare the hashes and delete the branch.
 
 The inherited main.yaml runs on every push, and release.yaml on every new tag unless a GitHub Actions job made it. Both fail at "Setup Android SDK" in this repository. They do not affect the app or the releases.
