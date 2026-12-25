@@ -1,6 +1,6 @@
 # Milestone 4 · Widescreen for commercial games
 
-**Status: built on 2026-12-25 and tested in the simulator with an original scene.** It is not tested on the Thor yet, and no commercial game has been run. [The widescreen guide](WIDESCREEN.md) explains the feature and lists the games. [The test report](TESTS.md#milestone-4--widescreen-for-commercial-games) has the results.
+**Status: built on 2026-12-25, tested in the simulator with an original scene and published as a [pre-release](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m4-debug).** It is not tested on the Thor yet, and no commercial game has been run. [The widescreen guide](WIDESCREEN.md) explains the feature and lists the games. [The test report](TESTS.md#milestone-4--widescreen-for-commercial-games) has the results.
 
 The goal is a wider 3D view on the upper LCD in games the owner has dumped, for one exact game version at a time. The ROM never changes, and Original still shows the untouched picture.
 

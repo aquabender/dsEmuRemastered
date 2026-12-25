@@ -35,7 +35,7 @@ The owner chose to have the patches built into the app. They come from TWiLight 
 
 Passing. JDK 21, Gradle 9.1, SDK and build tools 36, NDK 28.0.13004108, CMake 3.22.1. All three ABIs build. 48 JVM tests, eight instrumentation tests and 139 native checks passed. The [test report](docs/TESTS.md#milestone-4--widescreen-for-commercial-games) has the simulator results.
 
-The local package is `../Milestone-4/`: Twinleaf-DS-debug.apk, Road.nds, START-HERE.txt, SHA256.txt and LICENSE. The APK has the same signer as before and installs over part 3. It is not published. Ask the owner before publishing it. The part 3 release from 2026-12-25 is [twinleaf-m3-part3-debug](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m3-part3-debug). Do not publish that one again.
+The local package is `../Milestone-4/`: Twinleaf-DS-debug.apk, Road.nds, START-HERE.txt, SHA256.txt and LICENSE. The APK has the same signer as before and installs over part 3. At the owner's request it was published on 2026-12-25 as the pre-release [twinleaf-m4-debug](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m4-debug), tagged at 1e69bd98. Do not publish it again. Ask the owner before any other release.
 
 - APK SHA-256 `2ed902f8010c00033bef2c9a1670a317de7035db38df5929cd5c7f3ad158fbc8`
 - Road.nds SHA-256 `067f7d97f79fb32eb014ed2f02df5a7947ed71121884376c6ccd286248ff2bd4`
@@ -87,10 +87,10 @@ The last line needs a running simulator or device.
 
 ### Publishing a release
 
-Only when the owner asks. `gh` is not installed on this PC, so part 3 was published with a git push and a [one-off GitHub Actions job](https://github.com/aquabender/dsEmuRemastered/actions/runs/51825512426):
+Only when the owner asks. `gh` is not installed on this PC, so part 3 and Milestone 4 were published with a git push and a [one-off GitHub Actions job](https://github.com/aquabender/dsEmuRemastered/actions/runs/51847329378):
 
 1. Make a new Git repository outside this one with `core.autocrlf` set to false. Add the release files, SHA256.txt, notes.md and a workflow with `permissions: contents: write`.
-2. Let the workflow run on pushes to a temporary branch such as `publish/m3-part3`. It runs `sha256sum --check --strict SHA256.txt`, then `gh release create <tag> --repo "$GITHUB_REPOSITORY" --target <commit> --prerelease --title <title> --notes-file notes.md <files>` with `GH_TOKEN: ${{ github.token }}`.
+2. Let the workflow run on pushes to a temporary branch such as `publish/m4`. It runs `sha256sum --check --strict SHA256.txt`, then `gh release create <tag> --repo "$GITHUB_REPOSITORY" --target <commit> --prerelease --title <title> --notes-file notes.md <files>` with `GH_TOKEN: ${{ github.token }}`.
 3. Push only that branch. Read the files back from the public links, compare the hashes and delete the branch.
 
 The inherited main.yaml runs on every push, and release.yaml on every new tag unless a GitHub Actions job made it. Both fail at "Setup Android SDK" in this repository. They do not affect the app or the releases.

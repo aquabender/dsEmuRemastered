@@ -8,7 +8,7 @@ Twinleaf DS can show the 3D world of 110 DS games in 16:10 or 16:9. The game its
 
 ![Prism Road at 4:3, 16:10 and 16:9, and its menu, which stays 4:3](docs/avd/road-compare.jpg)
 
-1. Install the updated debug APK over the previous build. Copy **Road.nds** to your DS folder and refresh the library. It comes with the APK, or [build it](tools/panel-test/README.md#prism-road).
+1. Download the files from the [Milestone 4 pre-release](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m4-debug). Install **Twinleaf-DS-debug.apk** over the previous build. Copy **Road.nds** to your DS folder and refresh the library. You can also [build the scene](tools/panel-test/README.md#prism-road) yourself.
 2. Open **Prism Road**. Press **L3 → L1** for Graphics, change **Widescreen** to 16:9 and choose **Save & play**. The sun should stay round, two posts should appear on each side, and the lower screen should say 1.778.
 3. DS Start opens a flat menu, and DS Select plays a film scene for three seconds. Both should switch to 4:3 by themselves, and the road should come back wide.
 4. **Original** in Graphics returns to 4:3 and 1.333. **Use profile** brings the wide picture back.

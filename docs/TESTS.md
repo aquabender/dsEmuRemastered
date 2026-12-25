@@ -275,6 +275,8 @@ Twinleaf33 (x86_64) with `-gpu host`, OpenGL ES 3.1, 1920×1080 with an 800×600
 | Update from the part 3 release | Installs as a normal update and keeps the profile. A state saved by part 3 loads at 16:9 |
 | Crashes | None in any run |
 
+All three files in the [published pre-release](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m4-debug) were read back from their public links and match the tested files.
+
 ### Pacing and limits
 
 Driving through Prism Road, 12 seconds per run, two rounds. These are presentation intervals on the main display.
