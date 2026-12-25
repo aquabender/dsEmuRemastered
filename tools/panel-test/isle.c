@@ -61,8 +61,8 @@ static void ball(int color, int x, int y, int z, int r) {
 
 static void tree(int x, int y, int z) {
     board(RGB(12,7,5),z,x,y,FIX(.05),FIX(.3));
-    face(RGB(4,17,14),z+8,x-FIX(.34),y+FIX(.22),x+FIX(.34),y+FIX(.22),x,y+FIX(1.1));
-    face(RGB(8,25,17),z+16,x-FIX(.34),y+FIX(.22),x-FIX(.02),y+FIX(.22),x,y+FIX(1.1));
+    face(RGB(4,17,14),z+FIX(.03),x-FIX(.34),y+FIX(.22),x+FIX(.34),y+FIX(.22),x,y+FIX(1.1));
+    face(RGB(8,25,17),z+FIX(.06),x-FIX(.34),y+FIX(.22),x-FIX(.02),y+FIX(.22),x,y+FIX(1.1));
 }
 
 static void prism(int x, int y, int z, int r, int turn) {
@@ -102,9 +102,10 @@ static void isle(const State *s) {
         }
     }
     GX(0x40)=0;
-    for (int ring=0; ring<2; ring++) for (int i=0; i<32; i++) {
-        int rx=ring?129:143, rz=ring?84:96, y=ring?FIX(.02):0, n=(i+1)&31;
-        GX(0x20)=(ring?RGB(13,26,12):SAND)&32767; at(0,y,FIX(-1));
+    // Sand, plain grass and shaded grass. A DS leaves gaps between thin triangles, so plain grass fills them.
+    for (int ring=0; ring<3; ring++) for (int i=0; i<32; i++) {
+        int rx=ring?129:143, rz=ring?84:96, y=ring*FIX(.015), n=(i+1)&31;
+        GX(0x20)=(ring==2?RGB(13,26,12):ring?GRASS:SAND)&32767; at(0,y,FIX(-1));
         GX(0x20)=(ring?GRASS:SAND)&32767;
         at(sine[i]*rx,y,FIX(-1)+sine[(i+8)&31]*rz); at(sine[n]*rx,y,FIX(-1)+sine[(n+8)&31]*rz);
     }
@@ -187,7 +188,8 @@ static void submit(const State *s, int view) {
         at(-4096,4096,-4000); at(4096,4096,-4000); at(4096,-4096,-4000); at(-4096,-4096,-4000);
         GX(0x41)=0;
     }
-    GX(0x50)=0;
+    // Depth goes by W for the island and by Z for the rest. Games use both.
+    GX(0x50)=view==ISLAND?2:0;
 }
 
 static void page(int kind) {
