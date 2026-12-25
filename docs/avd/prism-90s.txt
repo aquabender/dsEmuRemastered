@@ -1,0 +1,6 @@
+Twinleaf33 / Prism Ridge / Sharp + Nearest / software 1x / 90 seconds
+           TOTAL PSS:   278752            TOTAL RSS:   387920      TOTAL SWAP (KB):        0
+Sampling Android presentation intervals. These are not emulation speed or touch latency.
+host n=4827 mean=18.70 ms median=17.26 ms p95=31.36 ms
+peer n=4901 mean=18.41 ms median=17.22 ms p95=30.76 ms
+           TOTAL PSS:   281508            TOTAL RSS:   391088      TOTAL SWAP (KB):        0

@@ -15,7 +15,18 @@ args = cli.parse_args()
 adb = Path(os.environ["ANDROID_HOME"]) / "platform-tools" / ("adb.exe" if os.name == "nt" else "adb")
 
 def shell(command):
-    return subprocess.check_output([adb, "-s", args.serial, "shell", command], text=True).splitlines()
+    # ADB occasionally reconnects during long runs. Only accept a recovery
+    # if SurfaceFlinger still has overlapping timestamps for each layer.
+    for attempt in range(3):
+        try:
+            raw = subprocess.check_output([adb, "-s", args.serial, "shell", command], text=True,
+                                          stderr=subprocess.PIPE, timeout=8)
+            return raw.splitlines()
+        except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as error:
+            if attempt == 2:
+                raise SystemExit(f"ADB unavailable. No result for this run. {error}")
+            print("Retrying ADB sample...")
+            time.sleep(.25)
 
 layers = args.layers or [name for name in shell("dumpsys SurfaceFlinger --list")
                          if re.fullmatch(r"SurfaceView\[(?:io.github.aquabender.twinleaf.dev/.*EmulatorActivity)?\]\(BLAST\)#\d+", name)]
@@ -37,13 +48,18 @@ def samples(layer):
     return stamps
 
 print("Sampling Android presentation intervals. These are not emulation speed or touch latency.")
-before = [max(samples(layer), default=0) for layer in layers]
+previous = [samples(layer) for layer in layers]
+before = [max(stamps, default=0) for stamps in previous]
 measured = [set(), set()]
 end = time.monotonic() + args.seconds
 while time.monotonic() < end:
     time.sleep(.65)
     for i, layer in enumerate(layers):
-        measured[i].update(t for t in samples(layer) if t > before[i])
+        batch = samples(layer)
+        if not batch or (previous[i] and previous[i].isdisjoint(batch)):
+            raise SystemExit("Surface history lost. Restart the sample with stable layers and ADB.")
+        previous[i] = batch
+        measured[i].update(t for t in batch if t > before[i])
 for name, stamps in zip(("host", "peer"), measured):
     ordered = sorted(stamps)
     intervals = [(b-a)/1e6 for a,b in zip(ordered, ordered[1:])]

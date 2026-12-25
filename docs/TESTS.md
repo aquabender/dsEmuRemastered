@@ -78,3 +78,52 @@ The owner confirmed Milestone 1 and Twinleaf.nds working on their Thor. Only the
 - Matching reads the whole unpacked file. Large or remote ROMs may take time. The editor cannot activate unsupported camera, patch or asset-pack backends. Enhanced stays unavailable and the LCDs keep their aspect ratio.
 - If no assigned upper/lower pair can be used, library details remain accessible by long-press or shoulder on the host. Full settings and state pickers are Android screens. The new OLED palette applies to the library, pause actions and profile editor.
 - Physical calibration and analog behavior need hardware checks. AVD input injection cannot measure real controller latency or confirm the Thor's axis conventions.
+
+## Milestone 3 · sharper graphics
+
+The pinned native core already has software and GL renderers and the GL scale control. The fork adds exact-game overrides, independent logical LCD filters, a Sharp display shader, guarded sampling across the shared texture, comparison controls, timing diagnostics and the original Prism Ridge fixture. The core, native clock, simulation and audio paths remain unchanged.
+
+### Verified preview build
+
+- Source [eea54875](https://github.com/aquabender/dsEmuRemastered/tree/eea54875d6c5b4c52e87d056b1a5ad0d9e160053). Package `io.github.aquabender.twinleaf.dev`. APK SHA-256 `e89626fac47f23c140daed55968c752ab70b2bf0d640c8b28d1666480e25d98b`. The APK verified with v2 signing and the same signer as M2. It contains both ARM64 melonDS libraries and installed as an update on API 33.
+- The three Gradle tasks above succeeded. All 30 JVM cases passed, including every supported scale, invalid override handling, original/profile restoration, old-profile inheritance and timing window reset. All eight Android tests passed. Two render the real display pass in a GLES pbuffer with synthetic 1× and 2× textures. Bright green separators verify that linear interpolation does not bleed into the LCD edges. The tests also check sharp versus linear edge pixels after swapping. This exercises final sampling independently of native 3D scaling.
+- [Graphics tab on the simulator](avd/prism-graphics.png). The ES 3.2 scale selector was inactive. The saved choices survived an update and the imported prism.json restored the same mixed reference. Local PNG SHA-256 `6a31c6bd211c5bfbe45dc810d156580c43adcb92952a2a98e4dba3273e350e74`.
+
+### Repeatable scene and presentation samples
+
+Use scripts and controls in [Prism Ridge](../tools/panel-test/README.md). The [M2 reference](avd/prism-m2.png) is the scene after reset. The upper crystal is DS polygon geometry. The other LCD uses native bitmap text and resolving patterns. The Android overlay represents the second physical screen. Screen captures in this table show the static reset frame. Timings were taken while spinning the model.
+
+Single 20-second samples on the API 33 x86_64 SwiftShader AVD using the software renderer at 1×, a 720 × 1280 host and 800 × 600 peer. Measurements on the M2 release and graphics checkpoint 303fc1bb use the same ROM and pace.py. The Android compositor reports separate presentation timestamps for each layer. Times in milliseconds, rounded to two decimals.
+
+| Top / touch filter | Host mean | Host p95 | Peer mean | Peer p95 |
+| --- | ---: | ---: | ---: | ---: |
+| M2 reference | 27.63 | 37.22 | 27.60 | 37.21 |
+| Nearest / Nearest | 28.52 | 42.50 | 28.44 | 42.36 |
+| [Linear / Linear](avd/prism-linear.png) | 28.39 | 42.46 | 28.31 | 41.82 |
+| [Sharp / Sharp](avd/prism-sharp.png) | 28.03 | 41.36 | 27.98 | 41.52 |
+| [Sharp / Nearest](avd/prism-mixed.png) | 29.67 | 44.50 | 29.65 | 44.48 |
+
+- These short samples vary with host load. The M3 p95 intervals exceeded the M2 sample. No speedup or sustained device performance is established.
+- Original and Nearest reproduced the M2 reference exactly. Linear softened the stripes. The standard deviation of the captured green channel on the stripe patch (x 26–127, y 112–170) was 71.9 for Nearest, 43.9 for Linear and 66.3 for Sharp. This is a contrast check on the overlay, not a general quality score.
+- In the mixed view, comparing with M2 found 63,603 changed host image pixels and zero changed overlay pixels. Swapping moved the filter difference to the peer only. Swapping back restored the entire capture. DS A restored each static frame after DS X animation.
+- Original changes renderer and display filters temporarily. The native configuration is updated on the emulator thread. The comparison does not replace textures or change the touch map.
+
+### Final APK · 90-second simulator run
+
+After a cold boot, the installed APK and ROM matched the packaged SHA-256 digests. The initial Sharp / Nearest capture matched the mixed reference exactly. With Prism Ridge rotating, `python tools/panel-test/pace.py emulator-5580 --seconds 90` completed with overlapping timestamp histories throughout. The [saved output](avd/prism-90s.txt) is from this complete run. Earlier interrupted or unrecorded attempts were excluded.
+
+| Surface | Intervals | Mean | Median | p95 |
+| --- | ---: | ---: | ---: | ---: |
+| Host | 4,827 | 18.70 ms | 17.26 ms | 31.36 ms |
+| Peer | 4,901 | 18.41 ms | 17.22 ms | 30.76 ms |
+
+The [pause readout](avd/prism-90s.png) showed 60 emulated fps and 15.1 ms submission p95 over the last 240 callbacks. The table measures Android presentation intervals over the longer run. Total PSS rose from 278,752 to 281,508 KiB. Two readings cannot establish a memory trend. The earlier 20-second samples ran under different host conditions. Results do not establish a speedup or predict physical Thor timing.
+
+### Physical testing still needed
+
+The owner reports M2 working on the AYN Thor. For this run only Twinleaf33 was attached. Its ES 3.0 context cannot run the ES 3.2 DS OpenGL renderer. The following checks need the Thor.
+
+1. Keep display refresh, brightness, power mode, layout and game scene fixed. Use Prism Ridge in Classic with rotation off, press DS A and release. Capture Original. Import prism.json or choose Sharp above and Nearest below. Compare with 1× GL and 2× first, then step through the supported scales individually. Check the sun, crystal edges and tiny letters. A larger internal scale should refine polygon edges without changing the chart or the viewport.
+2. For each setting, warm up with X rotation, then run ten minutes. Record emulator FPS and submit p95 when pausing. This statistic includes drawing and swapping the active buffers. For presentation pacing also run pace.py with --seconds 600 if ADB layer timestamps are available. Record tearing, audio with an audio-capable test, heat, and memory with adb shell dumpsys meminfo io.github.aquabender.twinleaf.dev before and after. Stop increasing scale on instability and use Original.
+3. Use high-frame-rate video to count frames between a visible button press and the lower indicator lighting. Repeat at least ten presses per mode at a fixed refresh rate. Compare medians. No end-to-end input latency was measured on the AVD.
+4. Recheck R3, sleep and resume, and another game's profile. Use profile restores saved filtering. Removing Prism Ridge's profile must leave Panel Test unchanged. Other M3 goals including widescreen, packs, model changes, lighting and interpolation remain separate future work.
