@@ -63,23 +63,33 @@ static void console(void) {
     text(12,181,"DRAG THE MAP OR USE THE DPAD",1,FOAM);
     rect(10,36,236,96,TEAL);
     rect(11,37,234,94,INK);
+    rect(12,38,232,92,RGB(3,7,13));
+    for (int i=0; i<9; i++) rect(16+i*28,40,1,88,RGB(5,12,18));
+    for (int j=0; j<5; j++) rect(16,40+j*21,225,1,RGB(5,12,18));
 }
 
 // The lower LCD is always a native 4:3 touchscreen. Map its chart to the
 // visible world, including the extra third of the scene in the wide frustum.
 static void map(int x, int y) {
-    rect(12,38,232,92,RGB(3,7,13));
-    for (int i=0; i<9; i++) rect(16+i*28,40,1,88,RGB(5,12,18));
-    for (int j=0; j<5; j++) rect(16,40+j*21,225,1,RGB(5,12,18));
-    if (wide) {
-        rect(20,62,7,6,GOLD);
-        rect(229,62,7,6,TEAL);
-    }
+    static int ox,oy,previous;
+    int state=menu?4:shot?3:wide?2:1;
     int mx=128+((x-128)*(wide?21:28))/32, my=40+y*7/16;
+    if (state==previous && mx==ox && my==oy) return;
+    // Restore just the last reticle. Clearing the entire bitmap in vblank
+    // can leave the grid partially erased during scanout.
+    if (previous) {
+        for (int j=oy-4;j<=oy+4;j++) for (int i=ox-4;i<=ox+4;i++)
+            LCD[j*256+i]=((i-16)%28==0 || (j-40)%21==0)?RGB(5,12,18):RGB(3,7,13);
+    }
+    if (state!=previous) {
+        rect(20,65,7,6,wide?GOLD:RGB(3,7,13));
+        rect(229,65,7,6,wide?TEAL:RGB(3,7,13));
+        rect(174,9,80,19,INK);
+        text(177,14,menu?"PAUSED":shot?"SHOT":wide?"WIDE":"CLASSIC",2,GOLD);
+    }
     rect(mx-4,my-4,9,9,FOAM);
     rect(mx-2,my-2,5,5,INK);
-    rect(174,9,80,19,INK);
-    text(177,14,menu?"PAUSED":shot?"SHOT":wide?"WIDE":"CLASSIC",2,GOLD);
+    ox=mx; oy=my; previous=state;
 }
 
 void start(void) {

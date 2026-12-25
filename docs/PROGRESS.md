@@ -132,3 +132,8 @@ The owner reported M2 working on the Thor and asked to proceed. Specific hardwar
 - The Thor owner reported the graphics preview working. No new on-device performance numbers were supplied.
 - Added a separate --wide homebrew target. Prism Horizon (TLWE, revision 0) draws beacons outside the classic clip planes, accepts a one-frame camera reply in its own reserved word, and keeps its touch chart live. Start and Select exercise fixed-aspect menu and shot modes.
 - Fixed a freestanding ARM9 link failure for __aeabi_idiv with fixed-point chart conversion. NDK r28 built Horizon.nds (c949c50b0bfb2d9f6130bbf9260354126089b4d06eecd8effa1176b7911eb6a7). Rebuilt Prism.nds still matches the graphics preview. Next connect the exact-build camera rule and test the Android compositor.
+
+## Milestone 3 part 2 · lower map correction
+
+- Booted Horizon on the previous M3 APK in a 1280×720 + 800×600 Android 13 setup. The lower map was partly erased during scanout. Replaced full per-frame clears with a static grid and a nine-pixel-square reticle repair. Repeated the launch and verified the complete grid and centered reticle in Classic.
+- Superseding test build SHA-256 is 914b7f508b15a0485cc98f56e4fbffd745a8ed4fa0b905af473339cce4adc183. The matching profile selects 2× GL where available, Sharp above and Nearest below. Use the new Horizon.nds with horizon.json. The earlier Prism Ridge pair remains independent.
