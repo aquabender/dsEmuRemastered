@@ -17,7 +17,8 @@
 */
 
 // Twinleaf DS builds this copy of the pinned core's src/GPU3D_OpenGL.cpp in its place.
-// It adds pack textures and support for OpenGL ES 3.1. Without a pack it draws as the core does.
+// It adds pack textures, a wider picture for WideView.h and support for OpenGL ES 3.1. Without a pack
+// or a wide view it draws as the core does.
 
 #include "GPU3D_OpenGL.h"
 
@@ -31,6 +32,7 @@
 #include "GPU3D_OpenGL_shaders.h"
 #include "GlCompat.h"
 #include "TextureReplacer.h"
+#include "WideView.h"
 
 namespace melonDS
 {
@@ -361,6 +363,8 @@ GLRenderer::~GLRenderer()
         glDeleteProgram(RenderShader[i]);
     }
 
+    Twinleaf::WideView::OnRendererGone();
+
     if (const auto state = PackStates.find(this); state != PackStates.end())
     {
         for (GLuint shader : state->second->Shader)
@@ -389,14 +393,15 @@ void GLRenderer::SetScaleFactor(int scale) noexcept
 
 void GLRenderer::SetRenderSettings(bool betterpolygons, int scale) noexcept
 {
-    if (betterpolygons == BetterPolygons && scale == ScaleFactor)
+    const int width = (256 + 2 * Twinleaf::WideView::DrawnSide()) * scale;
+    if (betterpolygons == BetterPolygons && scale == ScaleFactor && width == ScreenW)
         return;
 
     CurGLCompositor.SetScaleFactor(scale);
     ScaleFactor = scale;
     BetterPolygons = betterpolygons;
 
-    ScreenW = 256 * scale;
+    ScreenW = width;
     ScreenH = 192 * scale;
 
     glBindTexture(GL_TEXTURE_2D, ColorBufferTex);
@@ -493,7 +498,7 @@ u32* GLRenderer::SetupVertex(const Polygon* poly, int vid, const Vertex* vtx, u3
     }
     else
     {
-        x = vtx->FinalPosition[0];
+        x = (vtx->FinalPosition[0] + Twinleaf::WideView::DrawnSide()) & 0x1FF;
         y = vtx->FinalPosition[1];
     }
 
@@ -1196,6 +1201,10 @@ void GLRenderer::RenderFrame(GPU& gpu)
 {
     CurShaderID = -1;
 
+    // The view may have become wider or narrower at the last vblank.
+    SetRenderSettings(BetterPolygons, ScaleFactor);
+    Twinleaf::WideView::OnDraw();
+
     Packs = PackStates.at(this).get();
     Packs->Active = Packs->Textures.BeginFrame(gpu);
     if (Packs->Active && !Packs->ShadersTried)
@@ -1413,7 +1422,10 @@ void GLRenderer::PrepareCaptureFrame()
     glBindFramebuffer(GL_DRAW_FRAMEBUFFER, DownscaleFramebuffer);
     GLenum bufferAttachment = GL_COLOR_ATTACHMENT0;
     glDrawBuffers(1, &bufferAttachment);
-    glBlitFramebuffer(0, 0, ScreenW, ScreenH, 0, 0, 256, 192, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+    // The game only gets what it asked for, without the sides of a wide view.
+    const int side = (ScreenW - 256 * ScaleFactor) / 2;
+    glBlitFramebuffer(side, 0, ScreenW - side, ScreenH, 0, 0, 256, 192, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+    Twinleaf::WideView::OnCapture();
 
     glBindBuffer(GL_PIXEL_PACK_BUFFER, PixelbufferID);
     glBindFramebuffer(GL_READ_FRAMEBUFFER, DownscaleFramebuffer);

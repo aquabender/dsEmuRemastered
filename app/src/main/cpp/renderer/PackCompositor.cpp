@@ -310,7 +310,7 @@ void PackCompositor::Use(int scale) const
     glUniform1ui(ScaleLocation, GLuint(scale));
 }
 
-void PackCompositor::DrawLetters(int scale)
+void PackCompositor::DrawLetters(int scale, int left)
 {
     if (!Finder || scale <= 1) return;
 
@@ -318,6 +318,7 @@ void PackCompositor::DrawLetters(int scale)
     constexpr int Lower = GlyphFinder::Height + 2, Total = GlyphFinder::Height * 2 + 2;
     const auto& fonts = Pack->GetFonts();
 
+    glViewport(left, 0, GlyphFinder::Width * scale, Total * scale);
     glUseProgram(LetterProgram);
     glBindVertexArray(VertexArray);
     glBindBuffer(GL_ARRAY_BUFFER, VertexBuffer);
@@ -330,7 +331,7 @@ void PackCompositor::DrawLetters(int scale)
     std::vector<Vertex> vertices;
     for (int i = 0; i < 2; i++)
     {
-        glScissor(0, (i ? Lower : 0) * scale, GlyphFinder::Width * scale, GlyphFinder::Height * scale);
+        glScissor(left, (i ? Lower : 0) * scale, GlyphFinder::Width * scale, GlyphFinder::Height * scale);
         for (int index = 0; index < int(fonts.size()); index++)
         {
             const PackFont& font = fonts[index];

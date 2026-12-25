@@ -8,6 +8,9 @@ data class PanelPair(val upper: String, val lower: String)
 data class Routing(val peer: Panel? = null, val hostUpper: Boolean = true, val identify: Boolean = false)
 
 object ThorPanels {
+    /** DS pixels on each side of an LCD in a frame with a wide view. The native side has the same number. */
+    const val SIDE = 43
+
     fun route(host: Panel, candidates: List<Panel>, saved: PanelPair?, single: Boolean, thor: Boolean): Routing {
         if (single) return Routing()
         val peers = candidates.filter { it.id != host.id }
@@ -64,6 +67,19 @@ object ThorPanels {
         val y = if (upper != null) slot.y + (slot.height - h) / 2
             else if (swapped) slot.y else slot.bottom - h
         return Rect(slot.x + (slot.width - w) / 2, y, w, h)
+    }
+
+    /** An LCD together with the space beside it that a wide view can use. The LCD itself stays where it is. */
+    fun beside(lcd: Rect, panelWidth: Int, other: Rect?): Rect {
+        var left = lcd.x - lcd.width * SIDE / 256
+        var right = lcd.right + lcd.width * SIDE / 256
+        if (other != null && other.y < lcd.bottom && lcd.y < other.bottom) {
+            if (other.right <= lcd.x) left = maxOf(left, other.right)
+            if (other.x >= lcd.right) right = minOf(right, other.x)
+        }
+        left = maxOf(left, 0).coerceAtMost(lcd.x)
+        right = minOf(right, panelWidth).coerceAtLeast(lcd.right)
+        return lcd.copy(x = left, width = right - left)
     }
 
     fun viewports(area: Rect, upper: Boolean?, integer: Boolean, trim: Int = 0): Pair<Rect?, Rect?> {

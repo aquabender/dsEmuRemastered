@@ -59,6 +59,7 @@ import me.magnum.melonds.profiles.supportsScaled3D
 import me.magnum.melonds.packs.PackStore
 import me.magnum.melonds.profiles.ProfileActivity
 import me.magnum.melonds.profiles.ProfileStore
+import me.magnum.melonds.profiles.Widescreen
 import kotlinx.coroutines.CancellationException
 import me.magnum.melonds.R
 import me.magnum.melonds.common.PermissionHandler
@@ -350,6 +351,7 @@ class EmulatorActivity : AppCompatActivity() {
         if (savedInstanceState?.getBoolean("twinleaf.swap") == true) binding.viewLayoutControls.swapScreens()
         melonTouchHandler.pens.swapped = binding.viewLayoutControls.areScreensSwapped()
         binding.viewLayoutControls.onScreensLaidOut = ::updateRendererScreenAreas
+        binding.viewLayoutControls.touchPicture = { mainScreenRenderer.touchPicture }
         binding.viewLayoutControls.setLayoutComponentViewBuilderFactory(RuntimeLayoutComponentViewBuilderFactory())
         binding.layoutRewind.setOnClickListener {
             closeRewindWindow()
@@ -1073,11 +1075,11 @@ class EmulatorActivity : AppCompatActivity() {
         val saved = profiles.read(this, key) ?: GameProfile.empty(key)
         var draft = saved
         val widescreen = game?.widescreen
-        fun choice(field: Field, last: Int = field.range.last): QuickMenu.Action {
-            fun value() = draft[field].coerceAtMost(last)
+        fun choice(field: Field, values: List<Int> = field.range.toList(), effective: (Int) -> Int = { it }): QuickMenu.Action {
+            fun value() = effective(draft[field])
             fun caption() = field.title + "\n" + field.describe(value())
             return QuickMenu.Action(caption(), cycle = {
-                val next = (value() + 1) % (last + 1)
+                val next = values[(values.indexOf(value()) + 1) % values.size]
                 draft = draft.copy(overrides = draft.overrides + (field.name to next))
                 caption()
             })
@@ -1120,8 +1122,11 @@ class EmulatorActivity : AppCompatActivity() {
                     draft = draft.copy(cameraRule = if (HorizonCamera.enabled(draft)) null else HorizonCamera.ID)
                     cameraName()
                 })
-                widescreen == null -> QuickMenu.Action("Widescreen\nNo patch", enabled = false)
-                else -> choice(Field.widescreen, widescreen.best)
+                widescreen == null && !canScale -> QuickMenu.Action("Widescreen\nNo patch", enabled = false)
+                else -> {
+                    val best = widescreen?.best ?: 0
+                    choice(Field.widescreen, Widescreen.choices(best, canScale)) { Widescreen.effective(it, best, canScale) }
+                }
             },
         )
     }
@@ -1137,7 +1142,8 @@ class EmulatorActivity : AppCompatActivity() {
             "\n${viewModel.packName}   ·   ${it.textures} of ${it.seen} textures" +
                 if (it.letters > 0) "   ·   ${it.letters} letters" else ""
         }.orEmpty()
-        val widescreen = viewModel.widescreenStatus?.let { "\n$it" }.orEmpty()
+        val sidesVisible = mainScreenRenderer.sidesVisible || presentation?.sidesVisible == true
+        val widescreen = viewModel.widescreenStatus(sidesVisible)?.let { "\n$it" }.orEmpty()
         return "$engine ${current.resolutionScaling}×   ·   $fps   ·   $time$pack$widescreen"
     }
 

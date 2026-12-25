@@ -67,6 +67,7 @@ class ExternalPresentation(
         }
 
         layoutView.onScreensLaidOut = ::updateRendererScreenAreas
+        layoutView.touchPicture = { emulatorRenderer.touchPicture }
 
         (context as? LifecycleOwner)?.let { owner ->
             container.setViewTreeLifecycleOwner(owner)
@@ -108,6 +109,8 @@ class ExternalPresentation(
             tallViewport = layoutView.wideViewport(10),
         )
     }
+
+    val sidesVisible get() = emulatorRenderer.sidesVisible
 
     private var menu: View? = null
 

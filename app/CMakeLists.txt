@@ -21,16 +21,21 @@ target_sources(core PRIVATE
         ${RENDERER}/GlCompat.cpp
         ${RENDERER}/GlyphFinder.cpp
         ${RENDERER}/PackCompositor.cpp
+        ${RENDERER}/SideCompositor.cpp
+        ${RENDERER}/SideLines.cpp
         ${RENDERER}/TexturePack.cpp
         ${RENDERER}/TextureReplacer.cpp
         ${RENDERER}/ViewShape.cpp
+        ${RENDERER}/WideGeometry.cpp
+        ${RENDERER}/WideView.cpp
         ${RENDERER}/Widescreen.cpp
 )
 target_include_directories(core PRIVATE ${CORE-LIB}/src)
 
-# Widescreen has to see every polygon, vblank and finished frame. These core files are built from a
-# copy with a few added lines. Each line follows a text that must occur exactly once, so a changed
-# core stops the build here instead of silently losing the line.
+# Widescreen has to see every polygon, vblank and finished frame, and a wide view also moves the cut
+# at the border. These core files are built from a copy with a few added lines. Each addition follows
+# a text that must occur exactly once, so a changed core stops the build here instead of silently
+# losing it.
 function(add_line_after code text line)
     string(FIND "${${code}}" "${text}" first)
     string(FIND "${${code}}" "${text}" last REVERSE)
@@ -47,7 +52,8 @@ function(use_extended_copy target folder file code)
     set_property(TARGET ${target} PROPERTY SOURCES ${sources})
     get_filename_component(name ${file} NAME)
     set(copy ${CMAKE_CURRENT_BINARY_DIR}/extended/${name})
-    file(CONFIGURE OUTPUT ${copy} CONTENT "#include \"${RENDERER}/Widescreen.h\"\n${code}" @ONLY)
+    file(CONFIGURE OUTPUT ${copy} CONTENT
+            "#include \"${RENDERER}/Widescreen.h\"\n#include \"${RENDERER}/WideView.h\"\n${code}" @ONLY)
     target_sources(${target} PRIVATE ${copy})
     get_filename_component(original ${CORE-LIB}/${folder}/${file} ABSOLUTE)
     get_filename_component(headers ${original} DIRECTORY)
@@ -58,16 +64,50 @@ endfunction()
 file(READ ${CORE-LIB}/src/GPU3D.cpp geometry)
 string(REPLACE "\r\n" "\n" geometry "${geometry}")
 add_line_after(geometry "    Polygon* poly = &CurPolygonRAM[NumPolygons++];"
-        "    Twinleaf::Widescreen::OnPolygon(ProjMatrix, Viewport);")
+        "    Twinleaf::Widescreen::OnPolygon(ProjMatrix, Viewport);
+    if (Twinleaf::WideView::OnPolygon(clippedvertices, nverts, clipstart))
+    {
+        // The game must not be slower for what the DS would have dropped.
+        PolygonPipeline = 8;
+        VertexSlotCounter = 1;
+        VertexSlotsFree = 0b11110;
+    }")
 add_line_after(geometry "void GPU3D::VBlank() noexcept\n{"
-        "    Twinleaf::Widescreen::OnVBlank(NDS, GeometryEnabled && FlushRequest);")
+        "    Twinleaf::Widescreen::OnVBlank(NDS, GeometryEnabled && FlushRequest);
+    Twinleaf::WideView::OnVBlank(*this, GeometryEnabled && FlushRequest);")
+add_line_after(geometry "    // X clipping"
+        "    const Twinleaf::WideView::Cut cut(vertices, nverts, attribs, gpu.Viewport);")
+add_line_after(geometry "    // clipping\n"
+        "    Twinleaf::WideView::OnCorners(clippedvertices, nverts, clipstart, ClipMatrix, Viewport);")
+add_line_after(geometry "    // reject the polygon if it's not going to fit in polygon/vertex RAM"
+        "    if (!Twinleaf::WideView::Keep(clippedvertices, nverts, clipstart))
+    {
+        LastStripPolygon = NULL;
+        return;
+    }")
+add_line_after(geometry "            vtx->HiresPosition[0] = posX & 0x1FFF;"
+        "            Twinleaf::WideView::Place(*vtx, Viewport);")
 use_extended_copy(core src GPU3D.cpp "${geometry}")
 
 file(READ ${CORE-LIB}/src/android/renderer/FrameQueue.cpp frames)
 string(REPLACE "\r\n" "\n" frames "${frames}")
 add_line_after(frames "void FrameQueue::pushRenderedFrame(Frame* frame)\n{"
-        "    Twinleaf::Widescreen::OnFrame(frame);")
+        "    Twinleaf::Widescreen::OnFrame(frame);
+    Twinleaf::WideView::OnFrame(frame);")
+add_line_after(frames "void FrameQueue::validateRenderFrame(Frame* frame, int requiredWidth, int requiredHeight)\n{"
+        "    requiredWidth = Twinleaf::WideView::OnFrameStart(requiredWidth);")
 use_extended_copy(melonDS-lib src/android renderer/FrameQueue.cpp "${frames}")
+
+file(READ ${CORE-LIB}/src/android/renderer/ScreenshotRenderer.cpp thumbnails)
+string(REPLACE "\r\n" "\n" thumbnails "${thumbnails}")
+add_line_after(thumbnails "        glViewport(0, 0, SCREENSHOT_WIDTH, SCREENSHOT_HEIGHT);"
+        "        // Leave out the sides of a wide view.
+        if (renderFrame->width * SCREENSHOT_HEIGHT > renderFrame->height * SCREENSHOT_WIDTH)
+        {
+            using namespace Twinleaf::WideGeometry;
+            glViewport(-Side, 0, Width, SCREENSHOT_HEIGHT);
+        }")
+use_extended_copy(melonDS-lib src/android renderer/ScreenshotRenderer.cpp "${thumbnails}")
 
 add_library(
         melonDS-android-frontend

@@ -21,10 +21,13 @@ data class GraphicsChoice(
     val pack: PackRef? = null,
     val packReady: Boolean = false,
     private val view: WideView? = null,
+    private val anyGame: Boolean = false,
 ) {
     val wide get() = horizon && !original
     /** The wider view that this game should use, if any. */
     val wideView get() = view.takeIf { !original }
+    /** Whether the emulator should draw more of the 3D world by itself. */
+    val wideWorld get() = anyGame && !original
 
     companion object {
         fun from(profile: GameProfile?, canScale: Boolean, widescreen: WidePatch? = null) = if (profile == null) GraphicsChoice() else GraphicsChoice(
@@ -33,6 +36,7 @@ data class GraphicsChoice(
             // Packs draw through the scaled 3D renderer.
             pack = profile.assetPackId?.takeIf { canScale }?.let { PackRef(profile.game, it) },
             view = widescreen?.get(profile[Field.widescreen]),
+            anyGame = canScale && profile[Field.widescreen] == Widescreen.ANY_GAME && !HorizonCamera.enabled(profile),
         )
     }
 
@@ -43,6 +47,8 @@ data class GraphicsChoice(
         // HD art needs OpenGL, and more pixels than the DS had to show its detail.
         packReady && base.renderer != VideoRenderer.OPENGL ->
             base.copy(renderer = VideoRenderer.OPENGL, internalResolutionScaling = 4)
+        wideWorld && base.renderer != VideoRenderer.OPENGL ->
+            base.copy(renderer = VideoRenderer.OPENGL, internalResolutionScaling = 1)
         else -> base
     }
 

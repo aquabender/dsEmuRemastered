@@ -6,13 +6,14 @@ import me.magnum.melonds.domain.model.Rect
 class Stylus(private val release: () -> Unit) {
     private var active = false
 
-    fun sample(rect: Rect, x: Float, y: Float, down: Boolean): Point? {
+    /** A contact has to begin in [start]. Outside the LCD's [rect] it stays at the nearest edge. */
+    fun sample(rect: Rect, x: Float, y: Float, down: Boolean, start: Rect = rect): Point? {
         if (down) cancel()
         if (rect.width <= 0 || rect.height <= 0 || !x.isFinite() || !y.isFinite()) {
             cancel()
             return null
         }
-        if (down) active = x >= rect.x && x < rect.right && y >= rect.y && y < rect.bottom
+        if (down) active = x >= start.x && x < start.right && y >= start.y && y < start.bottom
         if (!active) return null
         return Point(
             ((x - rect.x) * 256 / rect.width).toInt().coerceIn(0, 255),

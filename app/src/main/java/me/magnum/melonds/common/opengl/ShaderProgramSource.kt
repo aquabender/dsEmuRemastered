@@ -1,13 +1,25 @@
 package me.magnum.melonds.common.opengl
 
+import me.magnum.melonds.impl.layout.ThorPanels
+
 class ShaderProgramSource private constructor(val textureFiltering: TextureFiltering, val vertexShaderSource: String, val fragmentShaderSource: String) {
     enum class TextureFiltering {
         NEAREST,
         LINEAR
     }
 
+    /** The same filter for a frame that has space beside the LCDs. */
+    val wide: ShaderProgramSource by lazy {
+        fun widen(code: String) = code.replace("vec2($TEXTURE_WIDTH, $TEXTURE_HEIGHT)", "vec2($WIDE_TEXTURE_WIDTH, $TEXTURE_HEIGHT)")
+        val vertex = widen(vertexShaderSource)
+        val fragment = widen(fragmentShaderSource)
+        if (vertex == vertexShaderSource && fragment == fragmentShaderSource) this
+        else ShaderProgramSource(textureFiltering, vertex, fragment)
+    }
+
     companion object {
         private const val TEXTURE_WIDTH = 256
+        private const val WIDE_TEXTURE_WIDTH = TEXTURE_WIDTH + 2 * ThorPanels.SIDE
         private const val TEXTURE_HEIGHT = 192 * 2 + 2
 
         private const val DEFAULT_VERT_SHADER = "attribute vec2 vUV;\n" +

@@ -24,6 +24,7 @@
 #include "performancehint/ThreadSafePerformanceHintSession.h"
 #include "performancehint/PerformanceHintManagerFactory.h"
 #include "renderer/Widescreen.h"
+#include "renderer/WideView.h"
 
 #include "Platform.h"
 
@@ -86,6 +87,23 @@ void applyPendingCodes() {
     codesChanged = false;
 }
 
+// New settings also wait for the emulator thread. The core reads them during a frame and then marks
+// them as applied, so settings that arrive in between would be lost.
+std::mutex configurationMutex;
+std::unique_ptr<MelonDSAndroid::EmulatorConfiguration> pendingConfiguration;
+
+void queueConfiguration(std::unique_ptr<MelonDSAndroid::EmulatorConfiguration> configuration) {
+    std::lock_guard<std::mutex> lock(configurationMutex);
+    pendingConfiguration = std::move(configuration);
+}
+
+void applyPendingConfiguration() {
+    std::unique_lock<std::mutex> lock(configurationMutex);
+    auto configuration = std::move(pendingConfiguration);
+    lock.unlock();
+    if (configuration) MelonDSAndroid::updateEmulatorConfiguration(std::move(configuration));
+}
+
 /// After a pause request the emulation thread still finishes its frame. States may only be
 /// saved or loaded after that.
 void awaitPause() {
@@ -133,6 +151,18 @@ Java_me_magnum_melonds_MelonEmulator_getWidescreenState(JNIEnv*, jobject)
 }
 
 JNIEXPORT void JNICALL
+Java_me_magnum_melonds_MelonEmulator_setWideWorld(JNIEnv*, jobject, jboolean enabled)
+{
+    Twinleaf::WideView::Set(enabled);
+}
+
+JNIEXPORT jint JNICALL
+Java_me_magnum_melonds_MelonEmulator_getWideWorldState(JNIEnv*, jobject)
+{
+    return Twinleaf::WideView::Status();
+}
+
+JNIEXPORT void JNICALL
 Java_me_magnum_melonds_MelonEmulator_setupEmulator(JNIEnv* env, jobject thiz, jobject emulatorConfiguration, jobject cameraManager, jobject screenshotBuffer)
 {
     MelonDSAndroid::EmulatorConfiguration finalEmulatorConfiguration = MelonDSAndroidConfiguration::buildEmulatorConfiguration(env, emulatorConfiguration);
@@ -151,6 +181,8 @@ Java_me_magnum_melonds_MelonEmulator_setupEmulator(JNIEnv* env, jobject thiz, jo
         codesChanged = false;
     }
     Twinleaf::Widescreen::Reset();
+    Twinleaf::WideView::Reset();
+    queueConfiguration(nullptr);
     MelonDSAndroid::setConfiguration(std::move(finalEmulatorConfiguration));
     MelonDSAndroid::setup(androidCameraHandler, std::move(androidEventMessenger), screenshotBufferPointer, 0);
     paused = false;
@@ -339,7 +371,7 @@ JNIEXPORT void JNICALL
 Java_me_magnum_melonds_MelonEmulator_presentFrame(JNIEnv* env, jobject thiz, jlong deadlineNs, jobject renderFrameCallback)
 {
     jclass presentFrameWrapperClass = env->GetObjectClass(renderFrameCallback);
-    jmethodID renderFrameMethodId = env->GetMethodID(presentFrameWrapperClass, "renderFrame", "(ZIF)V");
+    jmethodID renderFrameMethodId = env->GetMethodID(presentFrameWrapperClass, "renderFrame", "(ZIFI)V");
 
     std::optional<std::chrono::time_point<std::chrono::steady_clock>> deadlineTime;
     if (deadlineNs > 0)
@@ -365,13 +397,14 @@ Java_me_magnum_melonds_MelonEmulator_presentFrame(JNIEnv* env, jobject thiz, jlo
     {
         eglWaitSyncKHR(currentDisplay, presentationFrame->renderFence, 0);
         env->CallVoidMethod(renderFrameCallback, renderFrameMethodId, true, (jint) presentationFrame->frameTexture,
-                            (jdouble) Twinleaf::Widescreen::ShapeOf(presentationFrame));
+                            (jdouble) Twinleaf::Widescreen::ShapeOf(presentationFrame),
+                            (jint) Twinleaf::WideView::SidesOf(presentationFrame));
         EGLSyncKHR presentFence = eglCreateSyncKHR(currentDisplay, EGL_SYNC_FENCE_KHR, nullptr);
         presentationFrame->presentFence = presentFence;
     }
     else
     {
-        env->CallVoidMethod(renderFrameCallback, renderFrameMethodId, false, 0, 1.0);
+        env->CallVoidMethod(renderFrameCallback, renderFrameMethodId, false, 0, 1.0, 0);
     }
 }
 
@@ -458,6 +491,7 @@ Java_me_magnum_melonds_MelonEmulator_loadStateInternal(JNIEnv* env, jobject thiz
     awaitPause();
     const bool loaded = MelonDSAndroid::loadState(saveStatePath);
     Twinleaf::Widescreen::MemoryReplaced();
+    Twinleaf::WideView::MemoryReplaced();
     return loaded;
 }
 
@@ -499,6 +533,7 @@ Java_me_magnum_melonds_MelonEmulator_loadRewindState(JNIEnv* env, jobject thiz, 
 
         result = MelonDSAndroid::loadRewindState(state);
         Twinleaf::Widescreen::MemoryReplaced();
+        Twinleaf::WideView::MemoryReplaced();
 
         // Resume emulation if it was running
         if (!wasPaused) {
@@ -636,7 +671,7 @@ Java_me_magnum_melonds_MelonEmulator_updateEmulatorConfiguration(JNIEnv* env, jo
 
     fastForwardSpeedMultiplier = newConfiguration.fastForwardSpeedMultiplier;
 
-    MelonDSAndroid::updateEmulatorConfiguration(std::make_unique<MelonDSAndroid::EmulatorConfiguration>(std::move(newConfiguration)));
+    queueConfiguration(std::make_unique<MelonDSAndroid::EmulatorConfiguration>(std::move(newConfiguration)));
 
     if (isFastForwardEnabled) {
         limitFps = fastForwardSpeedMultiplier > 0;
@@ -722,6 +757,7 @@ void* emulate(void*)
         auto frameStart = std::chrono::steady_clock::now();
 
         applyPendingCodes();
+        applyPendingConfiguration();
         u32 nLines = MelonDSAndroid::loop();
 
         auto frameDuration = std::chrono::steady_clock::now() - frameStart;

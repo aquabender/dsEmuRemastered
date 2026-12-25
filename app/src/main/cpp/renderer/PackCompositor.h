@@ -31,8 +31,8 @@ public:
     /// Selects the program that replaces the core's.
     void Use(int scale) const;
 
-    /// Draws the redrawn letters over the finished picture.
-    void DrawLetters(int scale);
+    /// Draws the redrawn letters over the finished picture. The LCDs start at this column.
+    void DrawLetters(int scale, int left);
 
 private:
     bool Prepare(std::shared_ptr<TexturePack> pack);

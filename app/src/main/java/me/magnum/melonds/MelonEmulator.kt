@@ -58,6 +58,11 @@ object MelonEmulator {
 
     external fun getWidescreenState(): Int
 
+    /** Shows more of the 3D world beside the picture in any game. Needs the OpenGL renderer. */
+    external fun setWideWorld(enabled: Boolean)
+
+    external fun getWideWorldState(): Int
+
     external fun setupCheats(cheats: Array<Cheat>)
 
     external fun setupAchievements(achievements: Array<RASimpleAchievement>, leaderboards: Array<RASimpleLeaderboard>, richPresenceScript: String?)

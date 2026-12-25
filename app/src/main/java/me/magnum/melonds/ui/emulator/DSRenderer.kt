@@ -37,6 +37,11 @@ class DSRenderer(private val context: Context) : EmulatorRenderer {
     private var horizonViewport: Rect? = null
     private var tallViewport: Rect? = null
     private var shape = 1f
+    // See PresentFrameWrapper.sides.
+    private var sides = 0
+    /** Whether this panel shows more of the 3D world beside an LCD. */
+    @Volatile var sidesVisible = false
+        private set
     private val horizonBounds = FloatArray(4)
     private var passes = emptyList<Shader>()
     private lateinit var backgroundShader: Shader
@@ -94,6 +99,13 @@ class DSRenderer(private val context: Context) : EmulatorRenderer {
             this.topOnTop = topOnTop
             this.bottomOnTop = bottomOnTop
             mustUpdateConfiguration = true
+        }
+    }
+
+    /** Where the picture of the touch LCD is, with what a wide view shows beside it. */
+    val touchPicture: Rect? get() = synchronized(configurationLock) {
+        bottomScreenRect?.let {
+            if (sides and 4 != 0) ThorPanels.beside(it, width.toInt(), topScreenRect) else it
         }
     }
 
@@ -172,24 +184,7 @@ class DSRenderer(private val context: Context) : EmulatorRenderer {
         // The texture will have 2 empty lines between the screens. Take that into account when computing UVs
         val lineRelativeSize = 1f / (SCREEN_HEIGHT * 2 + 2).toFloat()
 
-        val topUvs = floatArrayOf(
-            0f, 0.5f - lineRelativeSize,
-            0f, 0f,
-            1f, 0f,
-            0f, 0.5f - lineRelativeSize,
-            1f, 0f,
-            1f, 0.5f - lineRelativeSize,
-        )
-
-        val bottomUvs = floatArrayOf(
-            0f, 1f,
-            0f, 0.5f + lineRelativeSize,
-            1f, 0.5f + lineRelativeSize,
-            0f, 1f,
-            1f, 0.5f + lineRelativeSize,
-            1f, 1f,
-        )
-
+        sidesVisible = false
         val topRect = topScreenRect?.let {
             when {
                 shape > 1.25f -> horizonViewport ?: ThorPanels.wide(it, true, false)
@@ -197,15 +192,13 @@ class DSRenderer(private val context: Context) : EmulatorRenderer {
                 else -> it
             }
         }
-        val (overScreenVertexData, underScreenVertexData) = if (bottomOnTop) {
-            val over = bottomScreenRect?.let { buildScreenVertexData(it, bottomUvs, bottomAlpha) }
-            val under = topRect?.let { buildScreenVertexData(it, topUvs, topAlpha) }
-            over to under
-        } else {
-            val over = topRect?.let { buildScreenVertexData(it, topUvs, topAlpha) }
-            val under = bottomScreenRect?.let { buildScreenVertexData(it, bottomUvs, bottomAlpha) }
-            over to under
+        val top = topRect?.let {
+            buildScreenVertexData(it, bottomScreenRect, sides and 2 != 0, 0f, 0.5f - lineRelativeSize, topAlpha)
         }
+        val bottom = bottomScreenRect?.let {
+            buildScreenVertexData(it, topRect, sides and 4 != 0, 0.5f + lineRelativeSize, 1f, bottomAlpha)
+        }
+        val (overScreenVertexData, underScreenVertexData) = if (bottomOnTop) bottom to top else top to bottom
 
         val vertexBufferSize = ((overScreenVertexData?.size ?: 0) + (underScreenVertexData?.size ?: 0)) * Float.SIZE_BYTES
         val vertexBuffer = ByteBuffer.allocateDirect(vertexBufferSize)
@@ -222,21 +215,29 @@ class DSRenderer(private val context: Context) : EmulatorRenderer {
         GLES30.glBufferData(GLES30.GL_ARRAY_BUFFER, vertexBufferSize, vertexBuffer, GLES30.GL_STATIC_DRAW)
     }
 
-    private fun buildScreenVertexData(rect: Rect, uvs: FloatArray, alpha: Float): FloatArray {
+    /** The LCD fills its rectangle. If it has more to show, the picture goes on beside it as far as there is room. */
+    private fun buildScreenVertexData(lcd: Rect, other: Rect?, wide: Boolean, v0: Float, v1: Float, alpha: Float): FloatArray {
+        val rect = if (wide) ThorPanels.beside(lcd, width.toInt(), other) else lcd
+        if (rect.width > lcd.width) sidesVisible = true
         val left = screenXToViewportX(rect.x)
         val right = screenXToViewportX(rect.x + rect.width)
         val top = screenYToViewportY(rect.y)
         val bottom = screenYToViewportY(rect.y + rect.height)
 
+        val margin = if (sides and 1 != 0) ThorPanels.SIDE else 0
+        fun column(x: Int) = (margin + (x - lcd.x) * 256f / lcd.width) / (256 + 2 * margin)
+        val u0 = column(rect.x)
+        val u1 = column(rect.right)
+
         // TODO: Apply rotation, like in ExternalScreenRender. Apply to background as well. Rename this class to something more generic
         return floatArrayOf(
             // Position    UVs               Alpha
-            left, bottom,  uvs[0], uvs[1],   alpha,
-            left, top,     uvs[2], uvs[3],   alpha,
-            right, top,    uvs[4], uvs[5],   alpha,
-            left, bottom,  uvs[6], uvs[7],   alpha,
-            right, top,    uvs[8], uvs[9],   alpha,
-            right, bottom, uvs[10], uvs[11], alpha,
+            left, bottom,  u0, v1,           alpha,
+            left, top,     u0, v0,           alpha,
+            right, top,    u1, v0,           alpha,
+            left, bottom,  u0, v1,           alpha,
+            right, top,    u1, v0,           alpha,
+            right, bottom, u1, v1,           alpha,
         )
     }
 
@@ -261,7 +262,8 @@ class DSRenderer(private val context: Context) : EmulatorRenderer {
         val bottom = bottomScreenRect?.let {
             VideoFilterShaderProvider.getShaderSource(rendererConfiguration?.touchFiltering ?: VideoFiltering.NONE)
         }
-        val order = if (bottomOnTop) listOfNotNull(top, bottom) else listOfNotNull(bottom, top)
+        val order = (if (bottomOnTop) listOfNotNull(top, bottom) else listOfNotNull(bottom, top))
+            .map { if (sides and 1 != 0) it.wide else it }
         for (unused in screenShaders.keys - order.toSet()) screenShaders.remove(unused)?.delete()
         passes = order.map { source ->
             screenShaders.getOrPut(source) { ShaderFactory.createShaderProgram(source) }
@@ -282,8 +284,10 @@ class DSRenderer(private val context: Context) : EmulatorRenderer {
 
     override fun drawFrame(presentFrameWrapper: PresentFrameWrapper) {
         synchronized(configurationLock) {
-            if (presentFrameWrapper.isValidFrame && presentFrameWrapper.shape != shape) {
+            if (presentFrameWrapper.isValidFrame &&
+                (presentFrameWrapper.shape != shape || presentFrameWrapper.sides != sides)) {
                 shape = presentFrameWrapper.shape
+                sides = presentFrameWrapper.sides
                 mustUpdateConfiguration = true
             }
             if (mustUpdateConfiguration) {

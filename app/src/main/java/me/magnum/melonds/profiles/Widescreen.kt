@@ -16,9 +16,9 @@ class WidePatch(private val tall: WideView, private val full: WideView?) {
     val best = if (full != null) 2 else 1
 
     operator fun get(choice: Int): WideView? = when (choice) {
-        0 -> null
         1 -> tall
-        else -> full ?: tall
+        2 -> full ?: tall
+        else -> null
     }
 
     companion object {
@@ -43,6 +43,16 @@ class GameIdentity(val key: GameKey, val version: String?, val widescreen: WideP
 
 object Widescreen {
     const val HEADER = 0x160
+
+    /** The value of [Field.widescreen] that works without a patch. The emulator draws the 3D world wider by itself. */
+    const val ANY_GAME = 3
+
+    /** The values that a game can use. [best] is that of its patch, or 0 without one. */
+    fun choices(best: Int, canScale: Boolean) = (0..best) + listOfNotNull(ANY_GAME.takeIf { canScale })
+
+    /** What a profile gets. A game without 16:9 uses 16:10 instead. */
+    fun effective(value: Int, best: Int, canScale: Boolean) =
+        if (value != ANY_GAME) minOf(value, best) else if (canScale) value else 0
 
     /** Game code and header checksum, which is how the list names a version. */
     fun version(rom: InputStream): String? {

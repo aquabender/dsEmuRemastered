@@ -37,6 +37,20 @@ class ThorTest {
         assertNull(pen.sample(area.copy(width = 0), 0f, 100f, true))
     }
 
+    @Test fun contactBesideAWideViewActsAtTheEdge() {
+        val pen = Stylus {}
+        val lcd = Rect(240, 0, 1440, 1080)
+        val picture = ThorPanels.beside(lcd, 1920, null)
+        assertEquals(Point(0, 96), pen.sample(lcd, 10f, 540f, true, picture))
+        // From there on it is an ordinary stroke.
+        assertEquals(Point(128, 96), pen.sample(lcd, 960f, 540f, false, picture))
+        assertEquals(Point(255, 191), pen.sample(lcd, 1919f, 1079f, true, picture))
+        // The LCD itself is as exact as before, and without a wide view nothing beside it counts.
+        for (x in 0..255) assertEquals(Point(x, 96), pen.sample(lcd, 240 + (x + .5f) * 5.625f, 540f, true, picture))
+        assertNull(pen.sample(lcd, 10f, 540f, true))
+        assertNull(pen.sample(lcd, 1700f, 540f, true, lcd))
+    }
+
     @Test fun interruptedDragReleasesExactlyOnce() {
         var releases = 0
         val pen = Stylus { releases++ }

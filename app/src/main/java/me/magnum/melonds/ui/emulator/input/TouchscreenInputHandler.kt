@@ -16,7 +16,10 @@ class TouchscreenInputHandler(listener: IInputListener, private val average: Boo
     fun cancel() = stylus.cancel()
 
     @SuppressLint("ClickableViewAccessibility")
-    override fun onTouch(v: View, event: MotionEvent): Boolean {
+    override fun onTouch(v: View, event: MotionEvent) = touch(v, event, Rect(0, 0, v.width, v.height))
+
+    /** A contact may begin anywhere in [start], which is in the local coordinates of the LCD view like [event]. */
+    fun touch(v: View, event: MotionEvent, start: Rect): Boolean {
         val action = event.actionMasked
         when (action) {
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
@@ -42,7 +45,7 @@ class TouchscreenInputHandler(listener: IInputListener, private val average: Boo
                 count++
                 if (!average) break
             }
-            val point = stylus.sample(viewport, x / count, y / count, down && history == 0) ?: return false
+            val point = stylus.sample(viewport, x / count, y / count, down && history == 0, start) ?: return false
             if (down && history == 0) inputListener.onKeyPress(Input.TOUCHSCREEN)
             inputListener.onTouch(point)
         }

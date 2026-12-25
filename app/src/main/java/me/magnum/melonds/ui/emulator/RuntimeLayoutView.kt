@@ -1,10 +1,12 @@
 package me.magnum.melonds.ui.emulator
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
 import me.magnum.melonds.ui.emulator.input.MelonTouchHandler
 import android.util.AttributeSet
+import android.view.MotionEvent
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import me.magnum.melonds.domain.model.Rect
@@ -241,6 +243,27 @@ class RuntimeLayoutView(context: Context, attrs: AttributeSet? = null) : LayoutV
     }
 
     private var touchscreen: TouchscreenInputHandler? = null
+
+    /** Where the picture of the touch LCD is right now. A wide view goes on beside the view of the LCD. */
+    var touchPicture: (() -> Rect?)? = null
+
+    // Comes here when the contact began outside the LCD views. The DS has no position for it, so it
+    // acts at the edge of the LCD, like a pen that has slid off.
+    @SuppressLint("ClickableViewAccessibility")
+    override fun onTouchEvent(event: MotionEvent): Boolean {
+        val component = if (areScreensSwapped) LayoutComponent.TOP_SCREEN else LayoutComponent.BOTTOM_SCREEN
+        val lcd = getLayoutComponentView(component)
+        val handler = touchscreen
+        val picture = touchPicture?.invoke()
+        if (lcd == null || handler == null || picture == null) return super.onTouchEvent(event)
+        val rect = lcd.getRect()
+        if (picture.width <= rect.width && event.actionMasked == MotionEvent.ACTION_DOWN) return super.onTouchEvent(event)
+        val local = MotionEvent.obtain(event)
+        local.offsetLocation(-rect.x.toFloat(), -rect.y.toFloat())
+        val used = handler.touch(lcd.view, local, picture.copy(x = picture.x - rect.x, y = picture.y - rect.y))
+        local.recycle()
+        return used || super.onTouchEvent(event)
+    }
 
     fun releaseStylus() {
         pens?.cancel()

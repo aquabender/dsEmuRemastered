@@ -48,6 +48,9 @@ class ProfileActivity : AppCompatActivity() {
     private val ui by lazy { TwinUi(this) }
     private val key by lazy { Json.decodeFromString(GameKey.serializer(), requireNotNull(intent.getStringExtra("identity"))) }
     private val widescreen by lazy { intent.getIntExtra("widescreen", 0) }
+    private val widescreenChoices by lazy {
+        if (key == HorizonCamera.game) listOf(0) else Widescreen.choices(widescreen, supportsScaled3D())
+    }
     private lateinit var draft: GameProfile
     private val captions = mutableMapOf<Field, TextView>()
     private lateinit var preview: View
@@ -170,7 +173,7 @@ class ProfileActivity : AppCompatActivity() {
             }
             Field.entries.forEach { field ->
                 val caption = button("") { edit(field) }.apply { gravity = Gravity.START or Gravity.CENTER_VERTICAL }
-                if (field == Field.scale3d && !supportsScaled3D() || field == Field.widescreen && widescreen == 0) {
+                if (field == Field.scale3d && !supportsScaled3D() || field == Field.widescreen && widescreenChoices.size == 1) {
                     caption.isEnabled = false
                     caption.alpha = .65f
                 }
@@ -238,7 +241,9 @@ class ProfileActivity : AppCompatActivity() {
                     "This test scene uses Camera in Graphics" else "No patch for this version (${intent.getStringExtra("version")})"
                 return@forEach
             }
-            view.text = "${field.title}   ·   ${field.describe(value(field))}\n$origin"
+            val note = if (field == Field.widescreen && widescreen == 0)
+                "   ·   no patch for this version (${intent.getStringExtra("version")})" else ""
+            view.text = "${field.title}   ·   ${field.describe(value(field))}\n$origin$note"
         }
         preview.invalidate()
     }
@@ -285,8 +290,8 @@ class ProfileActivity : AppCompatActivity() {
             }.show()
     }
 
-    /** A game without 16:9 uses 16:10 for a profile that asks for it. */
-    private fun value(field: Field) = if (field == Field.widescreen) minOf(draft[field], widescreen) else draft[field]
+    private fun value(field: Field) =
+        if (field == Field.widescreen) Widescreen.effective(draft[field], widescreen, supportsScaled3D()) else draft[field]
 
     private fun edit(field: Field) {
         fun change(value: Int) {
@@ -295,8 +300,11 @@ class ProfileActivity : AppCompatActivity() {
         }
         val dialog = AlertDialog.Builder(this).setTitle(field.title)
         if (field.labels.isNotEmpty()) {
-            val labels = if (field == Field.widescreen) field.labels.copyOf(widescreen + 1) else field.labels
-            dialog.setSingleChoiceItems(labels, value(field)) { d, value -> change(value); d.dismiss() }
+            val values = if (field == Field.widescreen) widescreenChoices else field.range.toList()
+            dialog.setSingleChoiceItems(values.map(field::describe).toTypedArray(), values.indexOf(value(field))) { d, index ->
+                change(values[index])
+                d.dismiss()
+            }
         } else {
             val slider = SeekBar(this).apply {
                 max = field.range.last - field.range.first

@@ -51,7 +51,7 @@ enum class Field(val title: String, val default: Int, val range: IntRange, varar
     scale3d("3D resolution", 0, 0..8, "Global", "1× GL", "2×", "3×", "4×", "5×", "6×", "7×", "8×"),
     topFilter("Top LCD filter", 0, 0..3, "Global", "Nearest", "Linear", "Sharp"),
     touchFilter("Touch LCD filter", 0, 0..3, "Global", "Nearest", "Linear", "Sharp"),
-    widescreen("Widescreen", 0, 0..2, "Off", "16:10", "16:9");
+    widescreen("Widescreen", 0, 0..3, "Off", "16:10", "16:9", "Wide 3D");
 
     fun describe(value: Int) = labels.getOrNull(value) ?: value.toString()
 }

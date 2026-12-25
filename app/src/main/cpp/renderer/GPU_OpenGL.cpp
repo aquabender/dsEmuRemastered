@@ -17,8 +17,8 @@
 */
 
 // Twinleaf DS builds this copy of the pinned core's src/GPU_OpenGL.cpp in its place.
-// It adds redrawn letters, full color depth for packs and support for OpenGL ES 3.1. Without a
-// pack it composites as the core does.
+// It adds redrawn letters, full color depth for packs, space beside the LCDs for a wide view and
+// support for OpenGL ES 3.1. Without a pack or a wide view it composites as the core does.
 
 #include "GPU_OpenGL.h"
 
@@ -33,6 +33,8 @@
 #include "GPU_OpenGL_shaders.h"
 #include "GlCompat.h"
 #include "PackCompositor.h"
+#include "SideCompositor.h"
+#include "WideView.h"
 
 namespace melonDS
 {
@@ -137,6 +139,7 @@ GLCompositor::~GLCompositor()
 {
     assert(glDeleteFramebuffers != nullptr);
     Twinleaf::PackCompositor::Drop(this);
+    Twinleaf::SideCompositor::Drop(this);
 
     glDeleteFramebuffers(CompScreenOutputFB.size(), &CompScreenOutputFB[0]);
     glDeleteTextures(1, &CompScreenInputTex);
@@ -257,6 +260,8 @@ void GLCompositor::RenderFrame(const GPU& gpu, Renderer3D& renderer) noexcept
     const u32* screens[2] = {gpu.Framebuffer[backbuf][0].get(), gpu.Framebuffer[backbuf][1].get()};
     auto* pack = Twinleaf::PackCompositor::For(this);
     if (pack && screens[0] && screens[1]) pack->FindLetters(screens, Scale);
+    auto* sides = screens[0] && screens[1] ? Twinleaf::SideCompositor::For(this) : nullptr;
+    const int side = sides ? Twinleaf::WideGeometry::Side * Scale : 0;
 
     glBindFramebuffer(GL_READ_FRAMEBUFFER, 0);
     glBindFramebuffer(GL_DRAW_FRAMEBUFFER, CompScreenOutputFB[backbuf]);
@@ -266,10 +271,11 @@ void GLCompositor::RenderFrame(const GPU& gpu, Renderer3D& renderer) noexcept
     glDisable(GL_BLEND);
     Gl::FullColorMask();
 
-    glViewport(0, 0, ScreenW, ScreenH);
+    glViewport(0, 0, side + ScreenW + side, ScreenH);
 
     // TODO: select more shaders (filtering, etc)
-    if (pack) pack->Use(Scale);
+    if (sides) sides->Use(screens, Scale, pack != nullptr);
+    else if (pack) pack->Use(Scale);
     else
     {
         glUseProgram(CompShader);
@@ -294,7 +300,8 @@ void GLCompositor::RenderFrame(const GPU& gpu, Renderer3D& renderer) noexcept
     glBindVertexArray(CompVertexArrayID);
     glDrawArrays(GL_TRIANGLES, 0, 4*3);
 
-    if (pack) pack->DrawLetters(Scale);
+    if (sides) sides->Finish(CompScreenOutputFB[backbuf], Scale);
+    if (pack) pack->DrawLetters(Scale, side);
 }
 
 void GLCompositor::SetOutputTexture(int buf, GLuint texture)

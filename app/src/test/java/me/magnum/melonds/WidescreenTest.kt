@@ -1,10 +1,16 @@
 package me.magnum.melonds
 
+import me.magnum.melonds.common.opengl.VideoFilterShaderProvider
 import me.magnum.melonds.domain.model.Rect
+import me.magnum.melonds.domain.model.RendererConfiguration
+import me.magnum.melonds.domain.model.VideoFiltering
+import me.magnum.melonds.domain.model.VideoRenderer
 import me.magnum.melonds.impl.layout.ThorPanels
+import me.magnum.melonds.profiles.Field
 import me.magnum.melonds.profiles.GameKey
 import me.magnum.melonds.profiles.GameProfile
 import me.magnum.melonds.profiles.GraphicsChoice
+import me.magnum.melonds.profiles.HorizonCamera
 import me.magnum.melonds.profiles.WidePatch
 import me.magnum.melonds.profiles.Widescreen
 import org.junit.Assert.*
@@ -82,8 +88,82 @@ class WidescreenTest {
                 assertSame(patch[value], choice.copy(original = true).copy(original = false).wideView)
             }
             assertNull(GraphicsChoice.from(wide, true, null).wideView)
+            assertFalse(GraphicsChoice.from(wide, true, patch).wideWorld)
         }
-        assertTrue(runCatching { profile.copy(overrides = mapOf("widescreen" to 3)).encode() }.isFailure)
+        assertTrue(runCatching { profile.copy(overrides = mapOf("widescreen" to 4)).encode() }.isFailure)
+    }
+
+    @Test fun wideWorldNeedsNoPatchButOpenGl() {
+        val base = RendererConfiguration(VideoRenderer.SOFTWARE, VideoFiltering.NONE, true, 1)
+        val global = base.copy(renderer = VideoRenderer.OPENGL, internalResolutionScaling = 6)
+        val wide = GameProfile.empty(key).copy(overrides = mapOf("widescreen" to 3))
+        for (patch in listOf(null, WidePatch.parse("02000010:1555>199A/1C72"))) {
+            val choice = GraphicsChoice.from(GameProfile.decode(wide.encode(), key), true, patch)
+            // The two ways to a wider view never work at the same time.
+            assertTrue(choice.wideWorld)
+            assertNull(choice.wideView)
+            assertEquals(VideoRenderer.OPENGL, choice.renderer(base).renderer)
+            assertEquals(1, choice.renderer(base).resolutionScaling)
+            assertEquals(global, choice.renderer(global))
+            val original = choice.copy(original = true)
+            assertFalse(original.wideWorld)
+            assertEquals(VideoRenderer.SOFTWARE, original.renderer(base).renderer)
+            assertFalse(GraphicsChoice.from(wide, false, patch).wideWorld)
+        }
+        val sharp = GraphicsChoice.from(wide.copy(overrides = mapOf("widescreen" to 3, "scale3d" to 5)), true)
+        assertEquals(5, sharp.renderer(base).resolutionScaling)
+        assertFalse(GraphicsChoice.from(null, true).wideWorld)
+        assertFalse(GraphicsChoice.from(GameProfile.empty(key), true).wideWorld)
+        // Prism Horizon has a wider camera of its own.
+        val horizon = GameProfile.empty(HorizonCamera.game).copy(cameraRule = HorizonCamera.ID, overrides = mapOf("widescreen" to 3))
+        assertFalse(GraphicsChoice.from(horizon, true).wideWorld)
+    }
+
+    @Test fun everyGameOffersOnlyWhatItCanUse() {
+        assertEquals(listOf(0, 1, 2, 3), Widescreen.choices(2, true))
+        assertEquals(listOf(0, 1, 3), Widescreen.choices(1, true))
+        assertEquals(listOf(0, 3), Widescreen.choices(0, true))
+        assertEquals(listOf(0, 1), Widescreen.choices(1, false))
+        assertEquals(listOf(0), Widescreen.choices(0, false))
+        for (best in 0..2) for (canScale in listOf(true, false)) for (value in Field.widescreen.range) {
+            val used = Widescreen.effective(value, best, canScale)
+            assertTrue(used in Widescreen.choices(best, canScale))
+            if (value in Widescreen.choices(best, canScale)) assertEquals(value, used)
+        }
+        assertEquals("Wide 3D", Field.widescreen.describe(Widescreen.ANY_GAME))
+    }
+
+    @Test fun theWideViewGoesOnBesideTheLcd() {
+        // The big panel of the Thor has room for nearly all of it.
+        val upper = ThorPanels.viewports(Rect(0, 0, 1920, 1080), true, false).first!!
+        assertEquals(Rect(240, 0, 1440, 1080), upper)
+        assertEquals(Rect(0, 0, 1920, 1080), ThorPanels.beside(upper, 1920, null))
+        // The lower one has none.
+        val lower = ThorPanels.viewports(Rect(0, 0, 1240, 1080), false, false).second!!
+        assertEquals(lower, ThorPanels.beside(lower, 1240, null))
+        // A larger panel shows all of it and nothing more.
+        assertEquals(Rect(957, 0, 1026, 576), ThorPanels.beside(Rect(1086, 0, 768, 576), 3000, null))
+        // Two LCDs above each other do not get in the way. Side by side they do.
+        val lcd = Rect(300, 100, 512, 384)
+        assertEquals(ThorPanels.beside(lcd, 1200, null), ThorPanels.beside(lcd, 1200, Rect(300, 484, 512, 384)))
+        assertEquals(Rect(280, 100, 618, 384), ThorPanels.beside(lcd, 1200, Rect(24, 100, 256, 192)))
+        assertEquals(Rect(214, 100, 598, 384), ThorPanels.beside(lcd, 1200, Rect(812, 100, 256, 192)))
+        // One on top of the other is the business of the drawing order.
+        assertEquals(ThorPanels.beside(lcd, 1200, null), ThorPanels.beside(lcd, 1200, Rect(400, 100, 256, 192)))
+    }
+
+    @Test fun filtersKnowTheSizeOfAWideFrame() {
+        for (filter in VideoFiltering.entries) {
+            val usual = VideoFilterShaderProvider.getShaderSource(filter)
+            assertSame(usual.wide, usual.wide)
+            assertEquals(usual.textureFiltering, usual.wide.textureFiltering)
+            for (code in listOf(usual.wide.vertexShaderSource, usual.wide.fragmentShaderSource)) {
+                assertFalse(filter.name, Regex("256").containsMatchIn(code))
+            }
+            val widened = Regex("342").findAll(usual.wide.vertexShaderSource + usual.wide.fragmentShaderSource).count()
+            assertEquals(filter.name, Regex("256").findAll(usual.vertexShaderSource + usual.fragmentShaderSource).count(), widened)
+            if (widened == 0) assertSame(usual, usual.wide)
+        }
     }
 
     @Test fun bothShapesKeepTheViewHeightOfTheThor() {

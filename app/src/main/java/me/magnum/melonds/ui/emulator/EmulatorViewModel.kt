@@ -740,9 +740,18 @@ class EmulatorViewModel @Inject constructor(
     private val graphics = MutableStateFlow(GraphicsChoice())
     val showingOriginal get() = graphics.value.original
     private var wideView: WideView? = null
+    private var wideWorld = false
 
-    /** What widescreen is doing right now, or null if it is off. */
-    val widescreenStatus: String? get() {
+    /** What widescreen is doing right now, or null if it is off. [sidesVisible] tells if a panel has room for a wide view. */
+    fun widescreenStatus(sidesVisible: Boolean): String? {
+        if (graphics.value.wideWorld) {
+            if (!wideWorld) return "Widescreen is off in hardcore mode"
+            return when (MelonEmulator.getWideWorldState()) {
+                3 -> if (sidesVisible) "Wide 3D" else "Wide 3D needs the upper screen. R3 swaps the pictures"
+                1 -> "Wide 3D needs OpenGL"
+                else -> "Wide 3D is ready. This scene is 4:3"
+            }
+        }
         val wanted = graphics.value.wideView ?: return null
         if (wideView == null) return "Widescreen is off in hardcore mode"
         return when (MelonEmulator.getWidescreenState()) {
@@ -773,10 +782,15 @@ class EmulatorViewModel @Inject constructor(
         val view = choice.wideView.takeIf { emulatorSession.areCheatsEnabled() }
         if (view !== wideView) MelonEmulator.setWidescreen(view?.numbers ?: IntArray(0), view?.shape ?: 1f)
         wideView = view
+        // The game can notice this too, because it learns that objects beside the picture are visible.
+        val world = choice.wideWorld && emulatorSession.areCheatsEnabled()
+        if (world != wideWorld) MelonEmulator.setWideWorld(world)
+        wideWorld = world
         graphics.value = choice
         // Final filters use the presentation shader only. Native settings are applied
         // by the emulator thread on the next frame when the 3D choice changes.
-        if (old.scale != choice.scale || old.original != choice.original || old.packReady != choice.packReady) {
+        if (old.scale != choice.scale || old.original != choice.original || old.packReady != choice.packReady ||
+            old.wideWorld != choice.wideWorld) {
             sessionCoroutineScope.launch { emulatorManager.updateRomEmulatorConfiguration(rom, graphics.value) }
         }
     }
@@ -810,6 +824,7 @@ class EmulatorViewModel @Inject constructor(
     private fun startObservingRendererConfiguration() {
         graphics.value = GraphicsChoice()
         wideView = null
+        wideWorld = false
         startLoadingPacks()
         sessionCoroutineScope.launch {
             combine(settingsRepository.observeRenderConfiguration(), graphics) { base, choice ->
