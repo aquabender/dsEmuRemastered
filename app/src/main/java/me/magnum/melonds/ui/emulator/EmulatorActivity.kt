@@ -1143,7 +1143,7 @@ class EmulatorActivity : AppCompatActivity() {
                 if (it.letters > 0) "   ·   ${it.letters} letters" else ""
         }.orEmpty()
         val sidesVisible = mainScreenRenderer.sidesVisible || presentation?.sidesVisible == true
-        val widescreen = viewModel.widescreenStatus(sidesVisible)?.let { "\n$it" }.orEmpty()
+        val widescreen = viewModel.widescreenStatus(sidesVisible, presentation != null)?.let { "\n$it" }.orEmpty()
         return "$engine ${current.resolutionScaling}×   ·   $fps   ·   $time$pack$widescreen"
     }
 

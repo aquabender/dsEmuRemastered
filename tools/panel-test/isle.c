@@ -104,7 +104,7 @@ static void isle(const State *s) {
     GX(0x40)=0;
     // Sand, plain grass and shaded grass. A DS leaves gaps between thin triangles, so plain grass fills them.
     for (int ring=0; ring<3; ring++) for (int i=0; i<32; i++) {
-        int rx=ring?129:143, rz=ring?84:96, y=ring*FIX(.015), n=(i+1)&31;
+        int rx=ring?129:143, rz=ring?84:96, y=(ring-2)*FIX(.015), n=(i+1)&31;
         GX(0x20)=(ring==2?RGB(13,26,12):ring?GRASS:SAND)&32767; at(0,y,FIX(-1));
         GX(0x20)=(ring?GRASS:SAND)&32767;
         at(sine[i]*rx,y,FIX(-1)+sine[(i+8)&31]*rz); at(sine[n]*rx,y,FIX(-1)+sine[(n+8)&31]*rz);

@@ -742,12 +742,16 @@ class EmulatorViewModel @Inject constructor(
     private var wideView: WideView? = null
     private var wideWorld = false
 
-    /** What widescreen is doing right now, or null if it is off. [sidesVisible] tells if a panel has room for a wide view. */
-    fun widescreenStatus(sidesVisible: Boolean): String? {
+    /** What widescreen is doing right now, or null if it is off. [sidesVisible] tells if a panel has room for a wide view, [twoPanels] if R3 can move it to another one. */
+    fun widescreenStatus(sidesVisible: Boolean, twoPanels: Boolean): String? {
         if (graphics.value.wideWorld) {
             if (!wideWorld) return "Widescreen is off in hardcore mode"
             return when (MelonEmulator.getWideWorldState()) {
-                3 -> if (sidesVisible) "Wide 3D" else "Wide 3D needs the upper screen. R3 swaps the pictures"
+                3 -> when {
+                    sidesVisible -> "Wide 3D"
+                    twoPanels -> "Wide 3D needs the upper screen. R3 swaps the pictures"
+                    else -> "Wide 3D has no room beside the picture"
+                }
                 1 -> "Wide 3D needs OpenGL"
                 else -> "Wide 3D is ready. This scene is 4:3"
             }

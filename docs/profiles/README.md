@@ -34,7 +34,7 @@ The version 2 schema adds three optional fields. Existing profiles keep their gl
 | topFilter | 0 follows global filtering, 1 nearest, 2 linear, 3 sharp. Applies to the logical top DS LCD. |
 | touchFilter | Same values, for the logical touch LCD. The filter follows the LCD on swap. |
 
-`widescreen` followed in Milestone 4: 0 is off, 1 is 16:10 and 2 is 16:9. It only does something for a [game version with a patch](../WIDESCREEN.md), and 2 means 16:10 where 16:9 is not possible. The profile contains no address or value of the patch.
+`widescreen` followed in Milestone 4: 0 is off, 1 is 16:10 and 2 is 16:9. It only does something for a [game version with a patch](../WIDESCREEN.md), and 2 means 16:10 where 16:9 is not possible. The profile contains no address or value of the patch. Milestone 5 added 3, **Wide 3D**, which works with every game and needs OpenGL ES 3.1. A build from before Milestone 5 refuses a profile with the value 3.
 
 The optional [Prism Ridge profile](prism.json) requests 2× internal 3D, Sharp on the top LCD and Nearest on the touchscreen. It matches only the supplied build of Prism.nds. On devices without ES 3.1 the scale request remains in the profile but stays inactive. The existing [Panel Test profile](panel-test.json) still belongs to Twinleaf.nds.
 

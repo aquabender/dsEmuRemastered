@@ -32,6 +32,7 @@ The line above the buttons says what is happening:
 | Wide 3D | The app is drawing the sides |
 | Wide 3D is ready. This scene is 4:3 | This menu, film or 2D scene has nothing to show at the sides |
 | Wide 3D needs the upper screen. R3 swaps the pictures | The 3D world is on the lower panel, which has no room for sides |
+| Wide 3D has no room beside the picture | One display shows both LCDs and is not wide enough |
 | Wide 3D needs OpenGL | The device or the driver cannot draw it |
 | Widescreen 16:9 or 16:10 | The game is drawing a wide picture |
 | Widescreen is ready. This scene is 4:3 | The patch is active, but this menu or scene is not drawn wide |
