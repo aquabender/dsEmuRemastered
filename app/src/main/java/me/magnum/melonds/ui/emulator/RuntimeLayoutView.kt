@@ -1,6 +1,9 @@
 package me.magnum.melonds.ui.emulator
 
 import android.content.Context
+import android.graphics.Canvas
+import android.graphics.Paint
+import me.magnum.melonds.ui.emulator.input.MelonTouchHandler
 import android.util.AttributeSet
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
@@ -91,6 +94,51 @@ class RuntimeLayoutView(context: Context, attrs: AttributeSet? = null) : LayoutV
     private var thorPreset = false
     private var upperPanel: Boolean? = null
     private var integerScaling = false
+    private var widthTrim = 0
+    private val guide = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val pens get() = (systemInputHandler as? MelonTouchHandler)?.pens
+    var calibrating = false
+        set(value) { field = value; invalidate() }
+
+    override fun dispatchDraw(canvas: Canvas) {
+        super.dispatchDraw(canvas)
+        val tools = pens ?: return
+        val touch = if (areScreensSwapped) LayoutComponent.TOP_SCREEN else LayoutComponent.BOTTOM_SCREEN
+        for (component in listOf(LayoutComponent.TOP_SCREEN, LayoutComponent.BOTTOM_SCREEN)) {
+            val rect = getLayoutComponentView(component)?.getRect() ?: continue
+            if (rect.width <= 0) continue
+            canvas.save()
+            canvas.translate(rect.x.toFloat(), rect.y.toFloat())
+            canvas.scale(rect.width / 256f, rect.height / 192f)
+            guide.style = Paint.Style.STROKE
+            guide.strokeWidth = 2f
+            guide.color = 0xff52edcb.toInt()
+            if (calibrating) {
+                val y = if (upperPanel == true) 182f else 10f
+                canvas.drawLine(0f, y, 256f, y, guide)
+                for (i in 0..16) {
+                    val h = if (i % 4 == 0) 9f else 4f
+                    canvas.drawLine(i * 16f, y - h, i * 16f, y + h, guide)
+                }
+            } else if (component == touch) {
+                if (tools.advance()) postInvalidateOnAnimation()
+                tools.pointer?.let {
+                    val x = it.x + .5f
+                    val y = it.y + .5f
+                    guide.color = 0xff071b38.toInt()
+                    canvas.drawCircle(x, y, 6f, guide)
+                    guide.color = -1
+                    guide.strokeWidth = 1f
+                    canvas.drawCircle(x, y, 5f, guide)
+                    canvas.drawLine(x - 8, y, x + 8, y, guide)
+                    canvas.drawLine(x, y - 8, x, y + 8, guide)
+                }
+            } else if (tools.padVisible) {
+                canvas.drawRect(1f, 1f, 255f, 191f, guide)
+            }
+            canvas.restore()
+        }
+    }
     private var lastArea: Rect? = null
     var onScreensLaidOut: (() -> Unit)? = null
 
@@ -99,6 +147,7 @@ class RuntimeLayoutView(context: Context, attrs: AttributeSet? = null) : LayoutV
         if (!settings.enabled) return
         thorPreset = true
         integerScaling = settings.integer
+        widthTrim = settings.widthTrim
         upperPanel = upper
         rebuildPanels()
     }
@@ -116,7 +165,7 @@ class RuntimeLayoutView(context: Context, attrs: AttributeSet? = null) : LayoutV
         destroyLayout()
         if (currentRuntimeLayout == null) return
         lastArea = area
-        val (upper, lower) = ThorPanels.viewports(area, upperPanel, integerScaling)
+        val (upper, lower) = ThorPanels.viewports(area, upperPanel, integerScaling, widthTrim)
         fun add(rect: Rect?, component: LayoutComponent) {
             if (rect != null && rect.width > 0 && rect.height > 0) {
                 views[component] = addPositionedLayoutComponent(PositionedLayoutComponent(rect, component))
@@ -189,6 +238,7 @@ class RuntimeLayoutView(context: Context, attrs: AttributeSet? = null) : LayoutV
     private var touchscreen: TouchscreenInputHandler? = null
 
     fun releaseStylus() {
+        pens?.cancel()
         touchscreen?.cancel()
     }
 
@@ -209,7 +259,9 @@ class RuntimeLayoutView(context: Context, attrs: AttributeSet? = null) : LayoutV
             touchscreen = TouchscreenInputHandler(it, settings.average)
             getLayoutComponentView(touchScreenComponent)?.view?.setOnTouchListener(touchscreen)
         }
-        getLayoutComponentView(nonTouchScreenComponent)?.view?.setOnTouchListener(null)
+        getLayoutComponentView(nonTouchScreenComponent)?.view?.setOnTouchListener { view, event ->
+            areScreensSwapped && pens?.padTouch(view, event) == true
+        }
     }
 
     private fun updateVisibility() {

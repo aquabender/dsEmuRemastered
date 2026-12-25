@@ -329,6 +329,10 @@ class EmulatorActivity : AppCompatActivity() {
         frameRenderCoordinator = FrameRenderCoordinator()
         choreographerFrameRenderer = ChoreographerFrameRendererFactory.createFrameRenderer(frameRenderCoordinator)
         melonTouchHandler = MelonTouchHandler()
+        melonTouchHandler.pens.redraw = {
+            binding.viewLayoutControls.invalidate()
+            presentation?.layoutView?.invalidate()
+        }
         mainScreenRenderer = DSRenderer(this)
         binding.surfaceMain.apply {
             setRenderer(mainScreenRenderer)
@@ -337,6 +341,7 @@ class EmulatorActivity : AppCompatActivity() {
         binding.textFps.visibility = View.INVISIBLE
         restoreSwap = savedInstanceState?.containsKey("twinleaf.swap") == true
         if (savedInstanceState?.getBoolean("twinleaf.swap") == true) binding.viewLayoutControls.swapScreens()
+        melonTouchHandler.pens.swapped = binding.viewLayoutControls.areScreensSwapped()
         binding.viewLayoutControls.onScreensLaidOut = ::updateRendererScreenAreas
         binding.viewLayoutControls.setLayoutComponentViewBuilderFactory(RuntimeLayoutComponentViewBuilderFactory())
         binding.layoutRewind.setOnClickListener {
@@ -552,7 +557,7 @@ class EmulatorActivity : AppCompatActivity() {
                 viewModel.emulatorState.collectLatest {
                     if (!it.isRunning()) {
                         gameKey = null
-                        melonTouchHandler.steering.profile = null
+                        melonTouchHandler.pens.profile = null
                     }
                     when (it) {
                         is EmulatorState.Uninitialized -> {
@@ -658,7 +663,7 @@ class EmulatorActivity : AppCompatActivity() {
     private fun applyProfile() {
         releaseStylus()
         val profile = gameKey?.let { runCatching { profiles.read(this, it) }.getOrNull() }
-        melonTouchHandler.steering.profile = profile
+        melonTouchHandler.pens.profile = profile
         if (!restoreSwap && binding.viewLayoutControls.areScreensSwapped() != (profile?.get(Field.layout) == 1)) {
             swapScreen()
         }
@@ -682,7 +687,7 @@ class EmulatorActivity : AppCompatActivity() {
     private var hostUpper: Boolean? = null
 
     private fun releaseStylus() {
-        if (::melonTouchHandler.isInitialized) melonTouchHandler.steering.cancel()
+        if (::melonTouchHandler.isInitialized) melonTouchHandler.pens.cancel()
         binding.viewLayoutControls.releaseStylus()
         presentation?.layoutView?.releaseStylus()
     }
@@ -757,12 +762,56 @@ class EmulatorActivity : AppCompatActivity() {
         }
     }
 
+    private fun startCalibration() {
+        if (presentation == null) {
+            Toast.makeText(this, "Connect both panels to calibrate", Toast.LENGTH_SHORT).show()
+            return
+        }
+        if (binding.viewLayoutControls.areScreensSwapped()) swapScreen()
+        activeOverlays.addActiveOverlay(EmulatorOverlay.PANEL_SETTINGS)
+        val original = panels.widthTrim
+        var keep = false
+        val ui = me.magnum.melonds.profiles.TwinUi(this)
+        val label = ui.label("", 15, ui.ink, true)
+        fun adjust(value: Int) {
+            panels.widthTrim = value
+            val trim = panels.widthTrim
+            label.text = "Upper ${100 - maxOf(trim, 0)}%   /   Lower ${100 + minOf(trim, 0)}%"
+            binding.viewLayoutControls.calibrating = true
+            presentation?.layoutView?.calibrating = true
+            updateDisplays(force = true)
+        }
+        val content = with(ui) {
+            column(12).apply {
+                setBackgroundColor(paper)
+                place(label)
+                place(label("Align the rulers across the hinge. The trimmed LCD uses fractional scaling.", 13, soft))
+                place(row().apply {
+                    place(button("Lower −") { adjust(panels.widthTrim - 1) }, 1f)
+                    place(button("Reset") { adjust(0) }, 1f)
+                    place(button("Upper −") { adjust(panels.widthTrim + 1) }, 1f)
+                })
+            }
+        }
+        adjust(original)
+        AlertDialog.Builder(this).setView(content)
+            .setPositiveButton("Save") { _, _ -> keep = true }
+            .setNegativeButton("Cancel", null)
+            .setOnDismissListener {
+                if (!keep) panels.widthTrim = original
+                binding.viewLayoutControls.calibrating = false
+                presentation?.layoutView?.calibrating = false
+                finishPanelSettings()
+            }.show()
+    }
+
     private fun showPanelSettings() {
         activeOverlays.addActiveOverlay(EmulatorOverlay.PANEL_SETTINGS)
         val options = arrayOf(
             "Auto · reset assignment", "Assign displays", "Swap screens", "Single screen",
             "Integer scaling · " + if (panels.integer) "On" else "Off",
             "Average fingers · " + if (panels.average) "On" else "Off",
+            "Classic · reset screen order", "Touch Focus", "Match physical widths",
         )
         AlertDialog.Builder(this).setTitle("Thor Dual")
             .setItems(options) { _, index ->
@@ -774,6 +823,9 @@ class EmulatorActivity : AppCompatActivity() {
                     3 -> panels.singleScreen()
                     4 -> panels.toggleInteger()
                     5 -> panels.toggleAverage()
+                    6 -> if (binding.viewLayoutControls.areScreensSwapped()) swapScreen()
+                    7 -> if (!binding.viewLayoutControls.areScreensSwapped()) swapScreen()
+                    8 -> startCalibration()
                 }
             }
             .setOnDismissListener { finishPanelSettings() }
@@ -948,6 +1000,7 @@ class EmulatorActivity : AppCompatActivity() {
     private fun swapScreen() {
         releaseStylus()
         binding.viewLayoutControls.swapScreens()
+        melonTouchHandler.pens.swapped = binding.viewLayoutControls.areScreensSwapped()
         presentation?.swapScreens()
 
         updateRendererScreenAreas()

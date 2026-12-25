@@ -9,6 +9,11 @@ class ThorSettings(context: Context) {
     private val prefs = context.getSharedPreferences("thor_dual", Context.MODE_PRIVATE)
     private val thor = Build.MODEL.contains("Thor", ignoreCase = true)
     val enabled get() = prefs.getBoolean("enabled", thor)
+    // Positive shrinks the upper panel, negative shrinks the lower.
+    var widthTrim: Int
+        get() = prefs.getInt("widthTrim", 0).coerceIn(-60, 60)
+        set(value) { prefs.edit { putInt("widthTrim", value.coerceIn(-60, 60)) } }
+
     val integer get() = prefs.getBoolean("integer", false)
     val average get() = prefs.getBoolean("average", true)
     val single get() = prefs.getBoolean("single", false)

@@ -7,11 +7,46 @@ import me.magnum.melonds.profiles.GameProfile
 import me.magnum.melonds.profiles.Steering
 import org.junit.Assert.*
 import org.junit.Test
+import android.view.KeyEvent
+import me.magnum.melonds.domain.model.Rect
+import me.magnum.melonds.impl.layout.ThorPanels
+import me.magnum.melonds.ui.emulator.input.PenTools
 
 class GameProfileTest {
     private val bytes = ByteArray(70000).apply { "ABCE".encodeToByteArray().copyInto(this, 12) }
     private val key = GameKey.read(bytes.inputStream())
     private val profile = GameProfile(2, key, mapOf("steering" to 1, "layout" to 1))
+
+    @Test fun widthCalibrationPreservesPhysicalRoles() {
+        val window = Rect(0, 0, 1920, 1080)
+        assertEquals(Rect(420, 135, 1080, 810), ThorPanels.viewports(window, true, false, 25).first)
+        assertEquals(Rect(240, 0, 1440, 1080), ThorPanels.viewports(window, false, false, 25).second)
+        assertEquals(Rect(420, 135, 1080, 810), ThorPanels.viewports(window, false, false, -25).second)
+        assertEquals(ThorPanels.viewports(window, null, false), ThorPanels.viewports(window, null, false, 30))
+    }
+
+    @Test fun penOwnership() {
+        val events = mutableListOf<Point?>()
+        val pens = PenTools { events.add(it) }
+        pens.profile = profile.copy(overrides = mapOf("cursor" to 1, "pad" to 1))
+        assertFalse(pens.key(KeyEvent.KEYCODE_BUTTON_L2, true))
+        pens.swapped = true
+        assertTrue(pens.key(KeyEvent.KEYCODE_BUTTON_R2, true))
+        assertEquals(Point(128, 96), events.last())
+        pens.key(KeyEvent.KEYCODE_BUTTON_L2, true)
+        assertTrue(pens.padVisible)
+        assertNull(events.last())
+        pens.direct(true)
+        assertFalse(pens.padVisible)
+        assertNull(pens.pointer)
+        pens.key(KeyEvent.KEYCODE_BUTTON_R2, true)
+        pens.direct(false)
+        pens.cancel()
+        assertEquals(2, events.size)
+        assertTrue(runCatching {
+            profile.copy(values = mapOf("cursor" to 1, "pad" to 2)).validated(key)
+        }.isFailure)
+    }
 
     @Test fun readsFullContent() {
         assertEquals("ABCE", key.code)

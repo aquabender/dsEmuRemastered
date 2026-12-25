@@ -24,6 +24,8 @@ class InputProcessor(private val controllerConfiguration: ControllerConfiguratio
     }
 
     override fun onKeyEvent(keyEvent: KeyEvent): Boolean {
+        if (keyEvent.repeatCount == 0 &&
+            systemInputListener.pens.key(keyEvent.keyCode, keyEvent.action == KeyEvent.ACTION_DOWN)) return true
         val input = controllerConfiguration.keyToInput(keyEvent.keyCode)
             ?: when (keyEvent.keyCode) {
                 KeyEvent.KEYCODE_DPAD_LEFT -> controllerConfiguration.axisToInput(MotionEvent.AXIS_HAT_X, InputConfig.Assignment.Axis.Direction.NEGATIVE)
@@ -61,15 +63,15 @@ class InputProcessor(private val controllerConfiguration: ControllerConfiguratio
 
     override fun onMotionEvent(motionEvent: MotionEvent): Boolean {
         if (motionEvent.isFromSource(InputDevice.SOURCE_CLASS_JOYSTICK)) {
-            val steering = systemInputListener.steering
-            steering.move(motionEvent.getAxisValue(MotionEvent.AXIS_X), motionEvent.getAxisValue(MotionEvent.AXIS_Y))
+            val pens = systemInputListener.pens
+            pens.motion(motionEvent)
             val deviceAxis = axisStates.filterKeys { it.deviceId == null || it.deviceId == motionEvent.deviceId }
             deviceAxis.forEach {
                 val axis = it.key
                 val axisState = it.value
 
                 // Feed zero to a previously held binding so enabling a profile also lifts it.
-                val captured = steering.enabled && axis.axisCode in listOf(MotionEvent.AXIS_X, MotionEvent.AXIS_Y)
+                val captured = pens.captures(axis.axisCode)
                 val newValue = if (captured) 0f else motionEvent.getAxisValue(axis.axisCode)
                 val clampedValue = when (axis.direction) {
                     InputConfig.Assignment.Axis.Direction.POSITIVE -> newValue.coerceAtLeast(0f)
@@ -97,7 +99,7 @@ class InputProcessor(private val controllerConfiguration: ControllerConfiguratio
                 }
                 axisState.value = clampedValue
             }
-            return steering.enabled || deviceAxis.isNotEmpty()
+            return pens.profile != null || deviceAxis.isNotEmpty()
         } else {
             return false
         }

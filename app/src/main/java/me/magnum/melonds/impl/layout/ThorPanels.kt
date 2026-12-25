@@ -45,8 +45,17 @@ object ThorPanels {
         return Rect(area.x + (area.width - w) / 2, area.y + (area.height - h) / 2, w, h)
     }
 
-    fun viewports(area: Rect, upper: Boolean?, integer: Boolean): Pair<Rect?, Rect?> {
-        val full = fit(area, integer)
+    fun viewports(area: Rect, upper: Boolean?, integer: Boolean, trim: Int = 0): Pair<Rect?, Rect?> {
+        val capped = fit(area, integer)
+        val reduction = when (upper) {
+            true -> trim
+            false -> -trim
+            null -> 0
+        }.coerceIn(0, 60)
+        val width = capped.width * (100 - reduction) / 100
+        val full = if (reduction == 0) capped else fit(
+            area.copy(x = area.x + (area.width - width) / 2, width = width), false,
+        )
         return when (upper) {
             true -> full to null
             false -> null to full

@@ -65,3 +65,9 @@ The owner reported Twinleaf.nds working on the Thor and requested Milestone 2. T
 - Baseline 9cb9497f. Added profiles/GameProfile, ProfileStore, ProfileActivity, TwinUi, the manifest registration and emulator input integration. See [profile format and sample](profiles/README.md). Existing Kotlin views, Hilt, coroutines, serialization, shared preferences and pinned JNI/GL path remain in use.
 - The debug and test APKs built. 23 JVM cases passed. On API 33 Twinleaf33 with overlay, selected the Touch Focus + stick preset in Panel Test, saved, force-stopped, relaunched through the library and observed the touchscreen on the host. Removing the profile restored Classic. Verified left-stick logic on JVM only.
 - Next implement cursor and absolute pad behavior for the reserved control options, ruler calibration, grid and lower-panel menus. Keep Enhanced disabled until a verified rendering backend exists.
+
+## Milestone 2 · pen tools and matched width
+
+- After 02087690, connected right-stick cursor, configurable press and held lower-panel pad to PenTools, InputProcessor and the existing touch path. Added overlay drawing, cancellation and the two-panel ruler with stored width trim.
+- Debug, instrumentation APK and 25 JVM tests passed. The two new tests cover pen ownership and trimmed bounds. Thumbstick ranges, trigger events and physical ruler alignment need Thor verification.
+- Next connect a shared library selection to the lower display and move pause actions below the frozen upper frame.
