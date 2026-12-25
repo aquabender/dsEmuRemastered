@@ -238,7 +238,7 @@ class ProfileActivity : AppCompatActivity() {
                     "This test scene uses Camera in Graphics" else "No patch for this version (${intent.getStringExtra("version")})"
                 return@forEach
             }
-            view.text = "${field.title}   ·   ${field.describe(draft[field])}\n$origin"
+            view.text = "${field.title}   ·   ${field.describe(value(field))}\n$origin"
         }
         preview.invalidate()
     }
@@ -285,6 +285,9 @@ class ProfileActivity : AppCompatActivity() {
             }.show()
     }
 
+    /** A game without 16:9 uses 16:10 for a profile that asks for it. */
+    private fun value(field: Field) = if (field == Field.widescreen) minOf(draft[field], widescreen) else draft[field]
+
     private fun edit(field: Field) {
         fun change(value: Int) {
             draft = draft.copy(overrides = draft.overrides + (field.name to value))
@@ -293,7 +296,7 @@ class ProfileActivity : AppCompatActivity() {
         val dialog = AlertDialog.Builder(this).setTitle(field.title)
         if (field.labels.isNotEmpty()) {
             val labels = if (field == Field.widescreen) field.labels.copyOf(widescreen + 1) else field.labels
-            dialog.setSingleChoiceItems(labels, draft[field]) { d, value -> change(value); d.dismiss() }
+            dialog.setSingleChoiceItems(labels, value(field)) { d, value -> change(value); d.dismiss() }
         } else {
             val slider = SeekBar(this).apply {
                 max = field.range.last - field.range.first

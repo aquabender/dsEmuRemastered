@@ -28,7 +28,7 @@ The line above the buttons says what is happening:
 - Things can appear late at the left and right edge, because some games skip what 4:3 would not show.
 - The touch LCD stays 4:3, and touch works as before. If a game also shows 3D there, it can look narrow.
 - Some games read the setting only when a scene starts. Then the change shows after the next door, race or menu.
-- The values for 16:10 were tested by the authors of the patches on other hardware. The values for 16:9 are calculated from them.
+- The values for 16:10 come from the authors of the patches, who made them for other hardware. The values for 16:9 are calculated from them.
 - Save states contain the game's own numbers, so they also work with widescreen off. A game that sets up its camera once per scene can look narrow until its next scene.
 
 ## Games at 16:10 and 16:9

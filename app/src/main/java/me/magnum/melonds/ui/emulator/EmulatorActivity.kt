@@ -1074,9 +1074,10 @@ class EmulatorActivity : AppCompatActivity() {
         var draft = saved
         val widescreen = game?.widescreen
         fun choice(field: Field, last: Int = field.range.last): QuickMenu.Action {
-            fun caption() = field.title + "\n" + field.describe(draft[field])
+            fun value() = draft[field].coerceAtMost(last)
+            fun caption() = field.title + "\n" + field.describe(value())
             return QuickMenu.Action(caption(), cycle = {
-                val next = (draft[field] + 1) % (last + 1)
+                val next = (value() + 1) % (last + 1)
                 draft = draft.copy(overrides = draft.overrides + (field.name to next))
                 caption()
             })
