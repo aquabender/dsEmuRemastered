@@ -5,9 +5,25 @@ import me.magnum.melonds.domain.model.Input
 import me.magnum.melonds.domain.model.Point
 
 class MelonTouchHandler : IInputListener {
+    private var synthetic = false
+    val steering = me.magnum.melonds.profiles.Steering { point ->
+        if (point == null) {
+            if (synthetic) {
+                MelonEmulator.onInputUp(Input.TOUCHSCREEN)
+                MelonEmulator.onScreenRelease()
+            }
+            synthetic = false
+        } else {
+            if (!synthetic) MelonEmulator.onInputDown(Input.TOUCHSCREEN)
+            synthetic = true
+            MelonEmulator.onScreenTouch(point.x, point.y)
+        }
+    }
+
     private var isLidClosed = false
 
     override fun onKeyPress(key: Input) {
+        if (key == Input.TOUCHSCREEN) steering.finger(true)
         if (key == Input.HINGE) {
             handleHingePress()
         } else {
@@ -16,6 +32,7 @@ class MelonTouchHandler : IInputListener {
     }
 
     override fun onKeyReleased(key: Input) {
+        if (key == Input.TOUCHSCREEN) steering.finger(false)
         if (key != Input.HINGE) {
             MelonEmulator.onInputUp(key)
         }

@@ -49,6 +49,11 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.launch
 import me.magnum.melonds.MelonEmulator
+import me.magnum.melonds.profiles.Field
+import me.magnum.melonds.profiles.GameKey
+import me.magnum.melonds.profiles.ProfileActivity
+import me.magnum.melonds.profiles.ProfileStore
+import kotlinx.coroutines.CancellationException
 import me.magnum.melonds.R
 import me.magnum.melonds.common.PermissionHandler
 import me.magnum.melonds.databinding.ActivityEmulatorBinding
@@ -330,6 +335,7 @@ class EmulatorActivity : AppCompatActivity() {
         }
 
         binding.textFps.visibility = View.INVISIBLE
+        restoreSwap = savedInstanceState?.containsKey("twinleaf.swap") == true
         if (savedInstanceState?.getBoolean("twinleaf.swap") == true) binding.viewLayoutControls.swapScreens()
         binding.viewLayoutControls.onScreensLaidOut = ::updateRendererScreenAreas
         binding.viewLayoutControls.setLayoutComponentViewBuilderFactory(RuntimeLayoutComponentViewBuilderFactory())
@@ -544,6 +550,10 @@ class EmulatorActivity : AppCompatActivity() {
         lifecycleScope.launch {
             lifecycle.repeatOnLifecycle(Lifecycle.State.CREATED) {
                 viewModel.emulatorState.collectLatest {
+                    if (!it.isRunning()) {
+                        gameKey = null
+                        melonTouchHandler.steering.profile = null
+                    }
                     when (it) {
                         is EmulatorState.Uninitialized -> {
                             binding.viewLayoutControls.isInvisible = true
@@ -567,6 +577,17 @@ class EmulatorActivity : AppCompatActivity() {
                             binding.textLoading.isGone = true
                             binding.viewLayoutControls.isVisible = true
                             backPressedCallback.isEnabled = true
+                            gameKey = if (it is EmulatorState.RunningRom) {
+                                try {
+                                    profiles.identify(this@EmulatorActivity, it.rom)
+                                } catch (cancel: CancellationException) {
+                                    throw cancel
+                                } catch (_: Exception) {
+                                    Toast.makeText(this@EmulatorActivity, "Game profile unavailable", Toast.LENGTH_SHORT).show()
+                                    null
+                                }
+                            } else null
+                            applyProfile()
                         }
                         is EmulatorState.RomLoadError -> {
                             binding.viewLayoutControls.isInvisible = true
@@ -627,12 +648,41 @@ class EmulatorActivity : AppCompatActivity() {
         frameRenderCoordinator.addSurface(binding.surfaceMain)
     }
 
+    @Inject lateinit var profiles: ProfileStore
+    private var gameKey: GameKey? = null
+    private var restoreSwap = false
+    private val profileEditor = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        if (it.resultCode == RESULT_OK) applyProfile()
+    }
+
+    private fun applyProfile() {
+        releaseStylus()
+        val profile = gameKey?.let { runCatching { profiles.read(this, it) }.getOrNull() }
+        melonTouchHandler.steering.profile = profile
+        if (!restoreSwap && binding.viewLayoutControls.areScreensSwapped() != (profile?.get(Field.layout) == 1)) {
+            swapScreen()
+        }
+        restoreSwap = false
+    }
+
+    private fun openProfile() {
+        val key = gameKey
+        val rom = (viewModel.emulatorState.value as? EmulatorState.RunningRom)?.rom
+        if (key == null || rom == null) {
+            Toast.makeText(this, "No verified game identity yet", Toast.LENGTH_SHORT).show()
+            viewModel.resumeEmulator()
+            return
+        }
+        profileEditor.launch(ProfileActivity.intent(this, key, rom.config.customName ?: rom.name))
+    }
+
     private val panels by lazy { ThorSettings(this) }
     private var identification: ThorIdentification? = null
     private var started = false
     private var hostUpper: Boolean? = null
 
     private fun releaseStylus() {
+        if (::melonTouchHandler.isInitialized) melonTouchHandler.steering.cancel()
         binding.viewLayoutControls.releaseStylus()
         presentation?.layoutView?.releaseStylus()
     }
@@ -941,9 +991,12 @@ class EmulatorActivity : AppCompatActivity() {
         activeOverlays.addActiveOverlay(EmulatorOverlay.PAUSE_MENU)
         AlertDialog.Builder(this)
                 .setTitle(R.string.pause)
-                .setItems(arrayOf("Thor Dual") + options) { _, which ->
-                    if (which == 0) showPanelSettings()
-                    else viewModel.onPauseMenuOptionSelected(pauseMenu.options[which - 1])
+                .setItems(arrayOf("Thor Dual", "Game profile") + options) { _, which ->
+                    when (which) {
+                        0 -> showPanelSettings()
+                        1 -> openProfile()
+                        else -> viewModel.onPauseMenuOptionSelected(pauseMenu.options[which - 2])
+                    }
                 }
                 .setOnDismissListener {
                     activeOverlays.removeActiveOverlay(EmulatorOverlay.PAUSE_MENU)

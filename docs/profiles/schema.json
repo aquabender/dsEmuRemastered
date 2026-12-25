@@ -1,0 +1,170 @@
+{
+  "type": "object",
+  "properties": {
+    "version": {
+      "const": 2
+    },
+    "game": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string",
+          "pattern": "^[A-Z0-9#]{4}$"
+        },
+        "region": {
+          "type": "string",
+          "pattern": "^[A-Z0-9#]$"
+        },
+        "revision": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 255
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "code",
+        "region",
+        "revision",
+        "sha256"
+      ]
+    },
+    "values": {
+      "type": "object",
+      "properties": {
+        "layout": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "steering": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "centerX": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 255
+        },
+        "centerY": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 191
+        },
+        "radius": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 192
+        },
+        "deadZone": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 70
+        },
+        "curve": {
+          "type": "integer",
+          "minimum": 50,
+          "maximum": 300
+        },
+        "cursor": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "press": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 3
+        },
+        "pad": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2
+        }
+      },
+      "additionalProperties": false,
+      "required": []
+    },
+    "overrides": {
+      "type": "object",
+      "properties": {
+        "layout": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "steering": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "centerX": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 255
+        },
+        "centerY": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 191
+        },
+        "radius": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 192
+        },
+        "deadZone": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 70
+        },
+        "curve": {
+          "type": "integer",
+          "minimum": 50,
+          "maximum": 300
+        },
+        "cursor": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "press": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 3
+        },
+        "pad": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2
+        }
+      },
+      "additionalProperties": false,
+      "required": []
+    },
+    "cameraRule": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{1,64}$"
+    },
+    "assetPackId": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{1,64}$"
+    },
+    "patchId": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{1,64}$"
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "version",
+    "game",
+    "values"
+  ],
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}

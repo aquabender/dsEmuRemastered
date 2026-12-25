@@ -1,0 +1,18 @@
+{
+  "version": 2,
+  "game": {
+    "code": "####",
+    "region": "#",
+    "revision": 0,
+    "sha256": "53de2441539a101b9382b06edb1765554575c6db8c31325d01a1dde20f202cb3"
+  },
+  "values": {
+    "layout": 1,
+    "steering": 1,
+    "deadZone": 12,
+    "radius": 64,
+    "centerX": 128,
+    "centerY": 96,
+    "curve": 100
+  }
+}

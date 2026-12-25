@@ -57,3 +57,11 @@ A lower-host AVD launch exposed WindowManager.InvalidDisplayException for a Pres
 - Build output `app/build/outputs/apk/gitHubProd/debug/app-gitHub-prod-debug.apk`. Identical local copy `../Milestone-1/Twinleaf-DS-debug.apk` with separate original homebrew and instructions. APK SHA-256 `5f868defd0c08adf0c41c1670f464eb822f92082fa4e6f5d0801be4f02dd17a8`.
 - The Android 13 AVD is Twinleaf33. Set ANDROID_AVD_HOME to the absolute parent workspace avds folder and ANDROID_HOME to its sdk folder. Launch with `emulator -avd Twinleaf33 -no-snapshot -gpu swiftshader_indirect`. Rebuild the test ROM before using new states. Old slot files are local AVD test data.
 - Next task is the physical Thor test sequence in TESTS.md. Confirm the panel names, gamepad positions, touch-up during swap, HDMI, reconnect, audio, battery saves, remapping, fast-forward and 60/120 Hz pacing. Direct external activity launches may fall back to stacked mode. No automatic incompatible-save detection was added. No Milestone 2 features are claimed.
+
+## Milestone 2 · exact game profiles
+
+The owner reported Twinleaf.nds working on the Thor and requested Milestone 2. The hardware matrix above remains open for checks not individually confirmed. Continue pushing on thor-dual-screen. M1 release files remain intact.
+
+- Baseline 9cb9497f. Added profiles/GameProfile, ProfileStore, ProfileActivity, TwinUi, the manifest registration and emulator input integration. See [profile format and sample](profiles/README.md). Existing Kotlin views, Hilt, coroutines, serialization, shared preferences and pinned JNI/GL path remain in use.
+- The debug and test APKs built. 23 JVM cases passed. On API 33 Twinleaf33 with overlay, selected the Touch Focus + stick preset in Panel Test, saved, force-stopped, relaunched through the library and observed the touchscreen on the host. Removing the profile restored Classic. Verified left-stick logic on JVM only.
+- Next implement cursor and absolute pad behavior for the reserved control options, ruler calibration, grid and lower-panel menus. Keep Enhanced disabled until a verified rendering backend exists.
