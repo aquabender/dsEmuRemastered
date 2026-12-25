@@ -1126,7 +1126,8 @@ class EmulatorActivity : AppCompatActivity() {
         val time = if (sample == null || sample.count < 30) "Collecting frames" else
             "Submit p95 %.1f ms · %d frames".format(sample.p95Millis, sample.count)
         val pack = viewModel.packCounts?.takeIf { !viewModel.showingOriginal }?.let {
-            "\n${viewModel.packName}   ·   ${it.textures} of ${it.seen} textures on screen"
+            "\n${viewModel.packName}   ·   ${it.textures} of ${it.seen} textures" +
+                if (it.letters > 0) "   ·   ${it.letters} letters" else ""
         }.orEmpty()
         return "$engine ${current.resolutionScaling}×   ·   $fps   ·   $time$pack"
     }

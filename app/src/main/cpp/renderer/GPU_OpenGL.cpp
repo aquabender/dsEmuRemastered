@@ -17,7 +17,8 @@
 */
 
 // Twinleaf DS builds this copy of the pinned core's src/GPU_OpenGL.cpp in its place.
-// It adds support for OpenGL ES 3.1. Without a pack it composites as the core does.
+// It adds redrawn letters, full color depth for packs and support for OpenGL ES 3.1. Without a
+// pack it composites as the core does.
 
 #include "GPU_OpenGL.h"
 
@@ -31,6 +32,7 @@
 #include "OpenGLSupport.h"
 #include "GPU_OpenGL_shaders.h"
 #include "GlCompat.h"
+#include "PackCompositor.h"
 
 namespace melonDS
 {
@@ -44,8 +46,14 @@ std::optional<GLCompositor> GLCompositor::New() noexcept
     Gl::Detect();
     GLuint CompShader {};
 
+    // Medium precision may round positions to a quarter pixel, which shows in scaled 3D.
+    std::string fragment = kCompositorFS_Nearest;
+    const std::string precision = "precision mediump float;";
+    if (const size_t at = fragment.find(precision); at != std::string::npos)
+        fragment.replace(at, precision.size(), "precision highp float;");
+
     if (!OpenGL::CompileVertexFragmentProgram(CompShader,
-            Gl::Source(kCompositorVS), Gl::Source(kCompositorFS_Nearest),
+            Gl::Source(kCompositorVS), Gl::Source(fragment),
             "CompositorShader",
             {{"vPosition", 0}, {"vTexcoord", 1}},
             {{"oColor", 0}}))
@@ -128,6 +136,7 @@ GLCompositor::GLCompositor(GLuint compShader) noexcept : CompShader(compShader)
 GLCompositor::~GLCompositor()
 {
     assert(glDeleteFramebuffers != nullptr);
+    Twinleaf::PackCompositor::Drop(this);
 
     glDeleteFramebuffers(CompScreenOutputFB.size(), &CompScreenOutputFB[0]);
     glDeleteTextures(1, &CompScreenInputTex);
@@ -245,6 +254,10 @@ void GLCompositor::Stop(const GPU& gpu) noexcept
 void GLCompositor::RenderFrame(const GPU& gpu, Renderer3D& renderer) noexcept
 {
     int backbuf = gpu.FrontBuffer ^ 1;
+    const u32* screens[2] = {gpu.Framebuffer[backbuf][0].get(), gpu.Framebuffer[backbuf][1].get()};
+    auto* pack = Twinleaf::PackCompositor::For(this);
+    if (pack && screens[0] && screens[1]) pack->FindLetters(screens, Scale);
+
     glBindFramebuffer(GL_READ_FRAMEBUFFER, 0);
     glBindFramebuffer(GL_DRAW_FRAMEBUFFER, CompScreenOutputFB[backbuf]);
 
@@ -256,18 +269,22 @@ void GLCompositor::RenderFrame(const GPU& gpu, Renderer3D& renderer) noexcept
     glViewport(0, 0, ScreenW, ScreenH);
 
     // TODO: select more shaders (filtering, etc)
-    glUseProgram(CompShader);
-    glUniform1ui(CompScaleLoc, Scale);
+    if (pack) pack->Use(Scale);
+    else
+    {
+        glUseProgram(CompShader);
+        glUniform1ui(CompScaleLoc, Scale);
+    }
 
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D, CompScreenInputTex);
 
-    if (gpu.Framebuffer[backbuf][0] && gpu.Framebuffer[backbuf][1])
+    if (screens[0] && screens[1])
     {
         glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 256*3 + 1, 192, GL_RGBA_INTEGER,
-                        GL_UNSIGNED_BYTE, gpu.Framebuffer[backbuf][0].get());
+                        GL_UNSIGNED_BYTE, screens[0]);
         glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 192, 256*3 + 1, 192, GL_RGBA_INTEGER,
-                        GL_UNSIGNED_BYTE, gpu.Framebuffer[backbuf][1].get());
+                        GL_UNSIGNED_BYTE, screens[1]);
     }
 
     glActiveTexture(GL_TEXTURE1);
@@ -276,6 +293,8 @@ void GLCompositor::RenderFrame(const GPU& gpu, Renderer3D& renderer) noexcept
     glBindBuffer(GL_ARRAY_BUFFER, CompVertexBufferID);
     glBindVertexArray(CompVertexArrayID);
     glDrawArrays(GL_TRIANGLES, 0, 4*3);
+
+    if (pack) pack->DrawLetters(Scale);
 }
 
 void GLCompositor::SetOutputTexture(int buf, GLuint texture)

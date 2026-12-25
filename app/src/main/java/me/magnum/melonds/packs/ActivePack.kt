@@ -12,6 +12,7 @@ import kotlin.concurrent.thread
 internal object NativePack {
     external fun create(): Long
     external fun addTexture(handle: Long, name: String, smooth: Boolean): Boolean
+    external fun addFont(handle: Long, source: Bitmap, redrawn: Bitmap, scale: Int, cells: IntArray): Boolean
     external fun use(handle: Long)
     external fun awaitRequest(handle: Long): Int
     external fun deliver(handle: Long, image: Int, bitmap: Bitmap?)
@@ -20,7 +21,7 @@ internal object NativePack {
     external fun release(handle: Long)
 }
 
-/** An installed pack that the renderer is using. Images are decoded as the game first shows them. */
+/** An installed pack for the renderer. Textures are decoded as the game first shows them. */
 class ActivePack(private val pack: InstalledPack) {
     class Counts(val seen: Int, val textures: Int, val letters: Int)
 
@@ -34,9 +35,21 @@ class ActivePack(private val pack: InstalledPack) {
     init {
         // The renderer knows images by their position in this list.
         for (texture in pack.manifest.textures) NativePack.addTexture(handle, texture.id, texture.smooth)
-        NativePack.use(handle)
         repeat(LOADERS) { thread(name = "pack-loader-$it", priority = Thread.NORM_PRIORITY - 1) { load() } }
     }
+
+    /** Letters are needed all at once, so this comes before [use]. It takes a moment. */
+    fun loadFonts() {
+        for (font in pack.manifest.fonts) runCatching {
+            // A font that cannot be read leaves the game's own letters in place.
+            val sheets = listOf(font.source, font.image).map { requireNotNull(decode(pack.file(it))) }
+            val cells = font.glyphs.flatMap { listOf(it.x, it.y, it.w, it.h) }.toIntArray()
+            NativePack.addFont(handle, sheets[0], sheets[1], font.scale, cells)
+            sheets.forEach { it.recycle() }
+        }
+    }
+
+    fun use() = NativePack.use(handle)
 
     fun counts(): Counts? = if (closed) null else NativePack.counts(handle).let { Counts(it[0], it[1], it[2]) }
 

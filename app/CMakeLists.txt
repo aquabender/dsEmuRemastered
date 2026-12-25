@@ -10,7 +10,7 @@ add_subdirectory(${CORE-LIB} ./melonDS-android-lib)
 include_directories(${CORE-LIB}/src/android)
 
 # The core is a pinned submodule. Two of its OpenGL files are built from this project's
-# copies instead, which add pack textures and OpenGL ES 3.1.
+# copies instead, which add pack textures, redrawn letters and OpenGL ES 3.1.
 get_target_property(core_sources core SOURCES)
 list(REMOVE_ITEM core_sources GPU3D_OpenGL.cpp GPU_OpenGL.cpp)
 set_property(TARGET core PROPERTY SOURCES ${core_sources})
@@ -19,6 +19,8 @@ target_sources(core PRIVATE
         ${RENDERER}/GPU3D_OpenGL.cpp
         ${RENDERER}/GPU_OpenGL.cpp
         ${RENDERER}/GlCompat.cpp
+        ${RENDERER}/GlyphFinder.cpp
+        ${RENDERER}/PackCompositor.cpp
         ${RENDERER}/TexturePack.cpp
         ${RENDERER}/TextureReplacer.cpp
 )

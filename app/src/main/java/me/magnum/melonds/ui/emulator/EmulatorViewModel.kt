@@ -772,6 +772,8 @@ class EmulatorViewModel @Inject constructor(
                 }
                 val pack = ActivePack(installed)
                 try {
+                    withContext(Dispatchers.IO) { pack.loadFonts() }
+                    pack.use()
                     activePack = pack
                     applyGraphics(graphics.value.copy(packReady = true))
                     // Another choice or the end of the game cancels this.

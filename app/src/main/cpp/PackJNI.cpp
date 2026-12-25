@@ -5,6 +5,7 @@
 
 #include "renderer/TexturePack.h"
 
+using Twinleaf::PackFont;
 using Twinleaf::PackImage;
 using Twinleaf::TexturePack;
 
@@ -52,6 +53,29 @@ Java_me_magnum_melonds_packs_NativePack_addTexture(JNIEnv* env, jobject, jlong h
     const bool added = from(handle)->AddTexture(text, smooth);
     env->ReleaseStringUTFChars(name, text);
     return added;
+}
+
+JNIEXPORT jboolean JNICALL
+Java_me_magnum_melonds_packs_NativePack_addFont(JNIEnv* env, jobject, jlong handle, jobject source, jobject redrawn, jint scale, jintArray cells)
+{
+    PackFont font;
+    font.Scale = scale;
+    font.Source = copyPixels(env, source);
+    font.Redrawn = copyPixels(env, redrawn);
+    font.Cells.resize(env->GetArrayLength(cells) / 4);
+    static_assert(sizeof(PackFont::Cell) == 4 * sizeof(jint));
+    env->GetIntArrayRegion(cells, 0, jsize(font.Cells.size() * 4), reinterpret_cast<jint*>(font.Cells.data()));
+
+    // The store checked these when the pack was installed. Nothing here may read outside a sheet.
+    if (scale < 1 || !font.Source.Valid() || !font.Redrawn.Valid()
+        || font.Redrawn.Width != font.Source.Width * scale || font.Redrawn.Height != font.Source.Height * scale)
+        return false;
+    for (const auto& cell : font.Cells)
+        if (cell.X < 0 || cell.Y < 0 || cell.Width < 1 || cell.Height < 1 || cell.Width > 64 || cell.Height > 64
+            || cell.X > font.Source.Width - cell.Width || cell.Y > font.Source.Height - cell.Height)
+            return false;
+    from(handle)->AddFont(std::move(font));
+    return true;
 }
 
 JNIEXPORT void JNICALL
