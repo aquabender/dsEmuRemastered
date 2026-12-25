@@ -159,6 +159,16 @@ Ran `python tools/panel-test/pace.py emulator-5580 --seconds 45` with rotation e
 
 The wider view presented more slowly on this simulated GPU. Host activity varied, including a Git push during the first run. The repeat also took longer than Classic. The measurements do not isolate the cause or predict Thor performance.
 
-### Thor verification pending
+### Thor verification
 
-The owner reported the earlier Prism Ridge preview working. This new build still needs physical checks. Use [the new pair](../README.md#milestone-3-part-2--widescreen). Compare Camera 4:3 and 16:9 with matching filters at 1× and 2× GL. Confirm the HUD lamps, maps, scripted transitions, touch bounds, R3, sleep and resume. Record a sustained ten-minute rotating run in each mode with the same power and refresh settings. Compare heat, memory, frame pacing and physical input latency as described above. Capture both screens if the map reports WIDE but the world still looks narrow. Original should restore the 4:3 software view immediately.
+On 2026-12-25 the owner ran this build on their AYN Thor and reported that every requested check passed:
+
+1. The lower map said WIDE, both beacons were visible and the sun was round.
+2. The Graphics tab reported OpenGL 2×. Spinning the scene showed no flicker, missing shapes or wrong colors. This is the first confirmation of the ES 3.2 DS renderer on hardware. The simulator runs had only covered software 3D.
+3. Dragging the map moved the crystal, before and after an R3 swap.
+4. Start and Select showed 4:3 and returned to wide.
+5. Original returned to 4:3 and Use profile restored widescreen.
+6. Both screens and touch worked after sleep and wake.
+7. Another game looked and played as before.
+
+This is the owner's report. No captures, frame times, temperatures, memory figures or input latency measurements were supplied, and no ten-minute run was requested. Those remain open. To measure them, compare Camera 4:3 and 16:9 with matching filters at 1× and 2× GL, using the same power and refresh settings.

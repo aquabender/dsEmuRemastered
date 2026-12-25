@@ -64,7 +64,7 @@ No Gradle, CMake, dependency, SDK or submodule changes. The native submodule rem
 
 Passing. Windows JDK 21, Gradle 9.1, SDK and build tools 36, NDK 28.0.13004108 and CMake 3.22.1. The final Gradle build took 1m 30s. All 34 JVM tests and eight Android instrumentation tests passed. No outstanding compiler or NDK errors. The initial ARM9 undefined symbol __aeabi_idiv was resolved with fixed-point math. The initial missing camera response was resolved by installing the ARM7 IRQ handler.
 
-The local bundle is `../Milestone-3-Part-2/`. It contains Twinleaf-DS-debug.apk, Horizon.nds, horizon.json, START-HERE.txt, SHA256.txt and LICENSE. The three payload hashes matched the installed device copies. The v2 debug certificate matches the previous APK. Package io.github.aquabender.twinleaf.dev includes arm64-v8a. No new GitHub release was published.
+The local bundle is `../Milestone-3-Part-2/`. It contains Twinleaf-DS-debug.apk, Horizon.nds, horizon.json, START-HERE.txt, SHA256.txt and LICENSE. The three payload hashes matched the installed device copies. The v2 debug certificate matches the previous APK. Package io.github.aquabender.twinleaf.dev includes arm64-v8a. The bundle was published afterwards as the [twinleaf-m3-part2-debug](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m3-part2-debug) prerelease. Do not republish it.
 
 - APK SHA-256 `3dd1547a27210c92c0180109682418e93f423b7669e7fd48b3d22af5f385ac4b`
 - Horizon.nds SHA-256 `116884c75cf3c23593f0a325687c6b27ba892b296bc8a0f8d3ffdd103c65ee94`
@@ -75,7 +75,8 @@ Only use that final ROM digest. Earlier development builds are incompatible. See
 ## Known limitations
 
 - This is a cooperative homebrew camera only. Prism Ridge, Panel Test and commercial titles retain their original aspect. No general camera patches or asset packs.
-- Android 13 Twinleaf33 uses GLES 3.0 with software DS 3D. The native ES 3.2 scaling path, physical latency, thermal behavior, lid resume and sustained performance on a Thor remain unverified for this build.
+- On 2026-12-25 the owner confirmed widescreen, OpenGL 2×, touch, swap, menus, Original and sleep on their Thor. Physical latency, heat and sustained pacing have not been measured. See [the report](docs/TESTS.md#thor-verification).
+- Android 13 Twinleaf33 was run with software GLES, which exposes ES 3.0. Launching the same AVD with `-gpu host` exposes ES 3.1.
 - The AVD host averaged 20.13 ms per presentation in Classic and 28.02 / 26.20 ms in Wide. The wide pass supports Nearest, Linear and Sharp. Other global filters fall back to Nearest on that pass. Wide fitting takes priority over integer scaling for the world.
 - Raw DS frames remain 256×192 at native scale. Check the presented output for aspect. The default 2× GL request is gated by device support.
 
