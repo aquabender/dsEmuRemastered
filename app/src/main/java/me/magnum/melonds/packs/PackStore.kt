@@ -7,6 +7,7 @@ import java.io.DataInputStream
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
+import java.util.zip.CRC32
 import java.util.zip.ZipFile
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -30,11 +31,17 @@ class PackStore(private val root: File) {
     @Volatile var revision = 0
         private set
 
-    fun installed(game: GameKey): List<InstalledPack> =
-        folder(game).listFiles().orEmpty().sorted().mapNotNull { read(game, it) }
+    // Large manifests take a moment to read, and menus ask often.
+    @Volatile private var listed: Triple<GameKey, Int, List<InstalledPack>>? = null
 
-    fun find(ref: PackRef): InstalledPack? =
-        folder(ref.game).listFiles().orEmpty().find { it.name == ref.id }?.let { read(ref.game, it) }
+    fun installed(game: GameKey): List<InstalledPack> {
+        val current = revision
+        listed?.let { (key, seen, packs) -> if (key == game && seen == current) return packs }
+        return folder(game).listFiles().orEmpty().sorted().mapNotNull { read(game, it) }
+            .also { listed = Triple(game, current, it) }
+    }
+
+    fun find(ref: PackRef): InstalledPack? = installed(ref.game).find { it.manifest.id == ref.id }
 
     @Synchronized
     fun remove(ref: PackRef) {
@@ -95,10 +102,10 @@ class PackStore(private val root: File) {
         InstalledPack(PackManifest.decode(index.readText(), game), folder).takeIf { it.manifest.id == folder.name }
     }.getOrNull()
 
-    /** Reads every image header, so nothing oversized or mislabeled reaches a decoder. */
+    /** Reads every image, so nothing oversized, damaged or mislabeled reaches a decoder. */
     private fun check(manifest: PackManifest, folder: File) {
         val sizes = manifest.files.associateWith { name ->
-            val size = pngSize(File(folder, name)) ?: throw IOException("Not a PNG image: $name")
+            val size = pngSize(File(folder, name)) ?: throw IOException("Not an intact PNG image: $name")
             require(size.first in 1..PackManifest.MAX_SIDE && size.second in 1..PackManifest.MAX_SIDE) {
                 "Larger than ${PackManifest.MAX_SIDE} pixels: $name"
             }
@@ -139,12 +146,37 @@ class PackStore(private val root: File) {
         private const val MAX_IMAGE = 32L shl 20
         private const val MAX_INDEX = 8L shl 20
 
-        /** Width and height from a PNG header, or null for anything else. */
+        /**
+         * The size of an intact PNG, or null for anything else. Android decodes a damaged file into
+         * a partly transparent picture, so this checks the checksum of every chunk instead.
+         */
         fun pngSize(file: File): Pair<Int, Int>? = runCatching {
-            DataInputStream(file.inputStream()).use {
-                if (it.readLong() != 0x89504E470D0A1A0AuL.toLong() || it.readInt() != 13 || it.readInt() != 0x49484452) null
-                else Pair(it.readInt(), it.readInt())
-            }
+            DataInputStream(file.inputStream().buffered(65536)).use(::readPng)
         }.getOrNull()
+
+        private fun readPng(input: DataInputStream): Pair<Int, Int>? {
+            require(input.readLong() == 0x89504E470D0A1A0AuL.toLong())
+            val bytes = ByteArray(65536)
+            val checksum = CRC32()
+            var size: Pair<Int, Int>? = null
+            while (true) {
+                var left = input.readInt()
+                require(left >= 0)
+                input.readFully(bytes, 0, 4)
+                val type = String(bytes, 0, 4, Charsets.US_ASCII)
+                require(size != null || type == "IHDR" && left == 13)
+                checksum.reset()
+                checksum.update(bytes, 0, 4)
+                while (left > 0) {
+                    val count = minOf(left, bytes.size)
+                    input.readFully(bytes, 0, count)
+                    checksum.update(bytes, 0, count)
+                    if (size == null) DataInputStream(bytes.inputStream()).let { size = Pair(it.readInt(), it.readInt()) }
+                    left -= count
+                }
+                require(input.readInt() == checksum.value.toInt())
+                if (type == "IEND") return size
+            }
+        }
     }
 }

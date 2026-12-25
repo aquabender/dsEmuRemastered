@@ -11,6 +11,7 @@ import java.io.ByteArrayOutputStream
 import java.io.DataOutputStream
 import java.io.File
 import java.nio.file.Files
+import java.util.zip.CRC32
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
@@ -22,15 +23,20 @@ class PackStoreTest {
 
     @After fun clean() { root.deleteRecursively() }
 
-    /** Only the header matters to the store. Decoding is the loader's job. */
+    /** The store checks headers and checksums. Decoding is the loader's job. */
     private fun png(width: Int = 512, height: Int = 512) = ByteArrayOutputStream().also {
-        DataOutputStream(it).apply {
-            writeLong(0x89504E470D0A1A0AuL.toLong())
-            writeInt(13)
-            writeInt(0x49484452)
-            writeInt(width)
-            writeInt(height)
+        val out = DataOutputStream(it)
+        fun chunk(type: String, write: DataOutputStream.() -> Unit = {}) {
+            val body = ByteArrayOutputStream().also { DataOutputStream(it).write() }.toByteArray()
+            out.writeInt(body.size)
+            val covered = type.encodeToByteArray() + body
+            out.write(covered)
+            out.writeInt(CRC32().apply { update(covered) }.value.toInt())
         }
+        out.writeLong(0x89504E470D0A1A0AuL.toLong())
+        chunk("IHDR") { writeInt(width); writeInt(height); write(byteArrayOf(8, 6, 0, 0, 0)) }
+        chunk("IDAT") { write(ByteArray(70000)) }
+        chunk("IEND")
     }.toByteArray()
 
     private fun manifest(
@@ -100,7 +106,12 @@ class PackStoreTest {
         for (name in listOf("../brick.png", "/etc/brick.png", "a/../../b.png", "a//b.png", ".hidden.png", "C:/b.png", "a\\\\b.png", "run.sh", "b.png/")) {
             refused(pack(manifest("""{"id":"$brick","file":"$name"}""")), "Invalid file name")
         }
-        refused(pack(manifest("""{"id":"$brick","file":"b.png"}"""), "b.png" to "GIF89a".encodeToByteArray()), "Not a PNG")
+        // Cut short, one flipped bit, or not a PNG at all.
+        val image = png()
+        val flipped = image.copyOf().also { it[4000] = 1 }
+        for (bad in listOf(image.copyOf(image.size - 20), image.copyOf(image.size / 2), flipped, "GIF89a".encodeToByteArray(), ByteArray(0))) {
+            refused(pack(manifest("""{"id":"$brick","file":"b.png"}"""), "b.png" to bad), "Not an intact PNG")
+        }
         refused(pack(manifest("""{"id":"$brick","file":"b.png"}"""), "b.png" to png(4097, 8)), "Larger than")
         refused(pack(manifest("""{"id":"$brick","file":"b.png"},{"id":"$brick","file":"textures/brick.png"}"""), "b.png" to png()), "twice")
         refused(pack(manifest(id = "../up")), "Invalid pack id")

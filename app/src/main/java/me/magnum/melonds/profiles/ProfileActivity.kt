@@ -21,10 +21,15 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.lifecycleScope
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
+import me.magnum.melonds.packs.PackRef
+import me.magnum.melonds.packs.PackStore
 import javax.inject.Inject
 
 @AndroidEntryPoint
@@ -37,12 +42,16 @@ class ProfileActivity : AppCompatActivity() {
     }
 
     @Inject lateinit var store: ProfileStore
+    @Inject lateinit var packs: PackStore
     private val ui by lazy { TwinUi(this) }
     private val key by lazy { Json.decodeFromString(GameKey.serializer(), requireNotNull(intent.getStringExtra("identity"))) }
     private lateinit var draft: GameProfile
     private val captions = mutableMapOf<Field, TextView>()
     private lateinit var preview: View
     private lateinit var info: TextView
+    private lateinit var packRow: TextView
+    private lateinit var packRemove: View
+    private var importing = false
     private var x = 0f
     private var y = 0f
 
@@ -77,6 +86,28 @@ class ProfileActivity : AppCompatActivity() {
                     requireNotNull(contentResolver.openOutputStream(uri, "wt")).use { it.write(bytes) }
                 }
             }.onSuccess { message("Profile exported") }.onFailure { message("Export failed: ${it.message}") }
+        }
+    }
+
+    private val loadPack = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null && !importing) lifecycleScope.launch {
+            importing = true
+            update()
+            try {
+                val pack = withContext(Dispatchers.IO) {
+                    val job = currentCoroutineContext()
+                    requireNotNull(contentResolver.openInputStream(uri)) { "Cannot open this file" }
+                        .use { packs.install(it, key) { job.ensureActive() } }
+                }
+                draft = draft.copy(assetPackId = pack.manifest.id)
+                message("${pack.manifest.name} is installed. Choose Save to use it.")
+            } catch (cancel: CancellationException) {
+                throw cancel
+            } catch (error: Exception) {
+                message("Import refused: ${error.message?.take(100)}")
+            }
+            importing = false
+            update()
         }
     }
 
@@ -149,9 +180,15 @@ class ProfileActivity : AppCompatActivity() {
                     })
                 }, gap = 0)
             }
+            packRow = button("") { choosePack() }.apply { gravity = Gravity.START or Gravity.CENTER_VERTICAL }
+            packRemove = button("Remove") { removePack() }
             fields.place(row().apply {
-                place(button("Import") { load.launch(arrayOf("*/*")) }, 1f)
-                place(button("Export") { export.launch("Twinleaf-${key.sha256.take(10)}.json") }, 1f)
+                place(packRow, 1f)
+                place(packRemove)
+            }, gap = 0)
+            fields.place(row().apply {
+                place(button("Import profile") { load.launch(arrayOf("*/*")) }, 1f)
+                place(button("Export profile") { export.launch("Twinleaf-${key.sha256.take(10)}.json") }, 1f)
             })
             fields.place(button("Reset overrides") { draft = draft.copy(overrides = emptyMap()); update() })
             fields.place(button("Remove game profile") {
@@ -180,8 +217,9 @@ class ProfileActivity : AppCompatActivity() {
     private fun update() {
         info.text = "GAME PROFILE   ·   ${key.code}   /   Rev ${key.revision}   /   ${key.sha256.take(10)}" +
             (if (HorizonCamera.enabled(draft)) "\nPrism Horizon · 16:9 gameplay · 4:3 menus" else "") +
-            (if (draft.cameraRule?.let { it != HorizonCamera.ID } == true || draft.assetPackId != null || draft.patchId != null)
-                "\nUnrecognized camera, pack and patch IDs stay inactive." else "")
+            (if (draft.cameraRule?.let { it != HorizonCamera.ID } == true || draft.patchId != null)
+                "\nUnrecognized camera and patch IDs stay inactive." else "")
+        updatePack()
         captions.forEach { (field, view) ->
             val origin = when (field.name) {
                 in draft.overrides -> "override"
@@ -195,6 +233,48 @@ class ProfileActivity : AppCompatActivity() {
             view.text = "${field.title}   ·   ${field.describe(draft[field])}\n$origin"
         }
         preview.invalidate()
+    }
+
+    private fun updatePack() {
+        val pack = packs.installed(key).find { it.manifest.id == draft.assetPackId }?.manifest
+        packRow.text = when {
+            importing -> "HD pack\nChecking and copying images…"
+            !supportsScaled3D() -> "HD pack   ·   Original art\nOpenGL ES 3.1 required"
+            pack != null -> "HD pack   ·   ${pack.name}\n" + listOfNotNull(
+                pack.textures.size.takeIf { it > 0 }?.let { "$it textures" },
+                pack.fonts.sumOf { it.glyphs.size }.takeIf { it > 0 }?.let { "$it letters" },
+                pack.author.ifBlank { null }?.let { "by $it" },
+            ).joinToString("   ·   ")
+            draft.assetPackId != null -> "HD pack   ·   ${draft.assetPackId}\nNot installed. The game keeps its original art."
+            else -> "HD pack   ·   Original art\nChoose or import a pack made for this game"
+        }
+        packRow.isEnabled = !importing && supportsScaled3D()
+        packRow.alpha = if (packRow.isEnabled) 1f else .65f
+        packRemove.isEnabled = pack != null && !importing
+        packRemove.alpha = if (packRemove.isEnabled) 1f else .4f
+    }
+
+    private fun choosePack() {
+        val choices = packs.installed(key).map { it.manifest }
+        AlertDialog.Builder(this).setTitle("HD pack")
+            .setSingleChoiceItems((listOf("Original art") + choices.map { it.name }).toTypedArray(),
+                choices.indexOfFirst { it.id == draft.assetPackId } + 1) { dialog, index ->
+                draft = draft.copy(assetPackId = choices.getOrNull(index - 1)?.id)
+                update()
+                dialog.dismiss()
+            }
+            .setPositiveButton("Import zip") { _, _ -> loadPack.launch(arrayOf("*/*")) }
+            .setNegativeButton("Cancel", null).show()
+    }
+
+    private fun removePack() {
+        val pack = packs.installed(key).find { it.manifest.id == draft.assetPackId } ?: return
+        AlertDialog.Builder(this).setMessage("Delete ${pack.manifest.name} from this device?")
+            .setNegativeButton("Cancel", null).setPositiveButton("Delete") { _, _ ->
+                packs.remove(PackRef(key, pack.manifest.id))
+                draft = draft.copy(assetPackId = null)
+                update()
+            }.show()
     }
 
     private fun edit(field: Field) {

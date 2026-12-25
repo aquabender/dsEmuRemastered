@@ -55,6 +55,7 @@ import me.magnum.melonds.profiles.GameProfile
 import me.magnum.melonds.profiles.GraphicsChoice
 import me.magnum.melonds.profiles.HorizonCamera
 import me.magnum.melonds.profiles.supportsScaled3D
+import me.magnum.melonds.packs.PackStore
 import me.magnum.melonds.profiles.ProfileActivity
 import me.magnum.melonds.profiles.ProfileStore
 import kotlinx.coroutines.CancellationException
@@ -660,6 +661,7 @@ class EmulatorActivity : AppCompatActivity() {
     }
 
     @Inject lateinit var profiles: ProfileStore
+    @Inject lateinit var packs: PackStore
     private var gameKey: GameKey? = null
     private var restoreSwap = false
     private val profileEditor = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
@@ -1075,6 +1077,18 @@ class EmulatorActivity : AppCompatActivity() {
                 caption()
             })
         }
+        val installed = if (canScale) packs.installed(key).map { it.manifest } else emptyList()
+        fun packName() = "HD pack\n" + (installed.find { it.id == draft.assetPackId }?.name
+            ?: if (draft.assetPackId == null) "Off" else "Not installed")
+        val packChoice = when {
+            !canScale -> QuickMenu.Action("HD pack\nNeeds ES 3.1", enabled = false)
+            installed.isEmpty() -> QuickMenu.Action("HD pack\nImport") { openProfile() }
+            else -> QuickMenu.Action(packName(), cycle = {
+                val next = installed.indexOfFirst { it.id == draft.assetPackId } + 1
+                draft = draft.copy(assetPackId = installed.getOrNull(next)?.id)
+                packName()
+            })
+        }
         fun cameraName() = if (HorizonCamera.enabled(draft)) "Camera\n16:9" else "Camera\n4:3"
         val compare = if (viewModel.showingOriginal) "Use profile" else "Original"
         return listOf(
@@ -1095,6 +1109,7 @@ class EmulatorActivity : AppCompatActivity() {
             choice(Field.touchFilter),
             if (canScale) choice(Field.scale3d)
             else QuickMenu.Action("3D · 1× only\nNeeds ES 3.1", enabled = false),
+            packChoice,
         ) + if (key == HorizonCamera.game) listOf(
             QuickMenu.Action(cameraName(), cycle = {
                 draft = draft.copy(cameraRule = if (HorizonCamera.enabled(draft)) null else HorizonCamera.ID)
@@ -1110,7 +1125,10 @@ class EmulatorActivity : AppCompatActivity() {
         val sample = frameRenderCoordinator.frameSamples.snapshot()
         val time = if (sample == null || sample.count < 30) "Collecting frames" else
             "Submit p95 %.1f ms · %d frames".format(sample.p95Millis, sample.count)
-        return "$engine ${current.resolutionScaling}×   ·   $fps   ·   $time"
+        val pack = viewModel.packCounts?.takeIf { !viewModel.showingOriginal }?.let {
+            "\n${viewModel.packName}   ·   ${it.textures} of ${it.seen} textures on screen"
+        }.orEmpty()
+        return "$engine ${current.resolutionScaling}×   ·   $fps   ·   $time$pack"
     }
 
     private fun showPauseMenu(pauseMenu: PauseMenu) {

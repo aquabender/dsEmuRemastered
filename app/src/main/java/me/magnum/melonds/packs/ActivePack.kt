@@ -2,6 +2,9 @@ package me.magnum.melonds.packs
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.ImageDecoder
+import android.os.Build
+import java.io.File
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.concurrent.thread
 
@@ -49,16 +52,25 @@ class ActivePack(private val pack: InstalledPack) {
             val image = NativePack.awaitRequest(handle)
             if (image < 0) break
             // Without a usable image the game keeps its original art.
-            val bitmap = runCatching {
-                BitmapFactory.decodeFile(pack.file(pack.manifest.textures[image].file).path, BitmapFactory.Options().apply {
-                    inPreferredConfig = Bitmap.Config.ARGB_8888
-                    inScaled = false
-                })
-            }.getOrNull()
+            val bitmap = runCatching { decode(pack.file(pack.manifest.textures[image].file)) }.getOrNull()
             NativePack.deliver(handle, image, bitmap)
             bitmap?.recycle()
         }
         done()
+    }
+
+    private fun decode(file: File): Bitmap? {
+        // ImageDecoder fails on damaged files. BitmapFactory returns whatever it could read.
+        val bitmap = if (Build.VERSION.SDK_INT >= 28) {
+            ImageDecoder.decodeBitmap(ImageDecoder.createSource(file)) { decoder, _, _ ->
+                decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+            }
+        } else {
+            BitmapFactory.decodeFile(file.path, BitmapFactory.Options().apply { inScaled = false })
+        }
+        // Images with 16 bits per channel arrive in a wider format.
+        return if (bitmap == null || bitmap.config == Bitmap.Config.ARGB_8888) bitmap
+        else bitmap.copy(Bitmap.Config.ARGB_8888, false).also { bitmap.recycle() }
     }
 
     private fun done() {

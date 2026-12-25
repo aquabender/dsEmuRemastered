@@ -7,6 +7,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.ScrollView
+import android.widget.Space
 import me.magnum.melonds.profiles.TwinUi
 import me.magnum.melonds.ui.emulator.render.ExternalPresentation
 
@@ -86,7 +87,8 @@ internal class QuickMenu(
                             buttons.add(control)
                             place(control, 1f)
                         }
-                        repeat(columns - items.size) { place(View(context), 1f) }
+                        // A plain View would take all the free height.
+                        repeat(columns - items.size) { place(Space(context), 1f) }
                     }, gap = 0)
                 }
                 if (hasGraphics) {
