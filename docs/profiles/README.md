@@ -6,7 +6,7 @@ The supplied [test profile](panel-test.json) targets the exact original Panel Te
 
 ## Format
 
-Use [schema.json](schema.json). A v2 document is bounded to 16 KiB on import. Unsupported fields and unsupported versions are rejected. v1 uses deadZonePercent instead of deadZone and has no overrides. The reader migrates that field on import. Only reserved identifiers are stored for camera rules, visual packs or patches. They have no executable effect. Enhanced projection is unavailable, so the original image stays 4:3.
+Use [schema.json](schema.json). A v2 document is bounded to 16 KiB on import. Unsupported fields and unsupported versions are rejected. v1 uses deadZonePercent instead of deadZone and has no overrides. The reader migrates that field on import. The one supported camera rule is described below. Other camera identifiers, visual packs and patch IDs are stored but stay inactive.
 
 The emulator uses existing global display and gamepad settings, then applies the matching profile's values and finally its overrides. Missing layout and steering fields default to Classic and normal game controls. Values and overrides share these units.
 
@@ -36,4 +36,12 @@ The version 2 schema adds three optional fields. Existing profiles keep their gl
 
 The optional [Prism Ridge profile](prism.json) requests 2× internal 3D, Sharp on the top LCD and Nearest on the touchscreen. It matches only the supplied build of Prism.nds. On devices without ES 3.2 the scale request remains in the profile but stays inactive. The existing [Panel Test profile](panel-test.json) still belongs to Twinleaf.nds.
 
-Original is a temporary comparison switch. It requests native 1× software rendering with nearest sampling on both LCDs. Use profile restores your saved choices. Neither action changes profile JSON, controls, display assignment or touch mapping. Camera rules, packs and patch IDs remain inactive.
+Original is a temporary comparison switch. It requests native 1× software rendering with nearest sampling on both LCDs. Use profile restores your saved choices. Neither action changes profile JSON, controls, display assignment or touch mapping. Original also disables the Horizon camera for the current comparison.
+
+## Prism Horizon
+
+[The sample profile](horizon.json) sets `cameraRule` to `prism-horizon-v1` for TLWE, region E, revision 0 and a single SHA-256 pinned in HorizonCamera.kt. The known ID is rejected with any other key. An absent or unknown ID requests no camera. The Graphics camera choice changes the saved rule when you select Save & play. Nothing in the JSON supplies an address, opcode or shader.
+
+The opt-in ARM9 program reserves a word next to its pen data and writes RDY1 every frame. The emulator thread adds a fixed conditional reply through the existing core code engine, preserving the user's list. The reply applies only to that word when it matches and expires when consumed. The guest chooses a 3/4 horizontal projection scale before clipping. The DS framebuffer carries the wider view in its usual 256×192 pixels. On the upper LCD, the GLES vertex shader checks the guest's three HUD lamps on the actual queued texture. Only the matching gameplay frame uses the alternate 16:9 rectangle. Menus, scripted shots and unmarked frames keep their original geometry.
+
+The wide pass supports Nearest, Linear and Sharp. A different inherited global filter uses Nearest for this pass. The 16:9 fit respects cutouts, panel trim and stacked slots and takes precedence over integer scaling for the world. The other LCD keeps its 4:3 viewport and existing filters. It receives normal DS pen coordinates. The guest converts its chart back to the wider world. No ROM, save file or emulator submodule is patched.

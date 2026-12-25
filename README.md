@@ -2,6 +2,17 @@
 
 An Android 13 handheld fork of [melonDS Android 2.0.1](UPSTREAM.md). It keeps the upstream native core, JNI namespace, emulator clock, audio, library and storage picker. The Thor Dual preset adds independent physical display assignment, shared-frame rendering on two panels, configurable scaling and stylus handling. See [progress](docs/PROGRESS.md) and the [test report](docs/TESTS.md).
 
+## Milestone 3 part 2 · widescreen
+
+Install this branch's updated debug APK over the graphics preview. Add **Horizon.nds** to your DS folder and refresh the library. Use the [build instructions](tools/panel-test/README.md#prism-horizon) if building from source. Keep [horizon.json](docs/profiles/horizon.json) in Downloads.
+
+1. Open **Prism Horizon**. The default camera is 4:3. The lower map says **CLASSIC**. Import horizon.json under **Profile → Import** and choose **Save**. During play, **L3 → R1 → Profile** opens the editor.
+2. The map should say **WIDE**. Look for the gold and teal beacons at the left and right edges, a round sun and the same vertical framing. Drag across the lower map to move the crystal. DS X spins and DS A resets.
+3. DS Start opens and closes a 4:3 pause scene. DS Select plays a fixed 4:3 shot for 180 emulated frames. Both return to the wide camera. R3 swaps the LCDs and the touch map follows its image.
+4. **L3 → L1 → Original** returns to 4:3 software with nearest sampling. **Use profile** restores the saved camera. To change *only* the framing, cycle **Camera** under Graphics and select **Save & play**. This also enables widescreen without importing JSON on the supported build.
+
+The camera is specific to this original test program. Prism Ridge, Panel Test and other games keep their existing framing. The [test report](docs/TESTS.md) separates simulator results from the remaining Thor checks.
+
 ## Milestone 3 · graphics preview
 
 Install the debug APK over Milestone 2 with the same signing key. The original Twinleaf.nds is unchanged. To test real DS 3D geometry, build [Prism Ridge](tools/panel-test/README.md) or use the matching Prism.nds from the local test bundle. Copy that file to the DS folder and refresh the library. The optional [prism.json](docs/profiles/prism.json) goes in Downloads. Import it under **Prism Ridge → Profile**, then Save.
@@ -19,7 +30,7 @@ Keep your game directory and saves. The Panel Test JSON example is optional and 
 - Open pause with L3, Mode or Android Back. Game has Resume and the available core actions, including save and load state where supported. Press R1 from Game to reach Tools. Open Display, Profile, Global video, Sound, Controls or Settings. B resumes from the quick menu. Detailed settings still use Android screens. The full emulator settings retain their upstream theme.
 - Under Tools → Display, **Classic** restores the original order now. **Touch Focus** puts the touch LCD above. R3 swaps at any time during play. **Match physical widths** shows two rulers. Reduce the physically wider LCD until the marks align, then Save. Reset and Save to remove trim. Trimming uses fractional scaling on that LCD.
 - For a persistent layout, open Profile on the selected game. Use **Touch Focus + stick steering**, check the movement preview and Save. Steering starts a stroke outside the dead zone. Lift the stick to neutral after direct touch. The optional right stick moves a cursor. Hold its configured press button to draw. In Touch Focus, set the lower stylus pad to L2 or R2 and hold it while dragging across the map. Pick different buttons for pad and cursor.
-- Reset a field to its profile value, reset overrides together or remove the game profile to restore defaults on the next launch. See the [profile format, schema and Panel Test example](docs/profiles/README.md). A file hash check can take time on large games. Unverified files use global defaults. Enhanced rendering and asset packs have no active backend.
+- Reset a field to its profile value, reset overrides together or remove the game profile to restore defaults on the next launch. See the [profile format, schema and Panel Test example](docs/profiles/README.md). A file hash check can take time on large games. Unverified files use global defaults. Only the verified Horizon build has a wider camera. Asset packs remain inactive.
 
 ## Build and install
 

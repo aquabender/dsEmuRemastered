@@ -126,4 +126,39 @@ The owner reports M2 working on the AYN Thor. For this run only Twinleaf33 was a
 1. Keep display refresh, brightness, power mode, layout and game scene fixed. Use Prism Ridge in Classic with rotation off, press DS A and release. Capture Original. Import prism.json or choose Sharp above and Nearest below. Compare with 1× GL and 2× first, then step through the supported scales individually. Check the sun, crystal edges and tiny letters. A larger internal scale should refine polygon edges without changing the chart or the viewport.
 2. For each setting, warm up with X rotation, then run ten minutes. Record emulator FPS and submit p95 when pausing. This statistic includes drawing and swapping the active buffers. For presentation pacing also run pace.py with --seconds 600 if ADB layer timestamps are available. Record tearing, audio with an audio-capable test, heat, and memory with adb shell dumpsys meminfo io.github.aquabender.twinleaf.dev before and after. Stop increasing scale on instability and use Original.
 3. Use high-frame-rate video to count frames between a visible button press and the lower indicator lighting. Repeat at least ten presses per mode at a fixed refresh rate. Compare medians. No end-to-end input latency was measured on the AVD.
-4. Recheck R3, sleep and resume, and another game's profile. Use profile restores saved filtering. Removing Prism Ridge's profile must leave Panel Test unchanged. Other M3 goals including widescreen, packs, model changes, lighting and interpolation remain separate future work.
+4. Recheck R3, sleep and resume, and another game's profile. Use profile restores saved filtering. Removing Prism Ridge's profile must leave Panel Test unchanged. The following section covers widescreen. Packs, model changes, lighting and interpolation remain future work.
+
+## Milestone 3 part 2 · Prism Horizon
+
+Source [675812ab](https://github.com/aquabender/dsEmuRemastered/commit/675812abde44f7a83bebb3c0a2d986757b87fbc5). The DS CPU, clip planes, code engine, software and GL 3D backends come from the existing core. This update adds a cooperative ARM9 camera, an ARM7 vblank receiver, exact profile gating, queued JNI code changes and per-frame GLES composition on the logical top LCD. It does not change commercial game rendering.
+
+### Automated checks
+
+- Built `:app:assembleGitHubProdDebug`, `:app:assembleGitHubProdDebugAndroidTest` and `:app:testGitHubProdDebugUnitTest` with the pinned toolchain. All 34 JVM tests passed, including four new tests for exact identity, Original mode, trim, cutouts, stacked layout and swapping.
+- AndroidJUnitRunner on Twinleaf33 passed eight tests. LcdSamplingTest now exercises both 1× and 2× synthetic textures, all three supported filters and both LCD orders. Incomplete lamps, complete lamps and a subsequent missing lamp must switch bounds correctly without affecting the touchscreen. These tests exercise the real final GLES draw pass with synthetic inputs.
+- The final fixture digest is `116884c75cf3c23593f0a325687c6b27ba892b296bc8a0f8d3ffdd103c65ee94`. The original two ROMs kept their published digests. An interim APK pinned to an older Horizon digest hid Camera and refused the newer profile with the same TLWE header.
+
+### Android 13 virtual device
+
+Tested the x86_64 APK on a 1280×720 host and 800×600 virtual peer. Android overlays the peer at reduced size on the host in these screenshots. The Thor has separate displays. Imported horizon.json through the system picker. Software 3D ran at 1× because this AVD exposes ES 3.0.
+
+- [Classic with Sharp](avd/horizon-classic.png) covers x=160…1119. [Wide with Sharp](avd/horizon-wide.png) covers x=0…1279. Both retain all 720 rows. The two previously clipped beacons are visible. A scan of the solid sun pixels above the mountains measured 198×190 and 200×190 respectively. The lower edge is partly occluded by the ridge. A simple horizontal stretch would have made the original 198-pixel span about 264 pixels.
+- [Start menu](avd/horizon-menu.png) and [Select shot](avd/horizon-shot.png) returned to the centered 960×720 frame. After the shot, DS A reset and Use profile each restored the saved wide capture byte for byte. Original matched the default unprofiled shot. The Graphics Camera action saved each aspect while retaining Sharp.
+- Dragged from the center to the right on the peer, swapped with R3, dragged left on the host and swapped back. The [right](avd/horizon-right.png) and [left](avd/horizon-left.png) views show the crystal and chart cursor moving together. The [swapped view](avd/horizon-swap.png) keeps the touch image 4:3.
+- Cold launch restored the identical wide frame. Removing the virtual peer on a 720×1280 host showed [both LCDs stacked](avd/horizon-stacked.png). [Reconnecting](avd/horizon-reconnected.png) restored separate outputs. Launching Prism Ridge reproduced the earlier prism-mixed.png SHA-256 exactly.
+
+### Pacing and limits
+
+Ran `python tools/panel-test/pace.py emulator-5580 --seconds 45` with rotation enabled after a three-second warmup. Changed only Camera through Graphics, keeping Sharp above and Nearest below. These are [SurfaceFlinger presentation intervals](avd/horizon-pacing.txt) in milliseconds.
+
+| Run | Host mean | Host p95 | Peer mean | Peer p95 |
+| --- | ---: | ---: | ---: | ---: |
+| Wide | 28.02 | 46.39 | 28.01 | 46.39 |
+| Classic | 20.13 | 33.18 | 20.03 | 32.84 |
+| Wide repeat | 26.20 | 41.43 | 26.18 | 41.40 |
+
+The wider view presented more slowly on this simulated GPU. Host activity varied, including a Git push during the first run. The repeat also took longer than Classic. The measurements do not isolate the cause or predict Thor performance.
+
+### Thor verification pending
+
+The owner reported the earlier Prism Ridge preview working. This new build still needs physical checks. Use [the new pair](../README.md#milestone-3-part-2--widescreen). Compare Camera 4:3 and 16:9 with matching filters at 1× and 2× GL. Confirm the HUD lamps, maps, scripted transitions, touch bounds, R3, sleep and resume. Record a sustained ten-minute rotating run in each mode with the same power and refresh settings. Compare heat, memory, frame pacing and physical input latency as described above. Capture both screens if the map reports WIDE but the world still looks narrow. Original should restore the 4:3 software view immediately.

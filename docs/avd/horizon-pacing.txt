@@ -1,0 +1,14 @@
+Wide (45 s)
+Sampling Android presentation intervals. These are not emulation speed or touch latency.
+host n=1615 mean=28.02 ms median=26.55 ms p95=46.39 ms
+peer n=1615 mean=28.01 ms median=26.53 ms p95=46.39 ms
+
+Classic (45 s)
+Sampling Android presentation intervals. These are not emulation speed or touch latency.
+host n=2247 mean=20.13 ms median=17.94 ms p95=33.18 ms
+peer n=2255 mean=20.03 ms median=17.90 ms p95=32.84 ms
+
+Repeat (45 s)
+Sampling Android presentation intervals. These are not emulation speed or touch latency.
+host n=1737 mean=26.20 ms median=26.33 ms p95=41.43 ms
+peer n=1739 mean=26.18 ms median=26.28 ms p95=41.40 ms
