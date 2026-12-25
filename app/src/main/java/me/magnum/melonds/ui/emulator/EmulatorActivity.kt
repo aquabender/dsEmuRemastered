@@ -664,10 +664,11 @@ class EmulatorActivity : AppCompatActivity() {
     private fun applyProfile() {
         releaseStylus()
         val profile = gameKey?.let { runCatching { profiles.read(this, it) }.getOrNull() }
-        melonTouchHandler.pens.profile = profile
         if (!restoreSwap && binding.viewLayoutControls.areScreensSwapped() != (profile?.get(Field.layout) == 1)) {
             swapScreen()
         }
+        // Swapping cancels an existing stroke. Arm the new steering profile afterwards.
+        melonTouchHandler.pens.profile = profile
         restoreSwap = false
     }
 
@@ -796,6 +797,7 @@ class EmulatorActivity : AppCompatActivity() {
             }
         }
         adjust(original)
+        presentation?.setPauseOverlayVisibility(true, dim = false)
         AlertDialog.Builder(this).setView(content)
             .setPositiveButton("Save") { _, _ -> keep = true }
             .setNegativeButton("Cancel", null)
@@ -804,7 +806,10 @@ class EmulatorActivity : AppCompatActivity() {
                 binding.viewLayoutControls.calibrating = false
                 presentation?.layoutView?.calibrating = false
                 finishPanelSettings()
-            }.show()
+            }.show().window?.let { dialog ->
+                dialog.setDimAmount(0f)
+                dialog.setGravity(if (hostUpper == false) android.view.Gravity.BOTTOM else android.view.Gravity.TOP)
+            }
     }
 
     private fun showPanelSettings() {

@@ -40,12 +40,14 @@ import me.magnum.melonds.ui.common.rom.EmulatorLaunchValidatorDelegate
 import me.magnum.melonds.ui.dsiwaremanager.DSiWareManagerActivity
 import me.magnum.melonds.ui.emulator.EmulatorActivity
 import me.magnum.melonds.ui.emulator.launchGame
+import me.magnum.melonds.ui.emulator.launchOnPrimary
 import me.magnum.melonds.ui.settings.SettingsActivity
 import javax.inject.Inject
 
 @AndroidEntryPoint
 class RomListActivity : AppCompatActivity() {
     companion object {
+        private const val ROUTED = "twinleaf.library.routed"
         private const val FRAGMENT_ROM_LIST = "ROM_LIST"
         private const val FRAGMENT_NO_ROM_DIRECTORIES = "NO_ROM_DIRECTORY"
     }
@@ -60,6 +62,14 @@ class RomListActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         super.onCreate(savedInstanceState)
+        if (savedInstanceState == null && !intent.getBooleanExtra(ROUTED, false)) {
+            val upper = Intent(this, RomListActivity::class.java).putExtra(ROUTED, true)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK)
+            if (launchOnPrimary(upper, library = true)) {
+                finish()
+                return
+            }
+        }
         WindowCompat.enableEdgeToEdge(window)
         val binding = ActivityRomListBinding.inflate(layoutInflater)
         setContentView(binding.root)

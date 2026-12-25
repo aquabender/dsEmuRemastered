@@ -1,6 +1,6 @@
-# Twinleaf DS · Milestone 1
+# Twinleaf DS · development log
 
-Branch `thor-dual-screen`. Local commits only. Origin is https://github.com/aquabender/dsEmuRemastered.git and upstream is https://github.com/rafaelvcaetano/melonDS-android.git.
+Branch `thor-dual-screen`. Milestone 2 is in device testing. See the latest entries below. Origin is https://github.com/aquabender/dsEmuRemastered.git and upstream is https://github.com/rafaelvcaetano/melonDS-android.git.
 
 ## Starting point
 
@@ -83,3 +83,9 @@ The owner reported Twinleaf.nds working on the Thor and requested Milestone 2. T
 - From 9abe2177, QuickMenu keeps the same pair of gameplay surfaces and reattaches to the host on display loss. Game exposes the core's available state and session actions. Tools opens Display, Profile for ROMs, Graphics, Sound, Controls and Settings. SettingsActivity reuses existing fragments. Pause releases held game buttons, blocks touches and consumes menu keys.
 - Built debug and test APKs with 25 JVM cases passing. Twinleaf33 showed the frozen upper frame, lower menu, direct Graphics navigation and both rulers. Lower 98% produced 784 × 588 on the 800 × 600 peer. Cancel restored the full lower viewport. Tapped Resume below and drew a diagonal. Swapped, tried an opposite stroke while paused, changed sections and resumed with B. The touchscreen remained above with just the original diagonal.
 - Next exercise Android pen events, finish validation and prepare the installable M2 checkpoint. Physical controls and alignment remain unverified.
+
+## Milestone 2 · Android checks and launch handling
+
+- Based on 39faf959, moved the ruler controls away from the hinge, made quick actions larger, armed steering after applying the swap and reused the primary-display launch decision for a known upper panel when opening the library from below. Added PenToolsTest for Android motion, ownership and cancellation.
+- Final code build passed with 25 JVM and six API 33 instrumentation cases. Lower-panel launch restored the grid on the primary. Tested OLED and a file-picker round trip for panel-test.json. Enabled the cursor and pad as separate overrides. Holding an injected L2 during a swipe on display 2 drew on the upper LCD. Paused, removed the overlay and restored it as display 3. The menu moved to the host and returned with the same screenshot hash. Removing the profile restored Classic without losing the drawing.
+- Next package the verified APK and record its source revision and device checklist.

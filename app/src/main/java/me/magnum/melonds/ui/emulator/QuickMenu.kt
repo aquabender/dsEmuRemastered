@@ -46,7 +46,7 @@ internal class QuickMenu(
                 setBackgroundColor(paper)
                 isFillViewport = true
             }
-            val content = column(12)
+            val content = column(16).apply { gravity = android.view.Gravity.CENTER_VERTICAL }
             page.addView(content)
             columns = if (context.resources.configuration.screenWidthDp < 380) 2 else 3
             with(content) {
@@ -66,7 +66,11 @@ internal class QuickMenu(
                 actions.chunked(columns).forEach { items ->
                     place(row().apply {
                         items.forEach { item ->
-                            val control = button(item.name) { choose(item) }.apply { isFocusable = false }
+                            val control = button(item.name) { choose(item) }.apply {
+                                isFocusable = false
+                                minHeight = dp(62)
+                                textSize = 17f
+                            }
                             buttons.add(control)
                             place(control, 1f)
                         }

@@ -13,6 +13,10 @@ import me.magnum.melonds.impl.layout.panel
 
 /** Decide window ownership before creating an emulation session. LCD roles are resolved separately. */
 fun Activity.launchGame(intent: Intent) {
+    if (!launchOnPrimary(intent)) startActivity(intent)
+}
+
+internal fun Activity.launchOnPrimary(intent: Intent, library: Boolean = false): Boolean {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
         val current = ContextCompat.getDisplayOrDefault(this)
         val manager = getSystemService(DisplayManager::class.java)
@@ -25,11 +29,12 @@ fun Activity.launchGame(intent: Intent) {
             manager.getDisplays(DisplayManager.DISPLAY_CATEGORY_PRESENTATION).any { it.displayId == current.displayId }) {
             val candidates = SecondaryDisplaySelector().candidates(this)
             val route = settings.route(current.panel(), candidates.map { it.panel() })
-            if (route.peer?.id == primary.displayId || route.identify) {
+            val assignedUpper = route.peer?.id == primary.displayId && !route.hostUpper
+            if ((library && assignedUpper) || (!library && (route.peer?.id == primary.displayId || route.identify))) {
                 val options = ActivityOptions.makeBasic().setLaunchDisplayId(primary.displayId)
                 try {
                     startActivity(intent, options.toBundle())
-                    return
+                    return true
                 } catch (_: SecurityException) {
                     // The system may forbid cross-display launches.
                 } catch (_: IllegalArgumentException) {
@@ -38,5 +43,5 @@ fun Activity.launchGame(intent: Intent) {
             }
         }
     }
-    startActivity(intent)
+    return false
 }
