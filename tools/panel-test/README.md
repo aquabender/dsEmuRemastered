@@ -58,3 +58,28 @@ The lower LCD has proportional, word-wrapped text on a dithered gradient, a line
 | D-pad, L, R | Moves the camera |
 
 The art is original and drawn by `gallery_art.py`, which needs NumPy and Pillow. `gallery.bin` holds its DS versions so the ROM builds without them. `python tools/panel-test/gallery_art.py --pack tools/panel-test/Gallery.nds OUTPUT.zip` builds the matching HD pack for that exact ROM. [gallery.json](../../docs/profiles/gallery.json) is a profile that uses it.
+
+
+## Prism Road
+
+Run `python tools/panel-test/build.py --road` with the same NDK. Copy **Road.nds** to the DS folder. This scene tests widescreen for commercial games. The other four ROMs are unchanged by it.
+
+Unlike Prism Horizon, it knows nothing about the emulator and never asks for a wider view. It works like many commercial games. Its 4:3 ratio is the number `1555`, stored in the middle of the program for the camera and again in the data for the test that skips objects outside the view. The build script finds both addresses in the linker map and prints the line for [widescreen.txt](../../app/src/main/assets/widescreen.txt).
+
+| What to look at | 4:3 | 16:10 | 16:9 |
+| --- | --- | --- | --- |
+| VIEW RATIO on the lower LCD, as the game reads it | 1.333 | 1.600 | 1.778 |
+| Gold and teal posts | Hidden | Visible | Visible |
+| Red and blue posts | Hidden | Hidden | Visible |
+| Sun | Round | Round | Round |
+| Gold frame at the top right, a flat 2D square | Square | Stretched | Stretched |
+
+| Input | Effect |
+| --- | --- |
+| DS X | Drives |
+| DS Start | Opens and closes a flat menu. Its circle and square must keep their shape |
+| DS Select | Plays a film scene for 180 frames. It has its own ratio of 2.400 and black bars |
+| DS A | Returns to the starting frame |
+| Touch | Draws on the lower LCD |
+
+A change to the scene or the toolchain can move the numbers or change the header checksum. Then copy the printed line to `OWN` in [convert.py](../widescreen/convert.py) and run it again.

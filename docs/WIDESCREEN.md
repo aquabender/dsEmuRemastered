@@ -4,10 +4,12 @@ Twinleaf DS can show the 3D world of 110 DS games wider than 4:3. The game itsel
 
 **Not tested yet.** The patches come from [TWiLight Menu++](https://github.com/DS-Homebrew/TWiLightMenu), where their authors made them for the 16:10 screen of the 3DS. This project has only tested its own scene, Prism Road. Every commercial game below is unverified in this app until someone reports a result.
 
+![Prism Road at 4:3, 16:10 and 16:9, and its menu, which stays 4:3](avd/road-compare.jpg)
+
 ## Turn it on
 
-1. Start the game and open the quick menu with Back.
-2. Go to **Graphics** and choose **Widescreen**. It switches between Off, 16:10 and 16:9.
+1. Start the game and open the quick menu with L3 or Back.
+2. Go to **Graphics** with L1 and choose **Widescreen**. It switches between Off, 16:10 and 16:9.
 3. Choose **Save & play**.
 
 The choice belongs to the game's profile, so you can also set it with **Profile** in the library. **Original** in Graphics always brings back the untouched 4:3 picture.
@@ -29,7 +31,7 @@ The line above the buttons says what is happening:
 - The touch LCD stays 4:3, and touch works as before. If a game also shows 3D there, it can look narrow.
 - Some games read the setting only when a scene starts. Then the change shows after the next door, race or menu.
 - The values for 16:10 come from the authors of the patches, who made them for other hardware. The values for 16:9 are calculated from them.
-- Save states contain the game's own numbers, so they also work with widescreen off. A game that sets up its camera once per scene can look narrow until its next scene.
+- Save states contain the game's own numbers, so they also work with widescreen off. A game that sets up its camera once per scene can look narrow until its next scene. The small pictures of save states are always 4:3, so a wide scene looks narrow there.
 
 ## Games at 16:10 and 16:9
 

@@ -236,3 +236,69 @@ On 2026-12-25 the owner installed the pre-release on their AYN Thor. They import
 5. Original and Use profile switch cleanly, and so does R3.
 6. The picture is still right after sleep and wake.
 7. One of the owner's own games plays as before, with and without OpenGL.
+
+
+## Milestone 4 · widescreen for commercial games
+
+Source [7b470fcb](https://github.com/aquabender/dsEmuRemastered/commit/7b470fcb). Tested with [Prism Road](../tools/panel-test/README.md#prism-road), an original scene that works like a commercial game. **No commercial game has been run.** APK SHA-256 `2ed902f8010c00033bef2c9a1670a317de7035db38df5929cd5c7f3ad158fbc8`, same signer as part 3.
+
+### Automated checks
+
+- The app builds for arm64-v8a, armeabi-v7a and x86_64. All 48 JVM tests passed. Seven are new and cover the patch list, version matching, profiles and the wide layout. All eight instrumentation tests passed.
+- `tools/widescreen/test_widescreen.py` runs the patch runner and the picture measurement in the simulator, without a game or OpenGL. All 139 checks passed. Five copies with a deliberate mistake all failed, as they should.
+- `tools/widescreen/convert.py` runs each of the 337 published patches and its converted line on the same made-up memory: untouched, already patched, and with each number damaged in turn. The results were always equal. This proves the conversion, not the patches.
+- Building all five test scenes again gave identical files. Road.nds has SHA-256 `067f7d97f79fb32eb014ed2f02df5a7947ed71121884376c6ccd286248ff2bd4`.
+
+### Android 13 virtual device
+
+Twinleaf33 (x86_64) with `-gpu host`, OpenGL ES 3.1, 1920×1080 with an 800×600 virtual second display unless noted. "Identical" means every pixel of the capture matched.
+
+| Check | Result |
+| --- | --- |
+| [Three shapes](avd/road-compare.jpg) | The picture is 1440, 1728 and 1920 pixels wide at 4:3, 16:10 and 16:9. The sun is 283 pixels wide in all three. One pair of posts appears at 16:10 and the other at 16:9. The game itself reads 1.333, 1.600 and 1.778 |
+| Menu and film scene | Shown at 4:3 by themselves. The road is wide again afterwards |
+| Original, Use profile | 1.333 at 4:3, then 1.778 at 16:9 |
+| Save state made while wide | The file holds the game's own 1555 in both places. It loads with widescreen off and at 16:10 |
+| Rewind | Stays wide. In Original, going back to a wide moment gives 1.333 at 4:3 |
+| Reset, sleep and wake, R3 | Stay wide. After R3 the wide picture is centered on the other display |
+| Touch | Seven pen points land within 0.3 DS pixels of the target, the same at 4:3 and 16:9 |
+| Software and OpenGL renderer, all three filters | Right width and round sun |
+| One display, stacked upright and sideways | Right width and round sun |
+| JIT recompiler on and off | Identical pictures |
+| Another version of the scene | The button says **No patch**, the profile editor shows the version, and the picture stays 4:3 |
+| Different numbers in the game | "Widescreen is waiting for the game". Memory is untouched and the picture stays 4:3 |
+| Hardcore mode | With 16:9 in the profile, the picture and the game stay at 4:3 and the menu says "Widescreen is off in hardcore mode". Tested offline with a made-up login, not with a real RetroAchievements account |
+| HD pack at 16:9 | [Prism Gallery](../tools/panel-test/README.md#prism-gallery) with its lens width moved to a number in memory: the room continues on both sides, and 9 of 10 textures and 247 letters are replaced, the same as in part 3 |
+| Single instructions | An original scene with the list entry of Metroid Prime Hunters is 16:10. Its save state has the original instructions, and Original puts them back. This is not a test of that game |
+| Profile editor | Offers Off, 16:10 and 16:9, and Save applies to the running game. A game with only 16:10 says 16:10 even if its profile asks for 16:9 |
+| All five test scenes with widescreen off | Identical to the build before this milestone, in software and at 4×. The simulator's window title and the moving tick of Panel Test were left out |
+| Update from the part 3 release | Installs as a normal update and keeps the profile. A state saved by part 3 loads at 16:9 |
+| Crashes | None in any run |
+
+### Pacing and limits
+
+Driving through Prism Road, 12 seconds per run, two rounds. These are presentation intervals on the main display.
+
+| Run | Mean | p95 | CPU per second |
+| --- | ---: | ---: | ---: |
+| Software, 4:3 | 16.73, 16.67 | 18.84, 18.88 | 739, 686 |
+| Software, 16:9 | 16.69, 16.66 | 19.17, 18.83 | 724, 740 |
+| OpenGL 4×, 4:3 | 16.67, 16.66 | 18.78, 18.96 | 575, 658 |
+| OpenGL 4×, 16:9 | 16.67, 16.72 | 18.83, 18.93 | 672, 675 |
+| OpenGL 4×, 16:9, 75 s | 16.67 | 18.96 | |
+
+Times are in milliseconds. All runs held 60 frames per second, so the wider view does not change the pacing. It takes a little more CPU time, on average 9% with OpenGL and 3% in software, because the game draws more objects. A separate three-minute run averaged 17.50 ms with a p95 of 25.29 ms while files were being built on the same PC. Memory went from 301 to 303 MB in it, and the picture was still right at the end. This PC's GPU does the drawing here, so the numbers do not predict the Thor. Input latency was not measured.
+
+A commercial game can behave differently from the test scene. The patches were made for the 3DS, and nobody has checked them in this app. The 16:9 values are calculated and have never been used in these games.
+
+### Thor verification
+
+Not done yet. Requested checks:
+
+1. The update installs over part 3, and profiles and saves are still there.
+2. Prism Road at 16:9 fills the upper screen. The sun is round, two posts stand on each side, and the lower screen says 1.778.
+3. DS Start and DS Select switch to 4:3 by themselves, and the road comes back wide.
+4. Original and Use profile switch cleanly. So does R3, and touch still follows the pen.
+5. The picture is still wide after sleep and wake.
+6. At least two of the owner's own games from [the list](WIDESCREEN.md#games-at-1610-and-169). Are round things round, does the game show more at the sides, and do things pop in at the edges? Is a menu or film scene ever stretched?
+7. One game with widescreen off plays as before.

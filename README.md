@@ -2,6 +2,18 @@
 
 An Android 13 handheld fork of [melonDS Android 2.0.1](UPSTREAM.md). It keeps the upstream native core, JNI namespace, emulator clock, audio, library and storage picker. The Thor Dual preset adds independent physical display assignment, shared-frame rendering on two panels, configurable scaling and stylus handling. See [progress](docs/PROGRESS.md) and the [test report](docs/TESTS.md).
 
+## Milestone 4 · widescreen for commercial games
+
+Twinleaf DS can show the 3D world of 110 DS games in 16:10 or 16:9. The game itself draws more of its world on the left and right, and the ROM is not changed. The [widescreen guide](docs/WIDESCREEN.md) lists the games and explains the limits. The feature has been tested with the original scene below. **No commercial game has been tested yet.**
+
+![Prism Road at 4:3, 16:10 and 16:9, and its menu, which stays 4:3](docs/avd/road-compare.jpg)
+
+1. Install the updated debug APK over the previous build. Copy **Road.nds** to your DS folder and refresh the library. It comes with the APK, or [build it](tools/panel-test/README.md#prism-road).
+2. Open **Prism Road**. Press **L3 → L1** for Graphics, change **Widescreen** to 16:9 and choose **Save & play**. The sun should stay round, two posts should appear on each side, and the lower screen should say 1.778.
+3. DS Start opens a flat menu, and DS Select plays a film scene for three seconds. Both should switch to 4:3 by themselves, and the road should come back wide.
+4. **Original** in Graphics returns to 4:3 and 1.333. **Use profile** brings the wide picture back.
+5. Try one of your own games from the list the same way. If its Widescreen button says **No patch**, open **Profile** and note the code next to it, such as ABCE-1234. It names your version of the game.
+
 ## Milestone 3 part 3 · HD packs
 
 An HD pack replaces a game's textures and bitmap letters with sharper versions while it runs. The ROM is not changed. The [pack guide](docs/packs/README.md) covers the format, the limits and how to make a pack. [Prism Gallery](tools/panel-test/README.md#prism-gallery) is an original test scene with a matching pack.
@@ -25,7 +37,7 @@ Install this branch's updated debug APK over the graphics preview. Add **Horizon
 3. DS Start opens and closes a 4:3 pause scene. DS Select plays a fixed 4:3 shot for 180 emulated frames. Both return to the wide camera. R3 swaps the LCDs and the touch map follows its image.
 4. **L3 → L1 → Original** returns to 4:3 software with nearest sampling. **Use profile** restores the saved camera. To change *only* the framing, cycle **Camera** under Graphics and select **Save & play**. This also enables widescreen without importing JSON on the supported build.
 
-The camera is specific to this original test program. Prism Ridge, Panel Test and other games keep their existing framing. The [test report](docs/TESTS.md) separates simulator results from the remaining Thor checks. Widescreen for commercial games is planned as [Milestone 4](docs/MILESTONE-4.md).
+The camera is specific to this original test program. Prism Ridge, Panel Test and other games keep their existing framing. The [test report](docs/TESTS.md) separates simulator results from the remaining Thor checks. Commercial games use the [patches from Milestone 4](docs/WIDESCREEN.md).
 
 ## Milestone 3 · graphics preview
 
@@ -44,7 +56,7 @@ Keep your game directory and saves. The Panel Test JSON example is optional and 
 - Open pause with L3, Mode or Android Back. Game has Resume and the available core actions, including save and load state where supported. Press R1 from Game to reach Tools. Open Display, Profile, Global video, Sound, Controls or Settings. B resumes from the quick menu. Detailed settings still use Android screens. The full emulator settings retain their upstream theme.
 - Under Tools → Display, **Classic** restores the original order now. **Touch Focus** puts the touch LCD above. R3 swaps at any time during play. **Match physical widths** shows two rulers. Reduce the physically wider LCD until the marks align, then Save. Reset and Save to remove trim. Trimming uses fractional scaling on that LCD.
 - For a persistent layout, open Profile on the selected game. Use **Touch Focus + stick steering**, check the movement preview and Save. Steering starts a stroke outside the dead zone. Lift the stick to neutral after direct touch. The optional right stick moves a cursor. Hold its configured press button to draw. In Touch Focus, set the lower stylus pad to L2 or R2 and hold it while dragging across the map. Pick different buttons for pad and cursor.
-- Reset a field to its profile value, reset overrides together or remove the game profile to restore defaults on the next launch. See the [profile format, schema and Panel Test example](docs/profiles/README.md). A file hash check can take time on large games. Unverified files use global defaults. Only the verified Horizon build has a wider camera.
+- Reset a field to its profile value, reset overrides together or remove the game profile to restore defaults on the next launch. See the [profile format, schema and Panel Test example](docs/profiles/README.md). A file hash check can take time on large games. Unverified files use global defaults. A wider camera needs a [patch for the exact version](docs/WIDESCREEN.md) of the game.
 
 ## Build and install
 
@@ -76,4 +88,4 @@ The debug **Twinleaf · Panel test** launcher runs without a ROM. A swaps, X ass
 
 ## Source and attribution
 
-Keep the [license](LICENSE), [upstream credits](UPSTREAM.md) and submodule notices with the project. For any distributed build, supply the exact fork revision, source of all pinned submodules including nested ones, local modifications and these build instructions alongside the APK. Check the revision with `git rev-parse HEAD` and `git submodule status --recursive`. Build from that checkout with the task above. Keep games, dumps, saves and private keys out of source distribution.
+Keep the [license](LICENSE), [upstream credits](UPSTREAM.md) and submodule notices with the project. The [widescreen patches](app/src/main/assets/widescreen.txt) are converted from [TWiLight Menu++](https://github.com/DS-Homebrew/TWiLightMenu), which is also GPL-3.0. Their addresses and 16:10 values are the work of its contributors. For any distributed build, supply the exact fork revision, source of all pinned submodules including nested ones, local modifications and these build instructions alongside the APK. Check the revision with `git rev-parse HEAD` and `git submodule status --recursive`. Build from that checkout with the task above. Keep games, dumps, saves and private keys out of source distribution.

@@ -1,6 +1,6 @@
 # Twinleaf DS · development log
 
-Branch `thor-dual-screen`. Milestone 3 graphics work is in progress. See the latest entries below. Origin is https://github.com/aquabender/dsEmuRemastered.git and upstream is https://github.com/rafaelvcaetano/melonDS-android.git.
+Branch `thor-dual-screen`. Milestones 1 to 3 part 3 are confirmed on the Thor. Milestone 4 is built and waits for the owner's check. See the latest entries below. Origin is https://github.com/aquabender/dsEmuRemastered.git and upstream is https://github.com/rafaelvcaetano/melonDS-android.git.
 
 ## Starting point
 
@@ -218,3 +218,7 @@ The owner reported M2 working on the Thor and asked to proceed. Specific hardwar
 - **Step 4, patches: done.** `tools/widescreen/convert.py` converts the published patches from the pinned commit of TWiLight Menu++. 337 versions of 124 games are in the list, 323 of them with 16:9. The converter runs every published patch and its converted line on the same memory and stops if they differ. No commercial game has been run.
 - Left out are 37 patches for any version, 24 that swap the two screens and 144 that need more than checking and replacing numbers. [The guide](WIDESCREEN.md) lists every supported game and explains how to find out the version of a copy.
 - Prism Road now keeps its ratio in two places, in the middle of its program and in its data, like many commercial games. It works with the JIT recompiler on and off, and the pictures are identical.
+
+- **Step 6, checks and package: done.** The [test report](TESTS.md#milestone-4--widescreen-for-commercial-games) has every result. The debug APK for all three processor types is built from 7b470fcb with the unchanged signing key and installs over the part 3 release. The local package is `../Milestone-4/` with the APK, Road.nds, a short guide and checksums. It is not published as a release.
+- Open: the owner's check on the Thor, with Prism Road and at least two of their own games. Until then every commercial game counts as unverified.
+- **Next task:** act on that report. For a game without a patch for the owner's version, the profile editor shows the version code, and a line for it can be added in `tools/widescreen/convert.py`. After that, the remaining Milestone 3 topics are texture capture for HD packs, model smoothing, lighting and frame interpolation.
