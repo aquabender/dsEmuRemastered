@@ -115,6 +115,17 @@ void cuts()
         for (int i = 0; i < count; i++)
             CHECK(wide[i].HiresPosition[0] == 0 || wide[i].HiresPosition[0] == WideGeometry::Width * 16);
     }
+    // A slanted edge is cut where it really crosses that border. It climbs one line per column.
+    Vertex slanted[10] = {corner(200, 0, One * 64), corner(200, 190, One * 64), corner(390, 190, One * 64)};
+    WideGeometry::Squeeze(slanted, 3);
+    const int parts = cut(slanted, 3);
+    WideGeometry::Unsqueeze(slanted, parts);
+    CHECK(parts == 4);
+    for (int i = 0; i < parts; i++)
+    {
+        const double line = (1 - double(slanted[i].Position[1]) / slanted[i].Position[3]) * 96;
+        if (column(slanted[i]) > 298) CHECK(line > 189.9 || std::abs(line - 99) < .05);
+    }
     Vertex outside[10] = {corner(310, 0), corner(400, 50), corner(330, 60)};
     WideGeometry::Squeeze(outside, 3);
     CHECK(cut(outside, 3) == 0);
@@ -144,6 +155,11 @@ void places()
         CHECK(right.FinalPosition[0] == 255 - x);
         CHECK(left.HiresPosition[0] / 16 == x + 43 && right.HiresPosition[0] / 16 == 298 - x);
     }
+    // Not even a sixteenth of a pixel from beside the LCD ends up on it.
+    Vertex near = corner(0, 40);
+    near.Position[0]--;
+    WideGeometry::Place(near, WholeLcd);
+    CHECK(near.HiresPosition[0] == 43 * 16 - 1);
     // A small picture inside the LCD moves along with it and does not get wider.
     constexpr u32 half[6] = {64, 0, 191, 0, 128, 96};
     Vertex small = corner(0, 0);

@@ -1,15 +1,26 @@
 # Widescreen
 
-Twinleaf DS can show the 3D world of 110 DS games wider than 4:3. The game itself draws the extra part of its world on the left and right. Nothing is stretched or cut off to get there, and your game file never changes.
+Twinleaf DS can show more of a game's 3D world on the left and right of a 16:9 screen. Round things stay round, and your game file never changes. There are two ways to get there, and a game uses one of them at a time.
 
-**Not tested yet.** The patches come from [TWiLight Menu++](https://github.com/DS-Homebrew/TWiLightMenu), where their authors made them for the 16:10 screen of the 3DS. This project has only tested its own scene, Prism Road. Every commercial game below is unverified in this app until someone reports a result.
+| | Wide 3D | 16:10 and 16:9 |
+| --- | --- | --- |
+| Works with | Every game with a 3D world | 110 games, see [the list](#games-at-1610-and-169) |
+| What draws the sides | The app | The game itself, with a patch for its exact version |
+| Health bars, maps and text | Keep their shape and stay in the middle | Are stretched with the picture |
+| 3D world on the touch LCD | Gets wider too | Stays 4:3 |
+| What can go wrong | Things are missing at the sides if the game leaves them out | Things appear late at the edges |
+| Renderer | OpenGL | OpenGL or software |
 
-![Prism Road at 4:3, 16:10 and 16:9, and its menu, which stays 4:3](avd/road-compare.jpg)
+**Which one?** Try Wide 3D first. If things are missing at the sides and your game is on the list, try 16:9.
+
+**Not tested with commercial games yet.** This project has only tested its own scenes, Prism Isle and Prism Road. The patches come from [TWiLight Menu++](https://github.com/DS-Homebrew/TWiLightMenu), where their authors made them for the 16:10 screen of the 3DS. Every commercial game counts as unverified in this app until someone reports a result.
+
+![Prism Isle at 4:3 and with Wide 3D](avd/isle-compare.jpg)
 
 ## Turn it on
 
 1. Start the game and open the quick menu with L3 or Back.
-2. Go to **Graphics** with L1 and choose **Widescreen**. It switches between Off, 16:10 and 16:9.
+2. Go to **Graphics** with L1 and choose **Widescreen**. It switches between Off, 16:10, 16:9 and Wide 3D. A game without a patch has only Off and Wide 3D.
 3. Choose **Save & play**.
 
 The choice belongs to the game's profile, so you can also set it with **Profile** in the library. **Original** in Graphics always brings back the untouched 4:3 picture.
@@ -18,12 +29,33 @@ The line above the buttons says what is happening:
 
 | Text | Meaning |
 | --- | --- |
-| Widescreen 16:9 or 16:10 | The picture you see is wide |
+| Wide 3D | The app is drawing the sides |
+| Wide 3D is ready. This scene is 4:3 | This menu, film or 2D scene has nothing to show at the sides |
+| Wide 3D needs the upper screen. R3 swaps the pictures | The 3D world is on the lower panel, which has no room for sides |
+| Wide 3D needs OpenGL | The device or the driver cannot draw it |
+| Widescreen 16:9 or 16:10 | The game is drawing a wide picture |
 | Widescreen is ready. This scene is 4:3 | The patch is active, but this menu or scene is not drawn wide |
 | Widescreen is waiting for the game | The part of the game with the camera is not loaded yet, or this copy was changed |
-| Widescreen is off in hardcore mode | RetroAchievements hardcore mode does not allow changes to a game |
+| Widescreen is off in hardcore mode | RetroAchievements hardcore mode does not allow either way |
 
-## What to expect
+## Games with their 3D world on the touch screen
+
+The Legend of Zelda: Phantom Hourglass and Spirit Tracks are played on the touch LCD. The Thor's lower panel is almost square, so there is no room beside that picture.
+
+- Press **R3** to bring the touch LCD to the upper panel. To start that way every time, set **Layout** to **Touch Focus** in the game's profile.
+- Tap and draw in the middle of the upper screen, where the DS picture is. The game does not know about the sides, so nothing there can be tapped. A touch that starts there acts at the edge of the DS picture.
+
+## What to expect from Wide 3D
+
+- The middle is the picture that the game asked for. It gets 43 more DS pixels on each side, which makes 342×192 or 16:9.
+- A game decides what it sends to the screen. If it leaves out what a DS would not show, things are missing at the sides or appear late there. The app cannot bring them back. How often this happens depends on the game.
+- Menus, films and 2D scenes stay 4:3 with black sides. The sides open again by themselves.
+- Fades, tints and brightness go on at the sides. A flat sky that is one 3D picture as wide as the LCD is stretched to the new edges, and a 2D background behind the 3D world goes on like in a mirror.
+- Games with 3D on both LCDs get sides on both of them. A game that only shows a stored copy of its 3D picture stays 4:3.
+- Save states work with and without it, and their small pictures show the DS picture.
+- The app draws a third more. If a game gets slower, choose a lower 3D resolution.
+
+## What to expect from 16:10 and 16:9
 
 - The upper LCD changes its shape by itself. The app measures every picture and shows it as wide as the game drew it, so menus and film scenes that stay 4:3 look normal.
 - Flat things on top of a wide picture, such as a lap counter or a map, are stretched with it.
@@ -157,9 +189,9 @@ These patches also change something that cannot be calculated for 16:9.
 | Metroid Prime Hunters: First Hunt | USA, Europe |
 | Nostalgia | USA, Japan |
 
-## If your game is missing
+## If your game has no patch
 
-A patch only fits one exact version of a game. Open **Profile** for the game. If it says **No patch for this version (ABCE-1234)**, that code names your copy. It helps to find out whether a patch can be added.
+Use **Wide 3D**, which needs none. If the game leaves out too much at the sides, a patch may be better, but it only fits one exact version. Open **Profile** for the game and set **Widescreen** to Off. If it says "no patch for this version (ABCE-1234)", that code names your copy. It helps to find out whether a patch can be added.
 
 These published patches are left out:
 
@@ -169,9 +201,23 @@ These published patches are left out:
 | 24 | They swap the pictures of the two screens, so the pen would miss | Final Fantasy III, Dragon Quest IV to VI, Golden Sun: Dark Dawn |
 | 144 | They add program code, follow pointers, check something else while the game runs, or write without checking first | Pokémon HeartGold and SoulSilver in other languages |
 
-There is no published patch for Animal Crossing: Wild World, Phantom Hourglass or Spirit Tracks. New Super Mario Bros. needs a changed game file there, which this app does not support. Games that are drawn in 2D gain nothing from a wider camera.
+There is no published patch for Animal Crossing: Wild World, Phantom Hourglass or Spirit Tracks. New Super Mario Bros. needs a changed game file there, which this app does not support. Games that are drawn in 2D gain nothing from either way.
 
 ## How it works
+
+### Wide 3D
+
+A DS game sends the hardware more of its world than fits on the LCD, and the hardware cuts off what lies outside.
+
+- The app moves this cut outwards, so 43 more DS pixels of the world remain on each side. It then draws the 3D picture 342 instead of 256 pixels wide.
+- The hardware can also tell a game whether a box is in view. That test uses the wider cut too, so games that rely on it send the objects at the sides.
+- The 2D layers stay on the LCD. Their fades, tints and windows go on beside it.
+- If the game keeps a copy of the picture, it gets the middle.
+- What lies only at the sides uses the memory for polygons that the LCD leaves over, and it costs the game no time.
+
+[WideView.h](../app/src/main/cpp/renderer/WideView.h), [WideGeometry.h](../app/src/main/cpp/renderer/WideGeometry.h) and [SideCompositor.h](../app/src/main/cpp/renderer/SideCompositor.h) explain the parts, and [Prism Isle](../tools/panel-test/README.md#prism-isle) is the test scene. The idea of making the world narrower before the cut and drawing it wider again comes from [WideMelon](https://github.com/pruefsumme/widemelon).
+
+### Patches
 
 [widescreen.txt](../app/src/main/assets/widescreen.txt) has one line per version, named by its game code and the checksum in its header. The line lists the addresses in main memory where the game keeps its 4:3 ratio, each with the original and the new 16-bit number.
 

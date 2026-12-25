@@ -241,7 +241,7 @@ class ProfileActivity : AppCompatActivity() {
                     "This test scene uses Camera in Graphics" else "No patch for this version (${intent.getStringExtra("version")})"
                 return@forEach
             }
-            val note = if (field == Field.widescreen && widescreen == 0)
+            val note = if (field == Field.widescreen && widescreen == 0 && value(field) != Widescreen.ANY_GAME)
                 "   ·   no patch for this version (${intent.getStringExtra("version")})" else ""
             view.text = "${field.title}   ·   ${field.describe(value(field))}\n$origin$note"
         }
