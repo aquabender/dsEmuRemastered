@@ -1,6 +1,6 @@
 # Milestone 4 · Widescreen for commercial games
 
-**Status: planned, not started.** The owner added this milestone on 2026-12-25 for a later commit. No commercial game has been tested yet.
+**Status: in progress since 2026-12-25.** [The progress log](PROGRESS.md) has the state of each step. No commercial game has been tested yet.
 
 The goal is a wider 3D view on the upper LCD in games the owner has dumped, for one exact game version at a time. The ROM never changes, and Original still shows the untouched picture.
 
@@ -40,7 +40,7 @@ Each step gets its own commit.
 1. **Test scene.** Write an original homebrew scene that behaves like a commercial game. It keeps its aspect ratio as 0x1555 in main memory, builds its camera from it, skips objects outside that view, draws a 2D HUD and menu, and knows nothing about the emulator. The build script makes its patch from the scene's own symbol table.
 2. **Patch runner.** Check and write once per frame on the emulation thread, through the core's memory functions so the JIT notices. Report waiting, active or mismatch, and restore the originals. Test it without OpenGL, like the letter search.
 3. **Wide picture for any game.** Show the upper LCD at 16:10 or 16:9 while the patch is active. Pass the state along with each frame so that none shows in the wrong shape. Keep the touch LCD at 4:3. Add a quick switch to 4:3 for menus and 2D scenes.
-4. **Patches.** Convert the simple patches from the pinned commit with a script, credit the project and calculate 16:9 where possible. Or import single files only. See the decision below.
+4. **Patches.** Convert the simple patches from the pinned commit with a script, credit the project and calculate 16:9 where possible.
 5. **Profile and Graphics.** Add a Widescreen row with Off, 16:10 and 16:9. It says whether this game version has a patch and whether the patch is active. The profile format already reserves `patchId`.
 6. **Package and check.** Build the debug APK, update the test report and guides, and prepare Thor checks with the owner's own games.
 
@@ -66,9 +66,6 @@ Most of the work is in `MelonDSAndroidJNI.cpp`, `GameProfile.kt`, `GraphicsChoic
 
 Games without a simple patch need another way. Many games store the same 4:3 number, so the app could look for it in the owner's own copy, try one candidate at a time and let the owner judge the picture. That might reach Animal Crossing: Wild World and the two Zelda games.
 
-## Decision for the owner
+## Decision
 
-Before step 4, choose where patches come from:
-
-- **Built into the app (recommended).** A supported game needs no extra file. The list holds only addresses and 16-bit numbers, and its source has the same GPL-3.0 license as this app.
-- **Imported one file at a time.** The app ships without a list, and the owner finds the file for each game.
+The owner chose on 2026-12-25 to have the patches **built into the app**, so a supported game needs no extra file. The list holds only addresses and 16-bit numbers, and its source has the same GPL-3.0 license as this app. Importing single patch files is not part of this milestone.

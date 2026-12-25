@@ -225,9 +225,9 @@ Crate spinning, 1080×1920 host with an 800×600 virtual second display, 12 seco
 
 Times are in milliseconds. All runs held 60 frames per second. This PC's GPU does the drawing here, so the numbers do not predict the Thor. The letter search runs only when a 2D picture changes. A full page of text took about 0.5 ms on this PC, and 16-color noise, its worst case, about 2 ms. Input latency was not measured.
 
-### Thor checks
+### Thor verification
 
-Not run yet. The owner is asked to confirm:
+On 2026-12-25 the owner installed the pre-release on their AYN Thor. They imported the pack through **HD pack → Import zip** and reported that everything seems to be working fine. They did not go through the checks one by one and supplied no captures or measurements. These were the requested checks:
 
 1. The update installs over part 2. The profile and the pack import, and the HD pack row says 10 textures and 69 letters.
 2. The room and the text are smooth. The ORIGINAL sign, the `&` and the gold banner keep their DS pixels.

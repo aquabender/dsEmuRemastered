@@ -43,7 +43,7 @@ A change to gallery.c, gallery.bin or the toolchain changes the ROM's digest. Re
 
 ## Known limitations
 
-- Nothing in part 3 has run on the Thor yet. The simulator has ES 3.1 and the Thor has ES 3.2, which uses the shaders under their original version line and the native indexed color mask.
+- The owner reported on 2026-12-25 that part 3 seems to be working fine on their Thor, without measurements. The simulator has ES 3.1 and the Thor has ES 3.2, which uses the shaders under their original version line and the native indexed color mask.
 - The app cannot list or save a game's textures, so a pack author needs the texture data from somewhere else. A capture mode is the obvious next feature.
 - Only 3D textures and 2D letters are replaced. 2D backgrounds and sprites keep their DS art.
 - Letters that are blended, faded, touching each other or cut off by the screen edge stay original. So does all text at 1× 3D resolution.
@@ -69,9 +69,9 @@ The inherited main.yaml runs on every push, and release.yaml on every new tag un
 
 ## Exact next step
 
-Wait for the owner's result on the seven [Thor checks](docs/TESTS.md#thor-checks). Record them in docs/TESTS.md and docs/PROGRESS.md as the owner's report. If a check fails, start with `adb logcat -s melonDS` and look for "PackShader", "PackCompositor" or "PackLetters".
+Continue [Milestone 4](docs/MILESTONE-4.md), widescreen for commercial games. The end of [the progress log](docs/PROGRESS.md) says which steps are done. If an HD pack ever misbehaves on the Thor, start with `adb logcat -s melonDS` and look for "PackShader", "PackCompositor" or "PackLetters".
 
-After that, agree on the next feature with the owner. They added widescreen for commercial games as [Milestone 4](docs/MILESTONE-4.md), to be built in a later commit. Begin with its step 1 once they say so, and settle its open decision before step 4. Texture capture would make packs usable for the owner's own games. Model smoothing, lighting and frame interpolation are the remaining Milestone 3 topics.
+Later, texture capture would make packs usable for the owner's own games. Model smoothing, lighting and frame interpolation are the remaining Milestone 3 topics.
 
 To rebuild and test from the repository root in PowerShell:
 

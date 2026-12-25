@@ -190,7 +190,16 @@ The owner reported M2 working on the Thor and asked to proceed. Specific hardwar
 - All 41 JVM tests and eight instrumentation tests passed. See [the test report](TESTS.md#milestone-3-part-3--hd-packs) for the simulator checks and [the pack guide](packs/README.md) for the format.
 - Next the owner checks the build on the Thor. The app cannot list a game's texture ids yet, so making a pack for a game needs its texture data from elsewhere. Model changes, lighting and interpolation have not been started.
 
+## Milestone 3 part 3 · confirmed on the Thor
+
+- On 2026-12-25 the owner reported that the pack imported and that everything seems to be working fine on their Thor. See [the report](TESTS.md#thor-verification-1). No measurements were supplied.
+- They first picked the zip under Import profile, which refused it with "Profile exceeds 16 KiB". HD pack → Import zip is the right button. A change that let both buttons take either file was dropped at the owner's request.
+
 ## Milestone 4 · widescreen for commercial games (planned)
 
 - Added on 2026-12-25 at the owner's request, to be built in a later commit. Nothing is implemented yet. [The plan](MILESTONE-4.md) has the rules, steps and acceptance checks.
 - It rests on a review of 542 published patches for 200 games. 399 of them only check and replace values, and 16:9 can be calculated for 365 of those. No patch and no commercial game has been run here.
+
+## Milestone 4 · started
+
+- The owner asked for this milestone next and chose to have the patches built into the app.
