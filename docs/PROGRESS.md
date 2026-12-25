@@ -189,3 +189,8 @@ The owner reported M2 working on the Thor and asked to proceed. Specific hardwar
 - Source f6a27eeb. The local bundle at `../Milestone-3-Part-3/` has the debug APK, Gallery.nds, prism-gallery-hd.zip, gallery.json, START-HERE.txt, SHA256.txt and LICENSE. Published on 2026-12-25 at the owner's request as the pre-release [twinleaf-m3-part3-debug](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m3-part3-debug), tagged at ef7b6d8c.
 - All 41 JVM tests and eight instrumentation tests passed. See [the test report](TESTS.md#milestone-3-part-3--hd-packs) for the simulator checks and [the pack guide](packs/README.md) for the format.
 - Next the owner checks the build on the Thor. The app cannot list a game's texture ids yet, so making a pack for a game needs its texture data from elsewhere. Model changes, lighting and interpolation have not been started.
+
+## Milestone 4 · widescreen for commercial games (planned)
+
+- Added on 2026-12-25 at the owner's request, to be built in a later commit. Nothing is implemented yet. [The plan](MILESTONE-4.md) has the rules, steps and acceptance checks.
+- It rests on a review of 542 published patches for 200 games. 399 of them only check and replace values, and 16:9 can be calculated for 365 of those. No patch and no commercial game has been run here.

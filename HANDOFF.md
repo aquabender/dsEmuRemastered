@@ -71,7 +71,7 @@ The inherited main.yaml runs on every push, and release.yaml on every new tag un
 
 Wait for the owner's result on the seven [Thor checks](docs/TESTS.md#thor-checks). Record them in docs/TESTS.md and docs/PROGRESS.md as the owner's report. If a check fails, start with `adb logcat -s melonDS` and look for "PackShader", "PackCompositor" or "PackLetters".
 
-After that, agree on the next feature with the owner. Texture capture would make packs usable for the owner's own games. Model smoothing, lighting and frame interpolation are the remaining Milestone 3 topics.
+After that, agree on the next feature with the owner. They added widescreen for commercial games as [Milestone 4](docs/MILESTONE-4.md), to be built in a later commit. Begin with its step 1 once they say so, and settle its open decision before step 4. Texture capture would make packs usable for the owner's own games. Model smoothing, lighting and frame interpolation are the remaining Milestone 3 topics.
 
 To rebuild and test from the repository root in PowerShell:
 

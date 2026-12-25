@@ -25,7 +25,7 @@ Install this branch's updated debug APK over the graphics preview. Add **Horizon
 3. DS Start opens and closes a 4:3 pause scene. DS Select plays a fixed 4:3 shot for 180 emulated frames. Both return to the wide camera. R3 swaps the LCDs and the touch map follows its image.
 4. **L3 → L1 → Original** returns to 4:3 software with nearest sampling. **Use profile** restores the saved camera. To change *only* the framing, cycle **Camera** under Graphics and select **Save & play**. This also enables widescreen without importing JSON on the supported build.
 
-The camera is specific to this original test program. Prism Ridge, Panel Test and other games keep their existing framing. The [test report](docs/TESTS.md) separates simulator results from the remaining Thor checks.
+The camera is specific to this original test program. Prism Ridge, Panel Test and other games keep their existing framing. The [test report](docs/TESTS.md) separates simulator results from the remaining Thor checks. Widescreen for commercial games is planned as [Milestone 4](docs/MILESTONE-4.md).
 
 ## Milestone 3 · graphics preview
 
