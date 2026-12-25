@@ -77,3 +77,9 @@ The owner reported Twinleaf.nds working on the Thor and requested Milestone 2. T
 - Replaced configurable launcher rows with a responsive grid, original local icons or Twinleaf fallback, last-played dates and an OLED theme. LibraryPanels shares selection with the ViewModel, displays local state slots and exact profile status, and offers Play, Profile and Settings. Long-press or use a shoulder for details in single-screen mode. The shortcut picker retains its simple list.
 - Build and 25 JVM tests passed. On API 33, Panel Test displayed slots 1 and 2 plus global defaults. The first D-pad press after touch initially went to Android focus. Fixed it by requesting focus on the card when switching sections. Retested R1, Right, A opening Profile, B returning, then A launching the game.
 - Next put pause actions on the physical lower panel and verify controller and touch isolation.
+
+## Milestone 2 · pause on the lower panel
+
+- From 9abe2177, QuickMenu keeps the same pair of gameplay surfaces and reattaches to the host on display loss. Game exposes the core's available state and session actions. Tools opens Display, Profile for ROMs, Graphics, Sound, Controls and Settings. SettingsActivity reuses existing fragments. Pause releases held game buttons, blocks touches and consumes menu keys.
+- Built debug and test APKs with 25 JVM cases passing. Twinleaf33 showed the frozen upper frame, lower menu, direct Graphics navigation and both rulers. Lower 98% produced 784 × 588 on the 800 × 600 peer. Cancel restored the full lower viewport. Tapped Resume below and drew a diagonal. Swapped, tried an opposite stroke while paused, changed sections and resumed with B. The touchscreen remained above with just the original diagonal.
+- Next exercise Android pen events, finish validation and prepare the installable M2 checkpoint. Physical controls and alignment remain unverified.

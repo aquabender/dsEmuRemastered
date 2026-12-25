@@ -26,6 +26,9 @@ class SettingsActivity : AppCompatActivity(), PreferenceFragmentCompat.OnPrefere
     companion object {
         const val KEY_ENTRY_POINT = "entry_point"
 
+        const val VIDEO = "video"
+        const val AUDIO = "audio"
+        const val INPUT = "input"
         const val CUSTOM_FIRMWARE_ENTRY_POINT = "custom_firmware_entry_point"
     }
 
@@ -70,6 +73,9 @@ class SettingsActivity : AppCompatActivity(), PreferenceFragmentCompat.OnPrefere
 
         if (savedInstanceState == null) {
             val entryPoint = when (intent.extras?.getString(KEY_ENTRY_POINT)) {
+                VIDEO -> me.magnum.melonds.ui.settings.fragments.VideoPreferencesFragment::class
+                AUDIO -> me.magnum.melonds.ui.settings.fragments.AudioPreferencesFragment::class
+                INPUT -> me.magnum.melonds.ui.settings.fragments.InputPreferencesFragment::class
                 CUSTOM_FIRMWARE_ENTRY_POINT -> CustomFirmwarePreferencesFragment::class
                 else -> MainPreferencesFragment::class
             }

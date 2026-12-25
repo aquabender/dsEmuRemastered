@@ -284,6 +284,7 @@ class EmulatorActivity : AppCompatActivity() {
         },
         onOverlaysPresent = {
             releaseStylus()
+            if (::melonTouchHandler.isInitialized) melonTouchHandler.releaseButtons()
             enableScreenTimeOut()
             presentation?.setPauseOverlayVisibility(true)
         }
@@ -732,6 +733,7 @@ class EmulatorActivity : AppCompatActivity() {
         }
         // Thor viewports use the actual laid-out windows, independent of the upstream layout editor.
         viewModel.setConnectedDisplays(deviceLayoutDisplayMapper.mapDisplaysToLayoutDisplays(host, null))
+        if (force || previous !== presentation || previousRole != hostUpper) mountQuickMenu()
         if (route.identify && !activeOverlays.hasActiveOverlays() && viewModel.emulatorState.value.isRunning()) {
             identifyPanels()
         }
@@ -865,6 +867,7 @@ class EmulatorActivity : AppCompatActivity() {
                     presentation = null
                     releaseStylus()
                     hostUpper = null
+                    mountQuickMenu()
                     binding.viewLayoutControls.configurePanels(panels, null)
                     handler.postDelayed({ updateDisplays(force = true) }, 300L)
                 }
@@ -1029,35 +1032,52 @@ class EmulatorActivity : AppCompatActivity() {
     }
 
     private fun handleBackPressed() {
-        if (isRewindWindowOpen()) {
+        if (quickMenu != null) {
+            quickMenu?.resume()
+        } else if (isRewindWindowOpen()) {
             closeRewindWindow()
         } else {
             viewModel.pauseEmulator(true)
         }
     }
 
-    private fun showPauseMenu(pauseMenu: PauseMenu) {
-        val options = Array(pauseMenu.options.size) {
-            getString(pauseMenu.options[it].textResource)
-        }
+    private var quickMenu: QuickMenu? = null
+    private val menuKeys = mutableSetOf<Int>()
 
+    private fun mountQuickMenu() {
+        val menu = quickMenu ?: return
+        presentation?.setPauseOverlayVisibility(true, dim = false)
+        menu.mount(presentation?.takeIf { hostUpper == true })
+    }
+
+    private fun showPauseMenu(pauseMenu: PauseMenu) {
+        if (quickMenu != null) return
         activeOverlays.addActiveOverlay(EmulatorOverlay.PAUSE_MENU)
-        AlertDialog.Builder(this)
-                .setTitle(R.string.pause)
-                .setItems(arrayOf("Thor Dual", "Game profile") + options) { _, which ->
-                    when (which) {
-                        0 -> showPanelSettings()
-                        1 -> openProfile()
-                        else -> viewModel.onPauseMenuOptionSelected(pauseMenu.options[which - 2])
-                    }
-                }
-                .setOnDismissListener {
-                    activeOverlays.removeActiveOverlay(EmulatorOverlay.PAUSE_MENU)
-                }
-                .setOnCancelListener {
-                    viewModel.resumeEmulator()
-                }
-                .show()
+        val rom = (viewModel.emulatorState.value as? EmulatorState.RunningRom)?.rom
+        val title = rom?.config?.customName ?: rom?.name ?: getString(R.string.pause)
+        val session = mutableListOf(QuickMenu.Action("Resume") { viewModel.resumeEmulator() })
+        val tools = mutableListOf(QuickMenu.Action("Display") { showPanelSettings() })
+        if (rom != null) tools.add(QuickMenu.Action("Profile") { openProfile() })
+        for ((name, section) in listOf("Graphics" to SettingsActivity.VIDEO,
+            "Sound" to SettingsActivity.AUDIO, "Controls" to SettingsActivity.INPUT)) {
+            tools.add(QuickMenu.Action(name) {
+                settingsLauncher.launch(Intent(this, SettingsActivity::class.java)
+                    .putExtra(SettingsActivity.KEY_ENTRY_POINT, section))
+            })
+        }
+        for (option in pauseMenu.options) {
+            val section = if (option.textResource == R.string.settings) tools else session
+            section.add(QuickMenu.Action(getString(option.textResource)) {
+                viewModel.onPauseMenuOptionSelected(option)
+            })
+        }
+        quickMenu = QuickMenu(this, title, listOf("Game" to session, "Tools" to tools)) { action ->
+            quickMenu?.close()
+            quickMenu = null
+            activeOverlays.removeActiveOverlay(EmulatorOverlay.PAUSE_MENU)
+            action()
+        }
+        mountQuickMenu()
     }
 
     private fun disableScreenTimeOut() {
@@ -1069,6 +1089,19 @@ class EmulatorActivity : AppCompatActivity() {
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        val code = event.keyCode
+        if (event.action == KeyEvent.ACTION_UP && menuKeys.remove(code)) return true
+        if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) menuKeys.remove(code)
+        if (code in menuKeys) return true
+        quickMenu?.let { menu ->
+            if (code == KeyEvent.KEYCODE_VOLUME_UP || code == KeyEvent.KEYCODE_VOLUME_DOWN ||
+                code == KeyEvent.KEYCODE_VOLUME_MUTE) return super.dispatchKeyEvent(event)
+            if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
+                menuKeys.add(code)
+                menu.onKey(code)
+            }
+            return true
+        }
         if (!activeOverlays.hasActiveOverlays() && ::nativeInputListener.isInitialized && nativeInputListener.onKeyEvent(event))
             return true
 
@@ -1076,6 +1109,7 @@ class EmulatorActivity : AppCompatActivity() {
     }
 
     override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean {
+        if (quickMenu != null && event.isFromSource(android.view.InputDevice.SOURCE_CLASS_JOYSTICK)) return true
         if (!activeOverlays.hasActiveOverlays() && ::nativeInputListener.isInitialized && nativeInputListener.onMotionEvent(event))
             return true
 
@@ -1235,6 +1269,8 @@ class EmulatorActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        quickMenu?.close()
+        quickMenu = null
         detachPeer()
         super.onDestroy()
         frameRenderCoordinator.stop()

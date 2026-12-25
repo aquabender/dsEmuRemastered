@@ -20,6 +20,13 @@ class MelonTouchHandler : IInputListener {
         }
     }
 
+    private val held = mutableSetOf<Input>()
+
+    fun releaseButtons() {
+        held.forEach { MelonEmulator.onInputUp(it) }
+        held.clear()
+    }
+
     private var isLidClosed = false
 
     override fun onKeyPress(key: Input) {
@@ -27,12 +34,14 @@ class MelonTouchHandler : IInputListener {
         if (key == Input.HINGE) {
             handleHingePress()
         } else {
+            if (key != Input.TOUCHSCREEN) held.add(key)
             MelonEmulator.onInputDown(key)
         }
     }
 
     override fun onKeyReleased(key: Input) {
         if (key == Input.TOUCHSCREEN) pens.direct(false)
+        held.remove(key)
         if (key != Input.HINGE) {
             MelonEmulator.onInputUp(key)
         }

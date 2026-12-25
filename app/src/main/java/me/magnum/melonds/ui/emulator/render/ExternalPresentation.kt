@@ -107,7 +107,16 @@ class ExternalPresentation(
         )
     }
 
-    fun setPauseOverlayVisibility(visible: Boolean) {
+    private var menu: View? = null
+
+    internal fun setQuickMenu(view: View?) {
+        menu?.let { container.removeView(it) }
+        menu = view
+        if (view != null) container.addView(view, FrameLayout.LayoutParams(-1, -1))
+    }
+
+    fun setPauseOverlayVisibility(visible: Boolean, dim: Boolean = true) {
+        pauseOverlay.alpha = if (dim) .6f else 0f
         pauseOverlay.isVisible = visible
     }
 
