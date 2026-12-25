@@ -11,6 +11,7 @@ import me.magnum.melonds.ui.emulator.EmulatorSurfaceView
 
 class FrameRenderCoordinator {
 
+    internal val frameSamples = FrameSamples()
     private val glContext: GlContext
     private val frameRenderThread = FrameRenderThread()
     private val presentFrameWrapper = PresentFrameWrapper()
@@ -68,6 +69,9 @@ class FrameRenderCoordinator {
 
                 val renderDuration = System.nanoTime() - renderStart
                 renderStatistics.trackRenderEvent(renderDuration)
+                if (isValidFrame && managedSurfaces.isNotEmpty()) {
+                    frameSamples.add(renderStart, renderDuration)
+                }
             }
         }
 

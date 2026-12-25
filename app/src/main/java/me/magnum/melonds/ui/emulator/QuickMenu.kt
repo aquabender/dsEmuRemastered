@@ -14,6 +14,7 @@ import me.magnum.melonds.ui.emulator.render.ExternalPresentation
 internal class QuickMenu(
     private val activity: Activity,
     private val title: String,
+    private val graphicsSummary: String,
     private val sections: List<Pair<String, List<Action>>>,
     private val finish: (() -> Unit) -> Unit,
 ) {
@@ -68,6 +69,10 @@ internal class QuickMenu(
                 }, gap = 0)
                 buttons.clear()
                 val actions = sections[section].second
+                val hasGraphics = actions.any { it.cycle != null }
+                if (hasGraphics) {
+                    place(label(graphicsSummary, 14, blue, true).apply { gravity = android.view.Gravity.CENTER })
+                }
                 actions.chunked(columns).forEach { items ->
                     place(row().apply {
                         items.forEach { item ->
@@ -84,7 +89,7 @@ internal class QuickMenu(
                         repeat(columns - items.size) { place(View(context), 1f) }
                     }, gap = 0)
                 }
-                if (actions.any { it.cycle != null }) {
+                if (hasGraphics) {
                     place(label("Tap a setting or press A to cycle. Save & play applies it to this game.", 13, soft))
                 }
                 place(label("L / R   Switch section     ·     A   Select     ·     B   Resume", 12, soft))

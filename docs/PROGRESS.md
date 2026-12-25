@@ -1,6 +1,6 @@
 # Twinleaf DS · development log
 
-Branch `thor-dual-screen`. Milestone 2 is in device testing. See the latest entries below. Origin is https://github.com/aquabender/dsEmuRemastered.git and upstream is https://github.com/rafaelvcaetano/melonDS-android.git.
+Branch `thor-dual-screen`. Milestone 3 graphics work is in progress. See the latest entries below. Origin is https://github.com/aquabender/dsEmuRemastered.git and upstream is https://github.com/rafaelvcaetano/melonDS-android.git.
 
 ## Starting point
 
@@ -112,3 +112,9 @@ The owner reported M2 working on the Thor and asked to proceed. Specific hardwar
 - Added Graphics to the lower pause menu. DSRenderer selects a pass per logical LCD. Linear and Sharp sample the actual texture dimensions and clamp to the current LCD. Sharp keeps texel interiors solid with an approximately one-output-pixel transition. Full global video preferences remain available.
 - APK and instrumentation APK built. 29 JVM tests passed. On Twinleaf33 the existing and new unfiltered captures matched. Tested Nearest, Linear and Sharp with real DS geometry in Prism Ridge. Original restored the M2 screenshot pixel for pixel and Use profile restored Sharp. Each 20 s run is a simulator sample, never a Thor benchmark.
 - Next check mixed filtering and swaps, add synthetic GLES guard-band tests and prepare a hardware measurement view for the Thor.
+
+## Milestone 3 · measurement and display checks
+
+- After 303fc1bb, FrameRenderCoordinator records a bounded window of 240 valid render callbacks in FrameSamples. The Graphics tab shows configured scale, most recent emulator FPS and CPU submission p95 for the active surfaces. Values include swaps, not physical input response or scanout. Tools retains Global video for the existing settings.
+- Built the debug and Android test APKs in 1m 57s. 30 JVM and eight Android tests passed. LcdSamplingTest renders synthetic striped textures with guard rows in a real GLES pbuffer at native and double texture sizes. The checks exercise separate filter choices, swapped positions and LCD boundary isolation. They do not run native scaled 3D.
+- On the final build, imported prism.json via the Android picker. The unsupported scale stayed inactive on ES 3.0 and the filters matched the mixed reference byte-for-byte. The display showed 1× software, emulated FPS and a submission sample. Next record the final package and remaining Thor checks.

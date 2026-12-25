@@ -744,10 +744,12 @@ class EmulatorViewModel @Inject constructor(
         graphics.value = GraphicsChoice()
         sessionCoroutineScope.launch {
             combine(settingsRepository.observeRenderConfiguration(), graphics) { base, choice ->
+                val native = choice.renderer(base)
                 RuntimeRendererConfiguration(
                     choice.filter(false, base.videoFiltering),
-                    choice.renderer(base).resolutionScaling,
+                    native.resolutionScaling,
                     choice.filter(true, base.videoFiltering),
+                    native.renderer == me.magnum.melonds.domain.model.VideoRenderer.OPENGL,
                 )
             }.collect(_runtimeRendererConfiguration)
         }

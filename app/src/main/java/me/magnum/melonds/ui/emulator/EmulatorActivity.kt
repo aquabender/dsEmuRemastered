@@ -919,6 +919,7 @@ class EmulatorActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        frameRenderCoordinator.frameSamples.reset()
         updateDisplays()
         choreographerFrameRenderer.startRendering()
 
@@ -1093,6 +1094,16 @@ class EmulatorActivity : AppCompatActivity() {
         )
     }
 
+    private fun graphicsSummary(): String {
+        val current = viewModel.runtimeRendererConfiguration.value ?: return "Waiting for renderer"
+        val engine = if (current.usesGl) "OpenGL" else "Software"
+        val fps = viewModel.currentFps.value?.let { "$it emulated fps" } ?: "Warming up"
+        val sample = frameRenderCoordinator.frameSamples.snapshot()
+        val time = if (sample == null || sample.count < 30) "Collecting frames" else
+            "Submit p95 %.1f ms · %d frames".format(sample.p95Millis, sample.count)
+        return "$engine ${current.resolutionScaling}×   ·   $fps   ·   $time"
+    }
+
     private fun showPauseMenu(pauseMenu: PauseMenu) {
         if (quickMenu != null) return
         activeOverlays.addActiveOverlay(EmulatorOverlay.PAUSE_MENU)
@@ -1101,7 +1112,7 @@ class EmulatorActivity : AppCompatActivity() {
         val session = mutableListOf(QuickMenu.Action("Resume") { viewModel.resumeEmulator() })
         val tools = mutableListOf(QuickMenu.Action("Display") { showPanelSettings() })
         if (rom != null) tools.add(QuickMenu.Action("Profile") { openProfile() })
-        for ((name, section) in listOf("Graphics" to SettingsActivity.VIDEO,
+        for ((name, section) in listOf("Global video" to SettingsActivity.VIDEO,
             "Sound" to SettingsActivity.AUDIO, "Controls" to SettingsActivity.INPUT)) {
             tools.add(QuickMenu.Action(name) {
                 settingsLauncher.launch(Intent(this, SettingsActivity::class.java)
@@ -1119,7 +1130,8 @@ class EmulatorActivity : AppCompatActivity() {
             runCatching { graphicsActions(key) }.onSuccess { actions -> sections.add("Graphics" to actions) }
         }
         val heading = if (viewModel.showingOriginal) "$title   ·   Original" else title
-        quickMenu = QuickMenu(this, heading, sections) { action ->
+        quickMenu = QuickMenu(this, heading, graphicsSummary(), sections) { action ->
+            frameRenderCoordinator.frameSamples.reset()
             quickMenu?.close()
             quickMenu = null
             activeOverlays.removeActiveOverlay(EmulatorOverlay.PAUSE_MENU)
