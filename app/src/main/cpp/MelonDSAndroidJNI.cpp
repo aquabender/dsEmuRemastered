@@ -23,6 +23,7 @@
 #include "RetroAchievementsMapper.h"
 #include "performancehint/ThreadSafePerformanceHintSession.h"
 #include "performancehint/PerformanceHintManagerFactory.h"
+#include "renderer/Widescreen.h"
 
 #include "Platform.h"
 
@@ -84,6 +85,12 @@ void applyPendingCodes() {
     MelonDSAndroid::setCodeList(std::move(codes));
     codesChanged = false;
 }
+
+/// After a pause request the emulation thread still finishes its frame. States may only be
+/// saved or loaded after that.
+void awaitPause() {
+    while (started && paused && !isThreadReallyPaused);
+}
 }
 
 extern "C"
@@ -94,6 +101,35 @@ Java_me_magnum_melonds_MelonEmulator_setHorizonWide(JNIEnv*, jobject, jboolean e
     std::lock_guard<std::mutex> lock(codeMutex);
     horizonWide = enabled;
     codesChanged = true;
+}
+
+/// The values are groups, each written as its size and then address, original and wide per number.
+JNIEXPORT void JNICALL
+Java_me_magnum_melonds_MelonEmulator_setWidescreen(JNIEnv* env, jobject, jintArray values, jfloat shape)
+{
+    std::vector<jint> numbers(env->GetArrayLength(values));
+    env->GetIntArrayRegion(values, 0, jsize(numbers.size()), numbers.data());
+
+    std::vector<Twinleaf::WidePatch::Group> groups;
+    for (size_t i = 0; i < numbers.size();)
+    {
+        const size_t count = numbers[i++];
+        if (count > (numbers.size() - i) / 3) return;
+        auto& group = groups.emplace_back();
+        for (size_t j = 0; j < count; j++, i += 3)
+        {
+            // Main memory only, whatever the app sends.
+            if ((numbers[i] & 0xFF000001) != 0x02000000) return;
+            group.push_back({u32(numbers[i]), u16(numbers[i + 1]), u16(numbers[i + 2])});
+        }
+    }
+    Twinleaf::Widescreen::Set(Twinleaf::WidePatch(std::move(groups)), shape);
+}
+
+JNIEXPORT jint JNICALL
+Java_me_magnum_melonds_MelonEmulator_getWidescreenState(JNIEnv*, jobject)
+{
+    return Twinleaf::Widescreen::Status();
 }
 
 JNIEXPORT void JNICALL
@@ -114,6 +150,7 @@ Java_me_magnum_melonds_MelonEmulator_setupEmulator(JNIEnv* env, jobject thiz, jo
         horizonWide = false;
         codesChanged = false;
     }
+    Twinleaf::Widescreen::Reset();
     MelonDSAndroid::setConfiguration(std::move(finalEmulatorConfiguration));
     MelonDSAndroid::setup(androidCameraHandler, std::move(androidEventMessenger), screenshotBufferPointer, 0);
     paused = false;
@@ -302,7 +339,7 @@ JNIEXPORT void JNICALL
 Java_me_magnum_melonds_MelonEmulator_presentFrame(JNIEnv* env, jobject thiz, jlong deadlineNs, jobject renderFrameCallback)
 {
     jclass presentFrameWrapperClass = env->GetObjectClass(renderFrameCallback);
-    jmethodID renderFrameMethodId = env->GetMethodID(presentFrameWrapperClass, "renderFrame", "(ZI)V");
+    jmethodID renderFrameMethodId = env->GetMethodID(presentFrameWrapperClass, "renderFrame", "(ZIF)V");
 
     std::optional<std::chrono::time_point<std::chrono::steady_clock>> deadlineTime;
     if (deadlineNs > 0)
@@ -327,13 +364,14 @@ Java_me_magnum_melonds_MelonEmulator_presentFrame(JNIEnv* env, jobject thiz, jlo
     if (presentationFrame != nullptr)
     {
         eglWaitSyncKHR(currentDisplay, presentationFrame->renderFence, 0);
-        env->CallVoidMethod(renderFrameCallback, renderFrameMethodId, true, (jint) presentationFrame->frameTexture);
+        env->CallVoidMethod(renderFrameCallback, renderFrameMethodId, true, (jint) presentationFrame->frameTexture,
+                            (jdouble) Twinleaf::Widescreen::ShapeOf(presentationFrame));
         EGLSyncKHR presentFence = eglCreateSyncKHR(currentDisplay, EGL_SYNC_FENCE_KHR, nullptr);
         presentationFrame->presentFence = presentFence;
     }
     else
     {
-        env->CallVoidMethod(renderFrameCallback, renderFrameMethodId, false, 0);
+        env->CallVoidMethod(renderFrameCallback, renderFrameMethodId, false, 0, 1.0);
     }
 }
 
@@ -407,6 +445,9 @@ JNIEXPORT jboolean JNICALL
 Java_me_magnum_melonds_MelonEmulator_saveStateInternal(JNIEnv* env, jobject thiz, jstring path)
 {
     const char* saveStatePath = path == nullptr ? nullptr : env->GetStringUTFChars(path, JNI_FALSE);
+    awaitPause();
+    // A state always holds the game's own numbers, so it also loads with widescreen off.
+    Twinleaf::Widescreen::Originals originals;
     return MelonDSAndroid::saveState(saveStatePath);
 }
 
@@ -414,7 +455,10 @@ JNIEXPORT jboolean JNICALL
 Java_me_magnum_melonds_MelonEmulator_loadStateInternal(JNIEnv* env, jobject thiz, jstring path)
 {
     const char* saveStatePath = path == nullptr ? nullptr : env->GetStringUTFChars(path, JNI_FALSE);
-    return MelonDSAndroid::loadState(saveStatePath);
+    awaitPause();
+    const bool loaded = MelonDSAndroid::loadState(saveStatePath);
+    Twinleaf::Widescreen::MemoryReplaced();
+    return loaded;
 }
 
 JNIEXPORT jboolean JNICALL
@@ -454,6 +498,7 @@ Java_me_magnum_melonds_MelonEmulator_loadRewindState(JNIEnv* env, jobject thiz, 
         };
 
         result = MelonDSAndroid::loadRewindState(state);
+        Twinleaf::Widescreen::MemoryReplaced();
 
         // Resume emulation if it was running
         if (!wasPaused) {
