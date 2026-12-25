@@ -33,7 +33,7 @@ How it works:
 
 JDK 21, Gradle 9.1, SDK and build tools 36, NDK 28.0.13004108, CMake 3.22.1. All three ABIs build. 41 JVM tests and eight instrumentation tests passed, along with the letter tests and an offline shader check for ES 3.1 and 3.2. The [test report](docs/TESTS.md#milestone-3-part-3--hd-packs) has the simulator results.
 
-The local bundle is `../Milestone-3-Part-3/`: Twinleaf-DS-debug.apk, Gallery.nds, prism-gallery-hd.zip, gallery.json, START-HERE.txt, SHA256.txt and LICENSE. The APK has the same signer as part 2. It has **not** been published. Ask the owner before making any GitHub release.
+The local bundle is `../Milestone-3-Part-3/`: Twinleaf-DS-debug.apk, Gallery.nds, prism-gallery-hd.zip, gallery.json, START-HERE.txt, SHA256.txt and LICENSE. The APK has the same signer as part 2. At the owner's request it was published on 2026-12-25 as the pre-release [twinleaf-m3-part3-debug](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m3-part3-debug), tagged at ef7b6d8c. Do not publish it again. Ask the owner before any other release.
 
 - APK SHA-256 `841f92e3dee3a03df54bb35b0ad780a7246b0b477114ddb464e58a5058b69303`
 - Gallery.nds SHA-256 `88ef3ddfafaa9f712cd08cdded291f63f3acd1383e26b7bbfb5a030c51fdf208`
@@ -56,6 +56,16 @@ A change to gallery.c, gallery.bin or the toolchain changes the ROM's digest. Re
 - A build for one ABI (`-Pandroid.injected.build.abi=x86_64`) lands in `app/build/intermediates/apk/`, not in `outputs`, and needs `adb install -t`. Never ship that APK.
 - `settings put global overlay_display_devices 800x600/180` adds a second display. Delete the setting afterwards.
 - Debug builds have two launcher entries. Start the library with `am start -n io.github.aquabender.twinleaf.dev/me.magnum.melonds.ui.romlist.RomListActivity`.
+
+## Publishing a release
+
+Only when the owner asks. `gh` is not installed on this PC, so part 3 was published with a git push and a [one-off GitHub Actions job](https://github.com/aquabender/dsEmuRemastered/actions/runs/51825512426):
+
+1. Make a new Git repository outside this one with `core.autocrlf` set to false. Add the release files, SHA256.txt, notes.md and a workflow with `permissions: contents: write`.
+2. Let the workflow run on pushes to a temporary branch such as `publish/m3-part3`. It runs `sha256sum --check --strict SHA256.txt`, then `gh release create <tag> --repo "$GITHUB_REPOSITORY" --target <commit> --prerelease --title <title> --notes-file notes.md <files>` with `GH_TOKEN: ${{ github.token }}`.
+3. Push only that branch. Read the files back from the public links, compare the hashes and delete the branch.
+
+The inherited main.yaml runs on every push, and release.yaml on every new tag unless a GitHub Actions job made it. Both fail at "Setup Android SDK" in this repository. They do not affect the app or the releases.
 
 ## Exact next step
 

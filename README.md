@@ -8,7 +8,7 @@ An HD pack replaces a game's textures and bitmap letters with sharper versions w
 
 ![The same scene without and with the pack](docs/avd/gallery-compare.jpg)
 
-1. Install this build over the previous one. Copy **Gallery.nds** to your DS folder and refresh the library. Copy **prism-gallery-hd.zip** and [gallery.json](docs/profiles/gallery.json) to Downloads.
+1. Download the files from the [part 3 pre-release](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m3-part3-debug). Install **Twinleaf-DS-debug.apk** over the previous build. Copy **Gallery.nds** to your DS folder and refresh the library. Keep **prism-gallery-hd.zip** and **gallery.json** in Downloads.
 2. Hold the **Prism Gallery** card and choose **Profile**. Use **Import profile** for gallery.json. Then choose **HD pack → Import zip**, pick the zip and **Save**. The profile asks for 4× 3D and the Sharp filter on both LCDs.
 3. Play. The room and the text should be smooth. Three things keep their DS pixels on purpose: the ORIGINAL sign, the `&` in the text, and the banner once it turns gold.
 4. On the lower LCD, **Spin** turns the crate and **Palette** changes the banner and the colored line of text. **Move** puts the art somewhere else in video memory, and only the VRAM label should change. **Reset** returns to the start.

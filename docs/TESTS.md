@@ -205,7 +205,10 @@ Twinleaf33 (x86_64) with `-gpu host`, OpenGL ES 3.1, both LCDs stacked on 1080×
 | Another game in the same session | Prism Ridge at 4× is identical to a run without packs |
 | Prism Ridge and Horizon without a pack | Software and 4× are identical before and after the letter and precision changes |
 | [Two displays](avd/gallery-dual.jpg) | Each panel shows its own LCD, and touch works on the lower one |
+| Update from the part 2 release | Installs as a normal update and keeps a saved profile. The library and Prism Gallery open without a crash |
 | 54 pack switches in one run | Memory went from 283 to 291 MB and stopped rising after the first 24 |
+
+All four files in the [published pre-release](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m3-part3-debug) were read back from their public links and match the tested files.
 
 OpenGL without a pack is about 4 levels of 255 darker than the software renderer. The core drops the lowest color bits, and that has not changed. With a pack the difference is about 2 levels.
 
