@@ -58,11 +58,50 @@ class ShaderProgramSource private constructor(val textureFiltering: TextureFilte
             DEFAULT_FRAG_SHADER
         )
 
-        val LinearShader = ShaderProgramSource(
+        // Sample the actual native texture size, including the two separator rows
+        // scaled by the GL renderer. Keep the bilinear footprint inside this LCD.
+        private fun scaledShader(sharp: Boolean) = ShaderProgramSource(
             TextureFiltering.LINEAR,
-            DEFAULT_VERT_SHADER,
-            DEFAULT_FRAG_SHADER
+            """#version 300 es
+                in vec2 vUV;
+                in vec2 vPos;
+                in float vAlpha;
+                out vec2 uv;
+                out float alpha;
+                void main() {
+                    gl_Position = vec4(vPos, 0.0, 1.0);
+                    uv = vUV;
+                    alpha = vAlpha;
+                }
+            """,
+            """#version 300 es
+                precision highp float;
+                uniform highp sampler2D tex;
+                in vec2 uv;
+                in float alpha;
+                out vec4 outputColor;
+                void main() {
+                    vec2 size = vec2(textureSize(tex, 0));
+                    vec2 p = uv * size;
+                    if ($sharp) {
+                        // Keep solid texel interiors. Blend across a one-output-pixel
+                        // transition at each boundary on non-integer enlargements.
+                        vec2 width = clamp(fwidth(p), vec2(0.0001), vec2(1.0));
+                        vec2 edge = floor(p + 0.5);
+                        p = edge + clamp((p - edge) / width, -0.5, 0.5);
+                    }
+                    float halfHeight = 0.5 * size.y;
+                    float gap = size.y / 386.0;
+                    float top = uv.y < 0.5 ? 0.0 : halfHeight + gap;
+                    float bottom = uv.y < 0.5 ? halfHeight - gap : size.y;
+                    p = clamp(p, vec2(0.5, top + 0.5), vec2(size.x - 0.5, bottom - 0.5));
+                    outputColor = vec4(texture(tex, p / size).bgr, alpha);
+                }
+            """
         )
+
+        val LinearShader = scaledShader(false)
+        val SharpShader = scaledShader(true)
 
         // Author: Gigaherz
         // License: Public domain

@@ -45,6 +45,7 @@ import me.magnum.melonds.domain.model.SortingMode
 import me.magnum.melonds.domain.model.SortingOrder
 import me.magnum.melonds.domain.model.VideoFiltering
 import me.magnum.melonds.domain.model.VideoRenderer
+import me.magnum.melonds.profiles.supportsScaled3D
 import me.magnum.melonds.domain.model.camera.DSiCameraSourceType
 import me.magnum.melonds.domain.model.input.SoftInputBehaviour
 import me.magnum.melonds.domain.model.layout.LayoutConfiguration
@@ -281,7 +282,9 @@ class SharedPreferencesSettingsRepository(
     override fun getVideoRenderer(): Flow<VideoRenderer> {
         return getOrCreatePreferenceSharedFlow("video_renderer") {
             val videoRendererPreference = preferences.getString("video_renderer", "software")!!
-            VideoRenderer.valueOf(videoRendererPreference.uppercase())
+            if (videoRendererPreference.equals("opengl", true) && context.supportsScaled3D()) {
+                VideoRenderer.OPENGL
+            } else VideoRenderer.SOFTWARE
         }
     }
 

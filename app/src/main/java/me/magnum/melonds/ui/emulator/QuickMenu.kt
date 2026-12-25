@@ -17,7 +17,12 @@ internal class QuickMenu(
     private val sections: List<Pair<String, List<Action>>>,
     private val finish: (() -> Unit) -> Unit,
 ) {
-    class Action(val name: String, val run: () -> Unit)
+    class Action(
+        var name: String,
+        val cycle: (() -> String)? = null,
+        val enabled: Boolean = true,
+        val run: () -> Unit = {},
+    )
 
     private val cover = FrameLayout(activity).apply {
         isClickable = true
@@ -68,6 +73,8 @@ internal class QuickMenu(
                         items.forEach { item ->
                             val control = button(item.name) { choose(item) }.apply {
                                 isFocusable = false
+                                isEnabled = item.enabled
+                                if (!item.enabled) alpha = .55f
                                 minHeight = dp(62)
                                 textSize = 17f
                             }
@@ -76,6 +83,9 @@ internal class QuickMenu(
                         }
                         repeat(columns - items.size) { place(View(context), 1f) }
                     }, gap = 0)
+                }
+                if (actions.any { it.cycle != null }) {
+                    place(label("Tap a setting or press A to cycle. Save & play applies it to this game.", 13, soft))
                 }
                 place(label("L / R   Switch section     ·     A   Select     ·     B   Resume", 12, soft))
             }
@@ -105,7 +115,14 @@ internal class QuickMenu(
     }
 
     private fun choose(item: Action) {
-        if (!closed) finish(item.run)
+        if (closed || !item.enabled) return
+        if (item.cycle == null) {
+            finish(item.run)
+        } else {
+            item.name = item.cycle.invoke()
+            highlight(sections[section].second.indexOf(item))
+            (buttons[selected] as android.widget.TextView).text = item.name
+        }
     }
 
     fun resume() = choose(sections.first().second.first())

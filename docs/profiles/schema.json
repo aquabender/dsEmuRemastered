@@ -85,6 +85,21 @@
           "type": "integer",
           "minimum": 0,
           "maximum": 2
+        },
+        "scale3d": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 8
+        },
+        "topFilter": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 3
+        },
+        "touchFilter": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 3
         }
       },
       "additionalProperties": false,
@@ -142,6 +157,21 @@
           "type": "integer",
           "minimum": 0,
           "maximum": 2
+        },
+        "scale3d": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 8
+        },
+        "topFilter": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 3
+        },
+        "touchFilter": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 3
         }
       },
       "additionalProperties": false,

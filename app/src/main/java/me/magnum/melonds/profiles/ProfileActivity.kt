@@ -136,6 +136,10 @@ class ProfileActivity : AppCompatActivity() {
             }
             Field.entries.forEach { field ->
                 val caption = button("") { edit(field) }.apply { gravity = Gravity.START or Gravity.CENTER_VERTICAL }
+                if (field == Field.scale3d && !supportsScaled3D()) {
+                    caption.isEnabled = false
+                    caption.alpha = .65f
+                }
                 captions[field] = caption
                 fields.place(row().apply {
                     place(caption, 1f)
@@ -182,6 +186,10 @@ class ProfileActivity : AppCompatActivity() {
                 in draft.overrides -> "override"
                 in draft.values -> "profile"
                 else -> "default"
+            }
+            if (field == Field.scale3d && !view.isEnabled) {
+                view.text = "3D resolution · 1× software\nOpenGL ES 3.2 required"
+                return@forEach
             }
             view.text = "${field.title}   ·   ${field.describe(draft[field])}\n$origin"
         }

@@ -31,12 +31,12 @@ class DSRenderer(private val context: Context) : EmulatorRenderer {
 
     private var backgroundTexture = 0
 
-    private var screenShader: Shader? = null
+    private val screenShaders = mutableMapOf<VideoFiltering, Shader>()
+    private var passes = emptyList<Shader>()
     private lateinit var backgroundShader: Shader
 
     private var screensVbo = 0
     private var screensVao = 0
-    private var screenIndices = 0
 
     private var backgroundVbo = 0
     private var backgroundVao = 0
@@ -105,6 +105,9 @@ class DSRenderer(private val context: Context) : EmulatorRenderer {
     }
 
     override fun onSurfaceCreated() {
+        screenShaders.values.forEach { it.delete() }
+        screenShaders.clear()
+        passes = emptyList()
         GLES30.glClearColor(0f, 0f, 0f, 1f)
         GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT or GLES30.GL_DEPTH_BUFFER_BIT)
         GLES30.glDisable(GLES30.GL_CULL_FACE)
@@ -200,7 +203,6 @@ class DSRenderer(private val context: Context) : EmulatorRenderer {
         GLES30.glBindVertexArray(screensVao)
         GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, screensVbo)
         GLES30.glBufferData(GLES30.GL_ARRAY_BUFFER, vertexBufferSize, vertexBuffer, GLES30.GL_STATIC_DRAW)
-        screenIndices = vertexBuffer.capacity() / 5 // Each vertex has 5 values
     }
 
     private fun buildScreenVertexData(rect: Rect, uvs: FloatArray, alpha: Float): FloatArray {
@@ -222,12 +224,17 @@ class DSRenderer(private val context: Context) : EmulatorRenderer {
     }
 
     private fun updateShader() {
-        // Delete previous shader
-        screenShader?.delete()
-
-        val filtering = rendererConfiguration?.videoFiltering ?: VideoFiltering.NONE
-        val shaderSource = VideoFilterShaderProvider.getShaderSource(filtering)
-        screenShader = ShaderFactory.createShaderProgram(shaderSource)
+        // Match the exact under/over order used by updateScreenCoordinates. These
+        // are logical LCDs, so swapping moves both the content and its filter.
+        val top = topScreenRect?.let { rendererConfiguration?.videoFiltering ?: VideoFiltering.NONE }
+        val bottom = bottomScreenRect?.let { rendererConfiguration?.touchFiltering ?: VideoFiltering.NONE }
+        val order = if (bottomOnTop) listOfNotNull(top, bottom) else listOfNotNull(bottom, top)
+        for (unused in screenShaders.keys - order.toSet()) screenShaders.remove(unused)?.delete()
+        passes = order.map { filter ->
+            screenShaders.getOrPut(filter) {
+                ShaderFactory.createShaderProgram(VideoFilterShaderProvider.getShaderSource(filter))
+            }
+        }
     }
 
     override fun onSurfaceChanged(width: Int, height: Int) {
@@ -260,7 +267,7 @@ class DSRenderer(private val context: Context) : EmulatorRenderer {
             renderBackground()
         }
 
-        screenShader?.let { shader ->
+        passes.forEachIndexed { index, shader ->
             GLES30.glDisable(GLES30.GL_DEPTH_TEST)
             GLES30.glEnable(GLES30.GL_BLEND)
             GLES30.glBlendFunc(GLES30.GL_SRC_ALPHA, GLES30.GL_ONE_MINUS_SRC_ALPHA)
@@ -279,7 +286,7 @@ class DSRenderer(private val context: Context) : EmulatorRenderer {
             GLES30.glVertexAttribPointer(shader.attribUv, 2, GLES30.GL_FLOAT, false, 5 * Float.SIZE_BYTES, 2 * Float.SIZE_BYTES)
             GLES30.glVertexAttribPointer(shader.attribAlpha, 1, GLES30.GL_FLOAT, false, 5 * Float.SIZE_BYTES, 4 * Float.SIZE_BYTES)
             GLES30.glUniform1i(shader.uniformTex, 0)
-            GLES30.glDrawArrays(GLES30.GL_TRIANGLES, 0, screenIndices)
+            GLES30.glDrawArrays(GLES30.GL_TRIANGLES, 6 * index, 6)
 
             GLES30.glBindVertexArray(0)
             GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, 0)

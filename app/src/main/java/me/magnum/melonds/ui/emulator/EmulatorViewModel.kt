@@ -78,6 +78,7 @@ import me.magnum.melonds.ui.emulator.model.RAIntegrationEvent
 import me.magnum.melonds.ui.emulator.model.RumbleEvent
 import me.magnum.melonds.ui.emulator.model.RuntimeInputLayoutConfiguration
 import me.magnum.melonds.ui.emulator.model.RuntimeRendererConfiguration
+import me.magnum.melonds.profiles.GraphicsChoice
 import me.magnum.melonds.ui.emulator.model.ToastEvent
 import me.magnum.melonds.ui.emulator.rewind.model.RewindSaveState
 import me.magnum.melonds.ui.emulator.rom.RomPauseMenuOption
@@ -320,7 +321,7 @@ class EmulatorViewModel @Inject constructor(
             )
 
             when (currentState) {
-                is EmulatorState.RunningRom -> emulatorManager.updateRomEmulatorConfiguration(currentState.rom)
+                is EmulatorState.RunningRom -> emulatorManager.updateRomEmulatorConfiguration(currentState.rom, graphics.value)
                 is EmulatorState.RunningFirmware -> emulatorManager.updateFirmwareEmulatorConfiguration(currentState.console)
                 else -> {
                     // Do nothing
@@ -725,11 +726,30 @@ class EmulatorViewModel @Inject constructor(
         }
     }
 
+    private val graphics = MutableStateFlow(GraphicsChoice())
+    val showingOriginal get() = graphics.value.original
+
+    fun setGraphics(choice: GraphicsChoice) {
+        val rom = (_emulatorState.value as? EmulatorState.RunningRom)?.rom ?: return
+        val old = graphics.value
+        graphics.value = choice
+        // Final filters use the presentation shader only. Native settings are applied
+        // by the emulator thread on the next frame when the 3D choice changes.
+        if (old.scale != choice.scale || old.original != choice.original) {
+            sessionCoroutineScope.launch { emulatorManager.updateRomEmulatorConfiguration(rom, choice) }
+        }
+    }
+
     private fun startObservingRendererConfiguration() {
+        graphics.value = GraphicsChoice()
         sessionCoroutineScope.launch {
-            settingsRepository.observeRenderConfiguration().collectLatest {
-                _runtimeRendererConfiguration.value = RuntimeRendererConfiguration(it.videoFiltering, it.resolutionScaling)
-            }
+            combine(settingsRepository.observeRenderConfiguration(), graphics) { base, choice ->
+                RuntimeRendererConfiguration(
+                    choice.filter(false, base.videoFiltering),
+                    choice.renderer(base).resolutionScaling,
+                    choice.filter(true, base.videoFiltering),
+                )
+            }.collect(_runtimeRendererConfiguration)
         }
     }
 

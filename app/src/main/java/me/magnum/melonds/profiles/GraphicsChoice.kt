@@ -1,0 +1,41 @@
+package me.magnum.melonds.profiles
+
+import android.app.ActivityManager
+import android.content.Context
+import me.magnum.melonds.domain.model.RendererConfiguration
+import me.magnum.melonds.domain.model.VideoFiltering
+import me.magnum.melonds.domain.model.VideoRenderer
+
+/** The GL core uses geometry shaders. The final display pass only needs GLES 3.0. */
+fun Context.supportsScaled3D(): Boolean =
+    (getSystemService(ActivityManager::class.java)?.deviceConfigurationInfo?.reqGlEsVersion ?: 0) >= 0x30002
+
+data class GraphicsChoice(
+    val scale: Int = 0,
+    val top: Int = 0,
+    val touch: Int = 0,
+    val original: Boolean = false,
+) {
+    companion object {
+        fun from(profile: GameProfile?, canScale: Boolean) = if (profile == null) GraphicsChoice() else GraphicsChoice(
+            if (canScale) profile[Field.scale3d] else 0, profile[Field.topFilter], profile[Field.touchFilter],
+        )
+    }
+
+    // Never persist the comparison switch. Only explicit profile edits touch disk.
+    fun renderer(base: RendererConfiguration): RendererConfiguration = when {
+        original -> base.copy(renderer = VideoRenderer.SOFTWARE, internalResolutionScaling = 1)
+        scale in 1..8 -> base.copy(renderer = VideoRenderer.OPENGL, internalResolutionScaling = scale)
+        else -> base
+    }
+
+    fun filter(touchscreen: Boolean, global: VideoFiltering): VideoFiltering {
+        if (original) return VideoFiltering.NONE
+        return when (if (touchscreen) touch else top) {
+            1 -> VideoFiltering.NONE
+            2 -> VideoFiltering.LINEAR
+            3 -> VideoFiltering.SHARP
+            else -> global
+        }
+    }
+}

@@ -105,3 +105,10 @@ The owner reported M2 working on the Thor and asked to proceed. Specific hardwar
 - Added tools/panel-test/prism.c, an optional --prism target in build.py and pace.py. The original Panel Test digest is unchanged. Prism.nds SHA-256 is 3c38fc4632d05f395af17b3383bac0450cb3f7b96119e073a599789c4532dd59.
 - Booted the real DS homebrew on the verified M2 APK. DS X changed the frame and DS A reproduced the [original frame](avd/prism-m2.png) byte-for-byte. A 20 s rotating run on the software GLES AVD gave mean presentation intervals of 27.63 ms host and 27.60 ms peer, p95 37.22 and 37.21 ms. These figures do not predict Thor performance.
 - Next integrate safe per-game rendering choices and instant Original mode. Retain sharp lower-panel text when filtering the other LCD. No commercial test content or patches.
+
+## Milestone 3 · per-game 3D scale and final sampling
+
+- From 6a8e46c1, added GraphicsChoice and optional v2 profile fields, expanded ProfileActivity and the JSON schema, and added docs/profiles/prism.json. AndroidEmulatorManager uses the existing native settings update. Software remains native resolution. GLES 3.2 gates 1×–8× GL. The session-only Original switch temporarily selects software and nearest filtering on both LCDs.
+- Added Graphics to the lower pause menu. DSRenderer selects a pass per logical LCD. Linear and Sharp sample the actual texture dimensions and clamp to the current LCD. Sharp keeps texel interiors solid with an approximately one-output-pixel transition. Full global video preferences remain available.
+- APK and instrumentation APK built. 29 JVM tests passed. On Twinleaf33 the existing and new unfiltered captures matched. Tested Nearest, Linear and Sharp with real DS geometry in Prism Ridge. Original restored the M2 screenshot pixel for pixel and Use profile restored Sharp. Each 20 s run is a simulator sample, never a Thor benchmark.
+- Next check mixed filtering and swaps, add synthetic GLES guard-band tests and prepare a hardware measurement view for the Thor.

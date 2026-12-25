@@ -23,6 +23,7 @@ import me.magnum.melonds.domain.model.emulator.RomLaunchResult
 import me.magnum.melonds.domain.model.retroachievements.GameAchievementData
 import me.magnum.melonds.domain.model.retroachievements.RAEvent
 import me.magnum.melonds.domain.model.rom.Rom
+import me.magnum.melonds.profiles.GraphicsChoice
 import me.magnum.melonds.domain.model.rom.config.RomGbaSlotConfig
 import me.magnum.melonds.domain.model.rom.config.RuntimeConsoleType
 import me.magnum.melonds.domain.model.rom.config.RuntimeEnum
@@ -143,9 +144,11 @@ class AndroidEmulatorManager(
         }
     }
 
-    override suspend fun updateRomEmulatorConfiguration(rom: Rom) {
+    override suspend fun updateRomEmulatorConfiguration(rom: Rom, graphics: GraphicsChoice) {
         val configuration = getRomEmulatorConfiguration(rom)
-        MelonEmulator.updateEmulatorConfiguration(configuration)
+        MelonEmulator.updateEmulatorConfiguration(configuration.copy(
+            rendererConfiguration = graphics.renderer(configuration.rendererConfiguration)
+        ))
     }
 
     override suspend fun updateFirmwareEmulatorConfiguration(consoleType: ConsoleType) {

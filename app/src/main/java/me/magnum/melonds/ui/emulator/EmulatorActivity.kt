@@ -51,6 +51,9 @@ import kotlinx.coroutines.launch
 import me.magnum.melonds.MelonEmulator
 import me.magnum.melonds.profiles.Field
 import me.magnum.melonds.profiles.GameKey
+import me.magnum.melonds.profiles.GameProfile
+import me.magnum.melonds.profiles.GraphicsChoice
+import me.magnum.melonds.profiles.supportsScaled3D
 import me.magnum.melonds.profiles.ProfileActivity
 import me.magnum.melonds.profiles.ProfileStore
 import kotlinx.coroutines.CancellationException
@@ -669,6 +672,7 @@ class EmulatorActivity : AppCompatActivity() {
         }
         // Swapping cancels an existing stroke. Arm the new steering profile afterwards.
         melonTouchHandler.pens.profile = profile
+        viewModel.setGraphics(GraphicsChoice.from(profile, supportsScaled3D()))
         restoreSwap = false
     }
 
@@ -1055,6 +1059,40 @@ class EmulatorActivity : AppCompatActivity() {
         menu.mount(presentation?.takeIf { hostUpper == true })
     }
 
+    private fun graphicsActions(key: GameKey): List<QuickMenu.Action> {
+        val canScale = supportsScaled3D()
+        val saved = profiles.read(this, key) ?: GameProfile.empty(key)
+        var draft = saved
+        fun choice(field: Field): QuickMenu.Action {
+            fun caption() = field.title + "\n" + field.describe(draft[field])
+            return QuickMenu.Action(caption(), cycle = {
+                val next = (draft[field] + 1) % (field.range.last + 1)
+                draft = draft.copy(overrides = draft.overrides + (field.name to next))
+                caption()
+            })
+        }
+        val compare = if (viewModel.showingOriginal) "Use profile" else "Original"
+        return listOf(
+            QuickMenu.Action(compare) {
+                viewModel.setGraphics(GraphicsChoice.from(saved, canScale).copy(original = !viewModel.showingOriginal))
+                viewModel.resumeEmulator()
+            },
+            QuickMenu.Action("Save & play") {
+                if (draft != saved) profiles.save(this, key, draft)
+                viewModel.setGraphics(GraphicsChoice.from(draft, canScale))
+                viewModel.resumeEmulator()
+            },
+            QuickMenu.Action("Global video") {
+                settingsLauncher.launch(Intent(this, SettingsActivity::class.java)
+                    .putExtra(SettingsActivity.KEY_ENTRY_POINT, SettingsActivity.VIDEO))
+            },
+            choice(Field.topFilter),
+            choice(Field.touchFilter),
+            if (canScale) choice(Field.scale3d)
+            else QuickMenu.Action("3D · 1× only\nNeeds ES 3.2", enabled = false),
+        )
+    }
+
     private fun showPauseMenu(pauseMenu: PauseMenu) {
         if (quickMenu != null) return
         activeOverlays.addActiveOverlay(EmulatorOverlay.PAUSE_MENU)
@@ -1076,7 +1114,12 @@ class EmulatorActivity : AppCompatActivity() {
                 viewModel.onPauseMenuOptionSelected(option)
             })
         }
-        quickMenu = QuickMenu(this, title, listOf("Game" to session, "Tools" to tools)) { action ->
+        val sections = mutableListOf<Pair<String, List<QuickMenu.Action>>>("Game" to session, "Tools" to tools)
+        if (rom != null) gameKey?.let { key ->
+            runCatching { graphicsActions(key) }.onSuccess { actions -> sections.add("Graphics" to actions) }
+        }
+        val heading = if (viewModel.showingOriginal) "$title   ·   Original" else title
+        quickMenu = QuickMenu(this, heading, sections) { action ->
             quickMenu?.close()
             quickMenu = null
             activeOverlays.removeActiveOverlay(EmulatorOverlay.PAUSE_MENU)

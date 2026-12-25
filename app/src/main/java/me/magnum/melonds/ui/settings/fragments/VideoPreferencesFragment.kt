@@ -1,6 +1,6 @@
 package me.magnum.melonds.ui.settings.fragments
 
-import android.app.ActivityManager
+import me.magnum.melonds.profiles.supportsScaled3D
 import android.os.Bundle
 import androidx.core.content.getSystemService
 import androidx.preference.ListPreference
@@ -22,10 +22,6 @@ import javax.inject.Inject
 
 @AndroidEntryPoint
 class VideoPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTitleProvider {
-
-    private companion object {
-        const val GLES_3_2 = 0x30002
-    }
 
     private val helper by lazy { PreferenceFragmentHelper(this, uriPermissionManager, directoryAccessValidator) }
     @Inject lateinit var uriPermissionManager: UriPermissionManager
@@ -51,11 +47,9 @@ class VideoPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTit
         val dsiCameraSourcePreference = findPreference<ListPreference>("dsi_camera_source")!!
         val dsiCameraImagePreference = findPreference<StoragePickerPreference>("dsi_camera_static_image")!!
 
-        val activityManager = requireContext().getSystemService<ActivityManager>()
-
+        val hasGlRenderer = requireContext().supportsScaled3D()
         rendererPreference.apply {
-            val deviceGlesVersion = activityManager?.deviceConfigurationInfo?.reqGlEsVersion ?: 0
-            if (deviceGlesVersion >= GLES_3_2) {
+            if (hasGlRenderer) {
                 setOnPreferenceChangeListener { _, newValue ->
                     onRendererPreferenceChanged(newValue as String)
                     true
@@ -73,7 +67,7 @@ class VideoPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTit
 
         helper.setupStoragePickerPreference(dsiCameraImagePreference)
 
-        onRendererPreferenceChanged(rendererPreference.value)
+        onRendererPreferenceChanged(if (hasGlRenderer) rendererPreference.value else "software")
         updateDsiCameraImagePreference(dsiCameraImagePreference, dsiCameraSourcePreference.value)
     }
 

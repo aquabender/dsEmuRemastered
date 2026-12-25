@@ -1,0 +1,14 @@
+{
+  "version": 2,
+  "game": {
+    "code": "TL3E",
+    "region": "E",
+    "revision": 0,
+    "sha256": "3c38fc4632d05f395af17b3383bac0450cb3f7b96119e073a599789c4532dd59"
+  },
+  "values": {
+    "scale3d": 2,
+    "topFilter": 3,
+    "touchFilter": 1
+  }
+}

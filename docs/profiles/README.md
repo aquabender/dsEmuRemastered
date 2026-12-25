@@ -23,3 +23,17 @@ The emulator uses existing global display and gamepad settings, then applies the
 | pad | 0 off, 1 hold L2, 2 hold R2 |
 
 Use different press and pad triggers. Direct touch takes priority. Let the stick return to neutral before resuming synthetic touches. Steering is opt-in because different games use different origins and gestures.
+
+## Milestone 3 graphics fields
+
+The version 2 schema adds three optional fields. Existing profiles keep their global video settings. A local override of zero explicitly follows the global setting even when the imported profile requests a specific renderer or filter. Resetting that row removes the local override.
+
+| Field | Values |
+| --- | --- |
+| scale3d | 0 follows global video. 1 through 8 select the native GL renderer and its 3D scale on OpenGL ES 3.2 or newer. |
+| topFilter | 0 follows global filtering, 1 nearest, 2 linear, 3 sharp. Applies to the logical top DS LCD. |
+| touchFilter | Same values, for the logical touch LCD. The filter follows the LCD on swap. |
+
+The optional [Prism Ridge profile](prism.json) requests 2× internal 3D, Sharp on the top LCD and Nearest on the touchscreen. It matches only the supplied build of Prism.nds. On devices without ES 3.2 the scale request remains in the profile but stays inactive. The existing [Panel Test profile](panel-test.json) still belongs to Twinleaf.nds.
+
+Original is a temporary comparison switch. It requests native 1× software rendering with nearest sampling on both LCDs. Use profile restores your saved choices. Neither action changes profile JSON, controls, display assignment or touch mapping. Camera rules, packs and patch IDs remain inactive.
