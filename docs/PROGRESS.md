@@ -203,3 +203,5 @@ The owner reported M2 working on the Thor and asked to proceed. Specific hardwar
 ## Milestone 4 · started
 
 - The owner asked for this milestone next and chose to have the patches built into the app.
+- **Step 1, test scene: done.** `tools/panel-test/road.c` is Prism Road, an original homebrew that behaves like a commercial game and knows nothing about the emulator. Its camera ratio is the number `1555` in main memory. The projection and the visibility test both use it. Two pairs of beacons stand outside the 4:3 view, one for 16:10 and one for 16:9. It also has a 2D HUD, a flat 2D menu (Start) and a film scene with its own ratio (Select).
+- `python tools/panel-test/build.py --road` builds `Road.nds` and prints its patch from the linker map. The other four test games are byte-identical to before.

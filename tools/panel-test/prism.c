@@ -135,6 +135,8 @@ static inline void init(void) {
 
 #ifdef HORIZON
 #include "horizon.c"
+#elif defined ROAD
+#include "road.c"
 #else
 static void chart(void) {
     u16 bg=RGB(1,3,7), white=RGB(29,30,31), teal=RGB(11,30,26);
