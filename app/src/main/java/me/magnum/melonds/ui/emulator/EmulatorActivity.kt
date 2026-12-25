@@ -53,6 +53,7 @@ import me.magnum.melonds.profiles.Field
 import me.magnum.melonds.profiles.GameKey
 import me.magnum.melonds.profiles.GameProfile
 import me.magnum.melonds.profiles.GraphicsChoice
+import me.magnum.melonds.profiles.HorizonCamera
 import me.magnum.melonds.profiles.supportsScaled3D
 import me.magnum.melonds.profiles.ProfileActivity
 import me.magnum.melonds.profiles.ProfileStore
@@ -1034,6 +1035,7 @@ class EmulatorActivity : AppCompatActivity() {
             bottomView?.baseAlpha ?: 1f,
             topView?.onTop ?: false,
             bottomView?.onTop ?: false,
+            binding.viewLayoutControls.horizonViewport(),
         )
     }
 
@@ -1072,6 +1074,7 @@ class EmulatorActivity : AppCompatActivity() {
                 caption()
             })
         }
+        fun cameraName() = if (HorizonCamera.enabled(draft)) "Camera\n16:9" else "Camera\n4:3"
         val compare = if (viewModel.showingOriginal) "Use profile" else "Original"
         return listOf(
             QuickMenu.Action(compare) {
@@ -1091,7 +1094,12 @@ class EmulatorActivity : AppCompatActivity() {
             choice(Field.touchFilter),
             if (canScale) choice(Field.scale3d)
             else QuickMenu.Action("3D · 1× only\nNeeds ES 3.2", enabled = false),
-        )
+        ) + if (key == HorizonCamera.game) listOf(
+            QuickMenu.Action(cameraName(), cycle = {
+                draft = draft.copy(cameraRule = if (HorizonCamera.enabled(draft)) null else HorizonCamera.ID)
+                cameraName()
+            }),
+        ) else emptyList()
     }
 
     private fun graphicsSummary(): String {

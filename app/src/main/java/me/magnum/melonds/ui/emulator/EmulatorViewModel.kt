@@ -732,6 +732,7 @@ class EmulatorViewModel @Inject constructor(
     fun setGraphics(choice: GraphicsChoice) {
         val rom = (_emulatorState.value as? EmulatorState.RunningRom)?.rom ?: return
         val old = graphics.value
+        if (old.wide != choice.wide) MelonEmulator.setHorizonWide(choice.wide)
         graphics.value = choice
         // Final filters use the presentation shader only. Native settings are applied
         // by the emulator thread on the next frame when the 3D choice changes.
@@ -750,6 +751,7 @@ class EmulatorViewModel @Inject constructor(
                     native.resolutionScaling,
                     choice.filter(true, base.videoFiltering),
                     native.renderer == me.magnum.melonds.domain.model.VideoRenderer.OPENGL,
+                    choice.wide,
                 )
             }.collect(_runtimeRendererConfiguration)
         }

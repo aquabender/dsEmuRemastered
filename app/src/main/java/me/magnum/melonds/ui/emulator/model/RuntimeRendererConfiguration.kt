@@ -7,4 +7,5 @@ data class RuntimeRendererConfiguration(
     val resolutionScaling: Int,
     val touchFiltering: VideoFiltering = videoFiltering,
     val usesGl: Boolean = false,
+    val horizonWide: Boolean = false,
 )

@@ -8,6 +8,7 @@ import me.magnum.melonds.common.opengl.Shader
 import me.magnum.melonds.common.opengl.ShaderFactory
 import me.magnum.melonds.common.opengl.ShaderProgramSource
 import me.magnum.melonds.common.opengl.VideoFilterShaderProvider
+import me.magnum.melonds.impl.layout.ThorPanels
 import me.magnum.melonds.domain.model.Rect
 import me.magnum.melonds.domain.model.RuntimeBackground
 import me.magnum.melonds.domain.model.SCREEN_HEIGHT
@@ -31,7 +32,9 @@ class DSRenderer(private val context: Context) : EmulatorRenderer {
 
     private var backgroundTexture = 0
 
-    private val screenShaders = mutableMapOf<VideoFiltering, Shader>()
+    private val screenShaders = mutableMapOf<ShaderProgramSource, Shader>()
+    private var horizonViewport: Rect? = null
+    private val horizonBounds = FloatArray(4)
     private var passes = emptyList<Shader>()
     private lateinit var backgroundShader: Shader
 
@@ -75,8 +78,10 @@ class DSRenderer(private val context: Context) : EmulatorRenderer {
         bottomAlpha: Float,
         topOnTop: Boolean,
         bottomOnTop: Boolean,
+        horizonViewport: Rect? = null,
     ) {
         synchronized(configurationLock) {
+            this.horizonViewport = horizonViewport
             this.topScreenRect = topScreenRect
             this.bottomScreenRect = bottomScreenRect
             this.topAlpha = topAlpha
@@ -226,14 +231,28 @@ class DSRenderer(private val context: Context) : EmulatorRenderer {
     private fun updateShader() {
         // Match the exact under/over order used by updateScreenCoordinates. These
         // are logical LCDs, so swapping moves both the content and its filter.
-        val top = topScreenRect?.let { rendererConfiguration?.videoFiltering ?: VideoFiltering.NONE }
-        val bottom = bottomScreenRect?.let { rendererConfiguration?.touchFiltering ?: VideoFiltering.NONE }
+        val top = topScreenRect?.let { original ->
+            val filter = rendererConfiguration?.videoFiltering ?: VideoFiltering.NONE
+            if (rendererConfiguration?.horizonWide == true) {
+                val rect = horizonViewport ?: ThorPanels.horizon(original, true, false)
+                horizonBounds[0] = screenXToViewportX(rect.x)
+                horizonBounds[1] = screenYToViewportY(rect.y)
+                horizonBounds[2] = screenXToViewportX(rect.right)
+                horizonBounds[3] = screenYToViewportY(rect.bottom)
+                when (filter) {
+                    VideoFiltering.LINEAR -> ShaderProgramSource.HorizonLinear
+                    VideoFiltering.SHARP -> ShaderProgramSource.HorizonSharp
+                    else -> ShaderProgramSource.HorizonNearest
+                }
+            } else VideoFilterShaderProvider.getShaderSource(filter)
+        }
+        val bottom = bottomScreenRect?.let {
+            VideoFilterShaderProvider.getShaderSource(rendererConfiguration?.touchFiltering ?: VideoFiltering.NONE)
+        }
         val order = if (bottomOnTop) listOfNotNull(top, bottom) else listOfNotNull(bottom, top)
         for (unused in screenShaders.keys - order.toSet()) screenShaders.remove(unused)?.delete()
-        passes = order.map { filter ->
-            screenShaders.getOrPut(filter) {
-                ShaderFactory.createShaderProgram(VideoFilterShaderProvider.getShaderSource(filter))
-            }
+        passes = order.map { source ->
+            screenShaders.getOrPut(source) { ShaderFactory.createShaderProgram(source) }
         }
     }
 
@@ -286,6 +305,7 @@ class DSRenderer(private val context: Context) : EmulatorRenderer {
             GLES30.glVertexAttribPointer(shader.attribUv, 2, GLES30.GL_FLOAT, false, 5 * Float.SIZE_BYTES, 2 * Float.SIZE_BYTES)
             GLES30.glVertexAttribPointer(shader.attribAlpha, 1, GLES30.GL_FLOAT, false, 5 * Float.SIZE_BYTES, 4 * Float.SIZE_BYTES)
             GLES30.glUniform1i(shader.uniformTex, 0)
+            if (shader.uniformHorizon >= 0) GLES30.glUniform4fv(shader.uniformHorizon, 1, horizonBounds, 0)
             GLES30.glDrawArrays(GLES30.GL_TRIANGLES, 6 * index, 6)
 
             GLES30.glBindVertexArray(0)

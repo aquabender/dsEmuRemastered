@@ -137,3 +137,10 @@ The owner reported M2 working on the Thor and asked to proceed. Specific hardwar
 
 - Booted Horizon on the previous M3 APK in a 1280×720 + 800×600 Android 13 setup. The lower map was partly erased during scanout. Replaced full per-frame clears with a static grid and a nine-pixel-square reticle repair. Repeated the launch and verified the complete grid and centered reticle in Classic.
 - Superseding test build SHA-256 is 914b7f508b15a0485cc98f56e4fbffd745a8ed4fa0b905af473339cce4adc183. The matching profile selects 2× GL where available, Sharp above and Nearest below. Use the new Horizon.nds with horizon.json. The earlier Prism Ridge pair remains independent.
+
+## Milestone 3 part 2 · verified projection and compositor
+
+- The first Android import enabled filtering while the test stayed in Classic. The pinned core runs its conditional codes at the ARM7 vblank interrupt. Enabled and acknowledged that interrupt in Horizon only, then sampled the one-frame reply at scanline 193. The final Horizon.nds is 116884c75cf3c23593f0a325687c6b27ba892b296bc8a0f8d3ffdd103c65ee94. Ignore both earlier Horizon digests. Prism Ridge and Panel Test remain byte-identical to their previous builds.
+- Added exact cameraRule validation, Graphics camera control and Original bypass. MelonDSAndroidJNI.cpp queues code list changes for the emulation thread and replies only to the fixture's ready word. DSRenderer selects the alternate top viewport using the HUD on the presented texture. Other ROMs have no camera option. No core submodule or build tool changes.
+- The first APK rejected the later fixture and hid Camera. The corrected APK and Android test APK built in 1m 30s. All 34 JVM tests passed. On API 33 imported the final JSON, saw both beacons, observed Start and Select return to 4:3, and reproduced the wide frame exactly after the shot and reset. Pen drags moved the crystal into both side regions across R3 swaps.
+- Next collect paired presentation samples, rerun instrumentation, package the verified build and record device checks.

@@ -82,6 +82,38 @@ class LcdSamplingTest {
             assertTrue(green(w, h * 3) >= 253)
             assertEquals(0, green(w / 2, 2 * h - 1))
             assertEquals(0, green(w / 2, 2 * h))
+
+            // A 16:9 top viewport fits inside the same 4:3 slot here. Check its
+            // black bar, the live image and the unchanged lower LCD separately.
+            fun lamp(x: Int, r: Int, g: Int, b: Int) {
+                val pixel = ByteBuffer.allocateDirect(4)
+                pixel.put(r.toByte()).put(g.toByte()).put(b.toByte()).put((-1).toByte()).rewind()
+                G.glBindTexture(G.GL_TEXTURE_2D, id[0])
+                G.glTexSubImage2D(G.GL_TEXTURE_2D, 0, x * scale, 10 * scale, 1, 1,
+                    G.GL_RGBA, G.GL_UNSIGNED_BYTE, pixel)
+            }
+            fun verify(wide: Boolean, swapped: Boolean) {
+                renderer.drawFrame(PresentFrameWrapper(true, id[0]))
+                assertEquals(G.GL_NO_ERROR, G.glGetError())
+                val y = if (swapped) 0 else h * 2
+                assertEquals(if (wide) 0 else 255, green(w + 8, y + 4))
+                assertEquals(255, green(w + 8, y + h))
+                assertEquals(255, green(w + 8, h * 2 - y + 4))
+            }
+            lamp(10, 255, 0, 255)
+            lamp(16, 255, 255, 255)
+            for (swap in listOf(false, true)) {
+                renderer.updateScreenAreas(if (swap) lower else upper, if (swap) upper else lower,
+                    1f, 1f, true, false)
+                for (filter in listOf(VideoFiltering.NONE, VideoFiltering.LINEAR, VideoFiltering.SHARP)) {
+                    renderer.updateRendererConfiguration(RuntimeRendererConfiguration(filter, scale, horizonWide = true))
+                    verify(false, swap)
+                    lamp(22, 0, 255, 0)
+                    verify(true, swap)
+                    lamp(22, 0, 0, 0)
+                    verify(false, swap)
+                }
+            }
         } finally {
             E.eglMakeCurrent(display, E.EGL_NO_SURFACE, E.EGL_NO_SURFACE, E.EGL_NO_CONTEXT)
             E.eglDestroySurface(display, surface)

@@ -5,6 +5,8 @@
 #include <sstream>
 #include <stdlib.h>
 #include <pthread.h>
+#include <atomic>
+#include <mutex>
 #include <unistd.h>
 #include <cstdlib>
 #include <time.h>
@@ -56,8 +58,44 @@ static const int64_t FRAME_DURATION_60FPS_NS = 16666666;
 static const int64_t FRAME_DURATION_1000FPS_NS = 1000000; // 1ms. Used as frame time when fast-forward is enabled
 ThreadSafePerformanceHintSession* performanceHintSession = nullptr;
 
+namespace {
+// Only the emulator thread may replace the core's list while frames are running.
+// The camera request is independent of edits to the user's game codes.
+std::mutex codeMutex;
+std::list<MelonDSAndroid::Cheat> userCodes;
+bool horizonWide = false;
+std::atomic_bool codesChanged{false};
+
+void queueCodes(std::list<MelonDSAndroid::Cheat> codes) {
+    std::lock_guard<std::mutex> lock(codeMutex);
+    userCodes = std::move(codes);
+    codesChanged = true;
+}
+
+void applyPendingCodes() {
+    if (!codesChanged.load()) return;
+    std::lock_guard<std::mutex> lock(codeMutex);
+    auto codes = userCodes;
+    if (horizonWide) {
+        // Prism Horizon ARM9 owns this word immediately after PEN. Only reply
+        // to RDY1 with WID1. No profile-supplied addresses or instructions.
+        codes.push_back({{0x52300004, 0x52445931, 0x02300004, 0x57494431}});
+    }
+    MelonDSAndroid::setCodeList(std::move(codes));
+    codesChanged = false;
+}
+}
+
 extern "C"
 {
+JNIEXPORT void JNICALL
+Java_me_magnum_melonds_MelonEmulator_setHorizonWide(JNIEnv*, jobject, jboolean enabled)
+{
+    std::lock_guard<std::mutex> lock(codeMutex);
+    horizonWide = enabled;
+    codesChanged = true;
+}
+
 JNIEXPORT void JNICALL
 Java_me_magnum_melonds_MelonEmulator_setupEmulator(JNIEnv* env, jobject thiz, jobject emulatorConfiguration, jobject cameraManager, jobject screenshotBuffer)
 {
@@ -70,6 +108,12 @@ Java_me_magnum_melonds_MelonEmulator_setupEmulator(JNIEnv* env, jobject thiz, jo
     androidCameraHandler = new MelonDSAndroidCameraHandler(jniEnvHandler, globalCameraManager);
     u32* screenshotBufferPointer = (u32*) env->GetDirectBufferAddress(screenshotBuffer);
 
+    {
+        std::lock_guard<std::mutex> lock(codeMutex);
+        userCodes.clear();
+        horizonWide = false;
+        codesChanged = false;
+    }
     MelonDSAndroid::setConfiguration(std::move(finalEmulatorConfiguration));
     MelonDSAndroid::setup(androidCameraHandler, std::move(androidEventMessenger), screenshotBufferPointer, 0);
     paused = false;
@@ -80,7 +124,7 @@ Java_me_magnum_melonds_MelonEmulator_setupCheats(JNIEnv* env, jobject thiz, jobj
 {
     jsize cheatCount = env->GetArrayLength(cheats);
     if (cheatCount < 1) {
-        MelonDSAndroid::setCodeList(std::list<MelonDSAndroid::Cheat>());
+        queueCodes({});
         return;
     }
 
@@ -147,7 +191,7 @@ Java_me_magnum_melonds_MelonEmulator_setupCheats(JNIEnv* env, jobject thiz, jobj
         internalCheats.push_back(internalCheat);
     }
 
-    MelonDSAndroid::setCodeList(internalCheats);
+    queueCodes(std::move(internalCheats));
 }
 
 JNIEXPORT void JNICALL
@@ -632,6 +676,7 @@ void* emulate(void*)
 
         auto frameStart = std::chrono::steady_clock::now();
 
+        applyPendingCodes();
         u32 nLines = MelonDSAndroid::loop();
 
         auto frameDuration = std::chrono::steady_clock::now() - frameStart;

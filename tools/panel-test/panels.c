@@ -21,7 +21,21 @@ static unsigned sample(unsigned command) {
     return ((high << 8) | low) >> 7;
 }
 
+#ifdef HORIZON
+static void vblank(void);
+#endif
+
 void start(void) {
+#ifdef HORIZON
+    // The DS core services conditional codes at the ARM7 vblank interrupt.
+    // Install a BIOS callback and unmask IRQs for this target only.
+    REG(unsigned,0x0380fffc)=(unsigned)vblank;
+    IO16(0x004)|=8;
+    REG(unsigned,0x04000214)=1;
+    REG(unsigned,0x04000210)=1;
+    REG(unsigned,0x04000208)=1;
+    __asm__ volatile("mrs r0, cpsr\n bic r0, r0, #128\n msr cpsr_c, r0" ::: "r0","memory");
+#endif
     unsigned stroke = 0, pressed = 0;
     for (;;) {
         unsigned extra = ~IO16(0x136);
@@ -38,6 +52,11 @@ void start(void) {
         PEN = contact | ((extra & 3) << 20) | (stroke << 24);
     }
 }
+#ifdef HORIZON
+static void vblank(void) {
+    REG(unsigned,0x04000214)=1;
+}
+#endif
 #else
 #define TOP ((volatile u16 *)0x06000000)
 #define LOWER ((volatile u16 *)0x06200000)

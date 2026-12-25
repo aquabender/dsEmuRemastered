@@ -160,6 +160,10 @@ class RuntimeLayoutView(context: Context, attrs: AttributeSet? = null) : LayoutV
         return Rect(x, y, w - x - (cutout?.right ?: 0), h - y - (cutout?.bottom ?: 0))
     }
 
+    fun horizonViewport(): Rect? = if (thorPreset) {
+        ThorPanels.horizon(contentArea(), upperPanel, areScreensSwapped, widthTrim)
+    } else null
+
     private fun rebuildPanels(area: Rect = contentArea()) {
         releaseStylus()
         destroyLayout()

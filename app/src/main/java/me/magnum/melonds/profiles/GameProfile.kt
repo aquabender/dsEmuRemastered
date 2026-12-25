@@ -79,6 +79,9 @@ data class GameProfile(
         for (id in listOfNotNull(cameraRule, assetPackId, patchId)) {
             require(id.matches(Regex("[A-Za-z0-9_-]{1,64}"))) { "Invalid reserved identifier" }
         }
+        require(cameraRule != HorizonCamera.ID || game == HorizonCamera.game) {
+            "Horizon camera requires the verified Prism Horizon build"
+        }
         require(this[Field.cursor] == 0 || this[Field.pad] == 0 ||
             this[Field.press] != 2 - this[Field.pad]) { "Choose different cursor and pad triggers" }
         return this

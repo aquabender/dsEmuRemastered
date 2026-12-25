@@ -15,10 +15,14 @@ data class GraphicsChoice(
     val top: Int = 0,
     val touch: Int = 0,
     val original: Boolean = false,
+    val horizon: Boolean = false,
 ) {
+    val wide get() = horizon && !original
+
     companion object {
         fun from(profile: GameProfile?, canScale: Boolean) = if (profile == null) GraphicsChoice() else GraphicsChoice(
             if (canScale) profile[Field.scale3d] else 0, profile[Field.topFilter], profile[Field.touchFilter],
+            horizon = HorizonCamera.enabled(profile),
         )
     }
 

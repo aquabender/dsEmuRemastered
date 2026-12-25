@@ -100,7 +100,8 @@ void start(void) {
     CAMERA=READY;
     for (;;) {
         while (IO16(6)>=192) {}
-        while (IO16(6)<192) {}
+        // Sample after the ARM7 vblank IRQ at scanline 192.
+        while (IO16(6)<193) {}
         unsigned reply=CAMERA;
         CAMERA=READY;
         unsigned pen=PEN;

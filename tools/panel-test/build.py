@@ -26,7 +26,7 @@ with TemporaryDirectory() as temp:
     ]:
         out = Path(temp) / 'panel.bin'
         run([tools / 'clang', '--target=arm-none-eabi', '-mcpu=' + arch,
-             *(['-DHORIZON'] if wide and cpu == 9 else []), '-marm', '-DARM' + str(cpu), '-O2', '-ffreestanding', '-nostdlib',
+             *(['-DHORIZON'] if wide else []), '-marm', '-DARM' + str(cpu), '-O2', '-ffreestanding', '-nostdlib',
              '-fuse-ld=lld', '-Wl,--oformat=binary,-Ttext=' + hex(addr) + ',-e,start',
              here / ('prism.c' if prism and cpu == 9 else 'panels.c'), '-o', out], check=True)
         data = out.read_bytes()

@@ -51,6 +51,8 @@ object MelonEmulator {
         screenshotBuffer: ByteBuffer,
     )
 
+    external fun setHorizonWide(enabled: Boolean)
+
     external fun setupCheats(cheats: Array<Cheat>)
 
     external fun setupAchievements(achievements: Array<RASimpleAchievement>, leaderboards: Array<RASimpleLeaderboard>, richPresenceScript: String?)

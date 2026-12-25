@@ -179,8 +179,9 @@ class ProfileActivity : AppCompatActivity() {
 
     private fun update() {
         info.text = "GAME PROFILE   ·   ${key.code}   /   Rev ${key.revision}   /   ${key.sha256.take(10)}" +
-            if (listOf(draft.cameraRule, draft.assetPackId, draft.patchId).any { it != null })
-                "\nCamera, packs and patch IDs are reserved. No backend is active." else ""
+            (if (HorizonCamera.enabled(draft)) "\nPrism Horizon · 16:9 gameplay · 4:3 menus" else "") +
+            (if (draft.cameraRule?.let { it != HorizonCamera.ID } == true || draft.assetPackId != null || draft.patchId != null)
+                "\nUnrecognized camera, pack and patch IDs stay inactive." else "")
         captions.forEach { (field, view) ->
             val origin = when (field.name) {
                 in draft.overrides -> "override"

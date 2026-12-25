@@ -14,12 +14,14 @@ class Shader(
     val attribPos: Int
     val attribAlpha: Int
     val uniformTex: Int
+    val uniformHorizon: Int
 
     init {
         GLES30.glUseProgram(programId)
         attribUv = GLES30.glGetAttribLocation(programId, "vUV")
         attribPos = GLES30.glGetAttribLocation(programId, "vPos")
         attribAlpha = GLES30.glGetAttribLocation(programId, "vAlpha")
+        uniformHorizon = GLES30.glGetUniformLocation(programId, "horizonRect")
         uniformTex = GLES30.glGetUniformLocation(programId, "tex")
         GLES30.glUseProgram(0)
     }

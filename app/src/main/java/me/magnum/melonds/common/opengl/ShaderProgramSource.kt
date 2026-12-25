@@ -60,16 +60,17 @@ class ShaderProgramSource private constructor(val textureFiltering: TextureFilte
 
         // Sample the actual native texture size, including the two separator rows
         // scaled by the GL renderer. Keep the bilinear footprint inside this LCD.
-        private fun scaledShader(sharp: Boolean) = ShaderProgramSource(
-            TextureFiltering.LINEAR,
+        private fun scaledShader(sharp: Boolean, horizon: Boolean = false, nearest: Boolean = false) = ShaderProgramSource(
+            if (nearest) TextureFiltering.NEAREST else TextureFiltering.LINEAR,
             """#version 300 es
                 in vec2 vUV;
                 in vec2 vPos;
                 in float vAlpha;
                 out vec2 uv;
                 out float alpha;
+                ${if (horizon) HORIZON_VERTEX else ""}
                 void main() {
-                    gl_Position = vec4(vPos, 0.0, 1.0);
+                    gl_Position = vec4(${if (horizon) "horizonPosition()" else "vPos"}, 0.0, 1.0);
                     uv = vUV;
                     alpha = vAlpha;
                 }
@@ -100,6 +101,26 @@ class ShaderProgramSource private constructor(val textureFiltering: TextureFilte
             """
         )
 
+        // Check the three HUD lamps on the very texture being drawn. This keeps
+        // menu, cutscene and stale frames in 4:3 without CPU texture readback.
+        private const val HORIZON_VERTEX = """
+            uniform highp sampler2D tex;
+            uniform vec4 horizonRect;
+            vec3 lamp(int x) {
+                int scale = textureSize(tex, 0).x / 256;
+                return texelFetch(tex, ivec2(x, 10) * scale, 0).rgb;
+            }
+            vec2 horizonPosition() {
+                if (distance(lamp(10), vec3(1,0,1)) > 0.13 ||
+                    distance(lamp(16), vec3(1)) > 0.13 ||
+                    distance(lamp(22), vec3(0,1,0)) > 0.13) return vPos;
+                return mix(horizonRect.xy, horizonRect.zw, vUV * vec2(1.0, 386.0/192.0));
+            }
+        """
+
+        val HorizonNearest = scaledShader(false, horizon = true, nearest = true)
+        val HorizonLinear = scaledShader(false, horizon = true)
+        val HorizonSharp = scaledShader(true, horizon = true)
         val LinearShader = scaledShader(false)
         val SharpShader = scaledShader(true)
 
