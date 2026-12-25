@@ -5,6 +5,7 @@ import android.content.Context
 import me.magnum.melonds.domain.model.RendererConfiguration
 import me.magnum.melonds.domain.model.VideoFiltering
 import me.magnum.melonds.domain.model.VideoRenderer
+import me.magnum.melonds.packs.PackRef
 
 /** The scaled 3D renderer needs GLES 3.1. The final display pass only needs 3.0. */
 fun Context.supportsScaled3D(): Boolean =
@@ -16,6 +17,9 @@ data class GraphicsChoice(
     val touch: Int = 0,
     val original: Boolean = false,
     val horizon: Boolean = false,
+    /** The HD pack this game should use. It only counts once it is loaded. */
+    val pack: PackRef? = null,
+    val packReady: Boolean = false,
 ) {
     val wide get() = horizon && !original
 
@@ -23,6 +27,8 @@ data class GraphicsChoice(
         fun from(profile: GameProfile?, canScale: Boolean) = if (profile == null) GraphicsChoice() else GraphicsChoice(
             if (canScale) profile[Field.scale3d] else 0, profile[Field.topFilter], profile[Field.touchFilter],
             horizon = HorizonCamera.enabled(profile),
+            // Packs draw through the scaled 3D renderer.
+            pack = profile.assetPackId?.takeIf { canScale }?.let { PackRef(profile.game, it) },
         )
     }
 
@@ -30,6 +36,9 @@ data class GraphicsChoice(
     fun renderer(base: RendererConfiguration): RendererConfiguration = when {
         original -> base.copy(renderer = VideoRenderer.SOFTWARE, internalResolutionScaling = 1)
         scale in 1..8 -> base.copy(renderer = VideoRenderer.OPENGL, internalResolutionScaling = scale)
+        // HD art needs OpenGL, and more pixels than the DS had to show its detail.
+        packReady && base.renderer != VideoRenderer.OPENGL ->
+            base.copy(renderer = VideoRenderer.OPENGL, internalResolutionScaling = 4)
         else -> base
     }
 

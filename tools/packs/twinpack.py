@@ -1,6 +1,6 @@
 """Texture identities and pack files for Twinleaf DS. Python 3.10+, standard library only.
 
-The identity functions mirror app/src/main/cpp/renderer/TexturePack.cpp. A texture is
+The identity functions mirror app/src/main/cpp/renderer/TextureReplacer.cpp. A texture is
 named by its DS format, size, texels and the palette colors it actually uses, never by
 its address in video memory. See docs/packs/README.md.
 """

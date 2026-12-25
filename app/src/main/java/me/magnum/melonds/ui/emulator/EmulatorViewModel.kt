@@ -10,6 +10,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.coroutineScope
@@ -33,6 +34,7 @@ import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import me.magnum.melonds.MelonEmulator
 import me.magnum.melonds.common.romprocessors.RomFileProcessorFactory
 import me.magnum.melonds.common.runtime.ScreenshotFrameBufferProvider
@@ -78,6 +80,9 @@ import me.magnum.melonds.ui.emulator.model.RAIntegrationEvent
 import me.magnum.melonds.ui.emulator.model.RumbleEvent
 import me.magnum.melonds.ui.emulator.model.RuntimeInputLayoutConfiguration
 import me.magnum.melonds.ui.emulator.model.RuntimeRendererConfiguration
+import me.magnum.melonds.packs.ActivePack
+import me.magnum.melonds.packs.PackRef
+import me.magnum.melonds.packs.PackStore
 import me.magnum.melonds.profiles.GraphicsChoice
 import me.magnum.melonds.ui.emulator.model.ToastEvent
 import me.magnum.melonds.ui.emulator.rewind.model.RewindSaveState
@@ -107,6 +112,7 @@ class EmulatorViewModel @Inject constructor(
     private val uiLayoutProvider: UILayoutProvider,
     private val emulatorManager: EmulatorManager,
     private val emulatorSession: EmulatorSession,
+    private val packs: PackStore,
     private val retroAchievementsSubmissionHandler: RetroAchievementsSubmissionHandler,
     savedStateHandle: SavedStateHandle,
 ) : ViewModel() {
@@ -729,20 +735,58 @@ class EmulatorViewModel @Inject constructor(
     private val graphics = MutableStateFlow(GraphicsChoice())
     val showingOriginal get() = graphics.value.original
 
+    /** The wanted pack, with the store revision so a reinstalled pack loads again. */
+    private val packRequest = MutableStateFlow<Pair<PackRef, Int>?>(null)
+    private var activePack: ActivePack? = null
+    val packName get() = activePack?.name
+    val packCounts get() = activePack?.counts()
+
     fun setGraphics(choice: GraphicsChoice) {
+        // A pack stays loaded behind Original, which makes switching back quick.
+        val request = choice.pack?.let { it to packs.revision }
+        applyGraphics(choice.copy(packReady = activePack != null && request == packRequest.value))
+        packRequest.value = request
+    }
+
+    private fun applyGraphics(choice: GraphicsChoice) {
         val rom = (_emulatorState.value as? EmulatorState.RunningRom)?.rom ?: return
         val old = graphics.value
         if (old.wide != choice.wide) MelonEmulator.setHorizonWide(choice.wide)
         graphics.value = choice
         // Final filters use the presentation shader only. Native settings are applied
         // by the emulator thread on the next frame when the 3D choice changes.
-        if (old.scale != choice.scale || old.original != choice.original) {
-            sessionCoroutineScope.launch { emulatorManager.updateRomEmulatorConfiguration(rom, choice) }
+        if (old.scale != choice.scale || old.original != choice.original || old.packReady != choice.packReady) {
+            sessionCoroutineScope.launch { emulatorManager.updateRomEmulatorConfiguration(rom, graphics.value) }
+        }
+    }
+
+    private fun startLoadingPacks() {
+        packRequest.value = null
+        sessionCoroutineScope.launch {
+            packRequest.collectLatest { request ->
+                val ref = request?.first ?: return@collectLatest
+                val installed = withContext(Dispatchers.IO) { packs.find(ref) }
+                if (installed == null) {
+                    _toastEvent.tryEmit(ToastEvent.PackNotInstalled)
+                    return@collectLatest
+                }
+                val pack = ActivePack(installed)
+                try {
+                    activePack = pack
+                    applyGraphics(graphics.value.copy(packReady = true))
+                    // Another choice or the end of the game cancels this.
+                    awaitCancellation()
+                } finally {
+                    activePack = null
+                    pack.close()
+                }
+            }
         }
     }
 
     private fun startObservingRendererConfiguration() {
         graphics.value = GraphicsChoice()
+        startLoadingPacks()
         sessionCoroutineScope.launch {
             combine(settingsRepository.observeRenderConfiguration(), graphics) { base, choice ->
                 val native = choice.renderer(base)

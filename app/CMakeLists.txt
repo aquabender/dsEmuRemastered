@@ -35,6 +35,7 @@ add_library(
         src/main/cpp/MelonDSAndroidConfiguration.cpp
         src/main/cpp/MelonDSAndroidInterface.cpp
         src/main/cpp/MelonDSNandJNI.cpp
+        src/main/cpp/PackJNI.cpp
         src/main/cpp/NativeGlContext.cpp
         src/main/cpp/UriFileHandler.cpp
         src/main/cpp/JniEnvHandler.cpp
@@ -47,4 +48,4 @@ add_library(
         src/main/cpp/performancehint/ThreadSafePerformanceHintSession.cpp
 )
 
-target_link_libraries(melonDS-android-frontend melonDS-lib)
+target_link_libraries(melonDS-android-frontend melonDS-lib jnigraphics)

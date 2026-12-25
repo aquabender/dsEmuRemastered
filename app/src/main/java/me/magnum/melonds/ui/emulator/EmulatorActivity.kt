@@ -487,6 +487,7 @@ class EmulatorActivity : AppCompatActivity() {
                 viewModel.toastEvent.collectLatest {
                     val (message, duration) = when (it) {
                         ToastEvent.GbaLoadFailed -> R.string.error_load_gba_rom to Toast.LENGTH_SHORT
+                        ToastEvent.PackNotInstalled -> R.string.hd_pack_not_installed to Toast.LENGTH_LONG
                         ToastEvent.QuickSaveSuccessful -> R.string.saved to Toast.LENGTH_SHORT
                         ToastEvent.QuickLoadSuccessful -> R.string.loaded to Toast.LENGTH_SHORT
                         ToastEvent.RewindNotEnabled -> R.string.rewind_not_enabled to Toast.LENGTH_SHORT

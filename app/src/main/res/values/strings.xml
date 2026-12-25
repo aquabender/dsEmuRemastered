@@ -619,4 +619,5 @@
         <item>Fit bottom</item>
         <item>Fit right</item>
     </string-array>
+    <string name="hd_pack_not_installed">This game\'s HD pack is not installed</string>
 </resources>
