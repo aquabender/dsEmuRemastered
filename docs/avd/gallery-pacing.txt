@@ -1,0 +1,28 @@
+Prism Gallery, crate spinning, two displays (1080x1920 host, 800x600 peer), Android 13 x86_64 simulator with -gpu host.
+python tools/panel-test/pace.py emulator-5584 --seconds 12, then 45 for the last run. CPU is user plus system time of the app process.
+
+Round 1
+software     CPU 712 ms per second
+host n=742 mean=16.69 ms median=16.70 ms p95=18.60 ms
+peer n=741 mean=16.69 ms median=16.70 ms p95=18.61 ms
+OpenGL 4x    CPU 587 ms per second
+host n=745 mean=16.66 ms median=16.67 ms p95=19.00 ms
+peer n=745 mean=16.67 ms median=16.67 ms p95=19.00 ms
+OpenGL 4x with prism-gallery-hd   CPU 591 ms per second
+host n=738 mean=16.67 ms median=16.66 ms p95=18.45 ms
+peer n=739 mean=16.67 ms median=16.67 ms p95=18.44 ms
+
+Round 2, reverse order
+OpenGL 4x with prism-gallery-hd   CPU 620 ms per second   total PSS 280480 KiB
+host n=735 mean=16.67 ms median=16.66 ms p95=18.92 ms
+peer n=735 mean=16.67 ms median=16.66 ms p95=18.92 ms
+OpenGL 4x    CPU 549 ms per second   total PSS 277096 KiB
+host n=738 mean=16.67 ms median=16.63 ms p95=18.56 ms
+peer n=739 mean=16.67 ms median=16.63 ms p95=18.56 ms
+software     CPU 697 ms per second   total PSS 273489 KiB
+host n=746 mean=16.66 ms median=16.63 ms p95=19.17 ms
+peer n=745 mean=16.67 ms median=16.64 ms p95=19.17 ms
+
+45 seconds, OpenGL 4x with prism-gallery-hd   CPU 484 ms per second
+host n=2700 mean=16.67 ms median=16.62 ms p95=18.03 ms
+peer n=2700 mean=16.67 ms median=16.62 ms p95=18.03 ms

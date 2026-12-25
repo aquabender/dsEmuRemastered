@@ -1,0 +1,15 @@
+{
+  "version": 2,
+  "game": {
+    "code": "TLTE",
+    "region": "E",
+    "revision": 0,
+    "sha256": "88ef3ddfafaa9f712cd08cdded291f63f3acd1383e26b7bbfb5a030c51fdf208"
+  },
+  "values": {
+    "scale3d": 4,
+    "topFilter": 3,
+    "touchFilter": 3
+  },
+  "assetPackId": "prism-gallery-hd"
+}

@@ -2,11 +2,11 @@
 
 Pause a DS game and choose Tools → Profile, or choose Profile in the library. Touch Focus + stick steering is a one-tap preset, then Save commits it to this ROM only. Back discards edits. To return to inherited settings, reset one row or all overrides. Remove game profile deletes its imported values and local overrides. R3 is a temporary swap. The ROM is never modified.
 
-The supplied [test profile](panel-test.json) targets the exact original Panel Test binary published in the Milestone 1 release. Copy the JSON to Android storage and choose Import while editing the matching game. Review it and save. Import replaces the draft only. The full SHA-256 of the decompressed game, four-byte game code (non-alphanumeric bytes normalized to #), final region character and header byte 0x1E must match. Generic homebrew is distinguished by digest. Another build of Panel Test needs its own profile.
+The supplied [test profile](panel-test.json) targets the exact original Panel Test binary published in the Milestone 1 release. Copy the JSON to Android storage and choose Import profile while editing the matching game. Review it and save. Import replaces the draft only. The full SHA-256 of the decompressed game, four-byte game code (non-alphanumeric bytes normalized to #), final region character and header byte 0x1E must match. Generic homebrew is distinguished by digest. Another build of Panel Test needs its own profile.
 
 ## Format
 
-Use [schema.json](schema.json). A v2 document is bounded to 16 KiB on import. Unsupported fields and unsupported versions are rejected. v1 uses deadZonePercent instead of deadZone and has no overrides. The reader migrates that field on import. The one supported camera rule is described below. Other camera identifiers, visual packs and patch IDs are stored but stay inactive.
+Use [schema.json](schema.json). A v2 document is bounded to 16 KiB on import. Unsupported fields and unsupported versions are rejected. v1 uses deadZonePercent instead of deadZone and has no overrides. The reader migrates that field on import. The supported camera rule and `assetPackId` are described below. Other camera rules and all patch IDs are stored but stay inactive.
 
 The emulator uses existing global display and gamepad settings, then applies the matching profile's values and finally its overrides. Missing layout and steering fields default to Classic and normal game controls. Values and overrides share these units.
 
@@ -34,9 +34,15 @@ The version 2 schema adds three optional fields. Existing profiles keep their gl
 | topFilter | 0 follows global filtering, 1 nearest, 2 linear, 3 sharp. Applies to the logical top DS LCD. |
 | touchFilter | Same values, for the logical touch LCD. The filter follows the LCD on swap. |
 
-The optional [Prism Ridge profile](prism.json) requests 2× internal 3D, Sharp on the top LCD and Nearest on the touchscreen. It matches only the supplied build of Prism.nds. On devices without ES 3.2 the scale request remains in the profile but stays inactive. The existing [Panel Test profile](panel-test.json) still belongs to Twinleaf.nds.
+The optional [Prism Ridge profile](prism.json) requests 2× internal 3D, Sharp on the top LCD and Nearest on the touchscreen. It matches only the supplied build of Prism.nds. On devices without ES 3.1 the scale request remains in the profile but stays inactive. The existing [Panel Test profile](panel-test.json) still belongs to Twinleaf.nds.
 
 Original is a temporary comparison switch. It requests native 1× software rendering with nearest sampling on both LCDs. Use profile restores your saved choices. Neither action changes profile JSON, controls, display assignment or touch mapping. Original also disables the Horizon camera for the current comparison.
+
+## HD packs
+
+`assetPackId` names an installed [HD pack](../packs/README.md) for the same game. The profile does not contain the pack. If the pack is not installed, the game keeps its original art and says so when it starts. With a pack, a 3D resolution of 0 becomes 4× OpenGL when global video uses the software renderer.
+
+The [Prism Gallery profile](gallery.json) selects `prism-gallery-hd` with 4× 3D and the Sharp filter on both LCDs. It matches only the supplied build of Gallery.nds.
 
 ## Prism Horizon
 

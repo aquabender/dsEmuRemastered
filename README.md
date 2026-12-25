@@ -2,11 +2,25 @@
 
 An Android 13 handheld fork of [melonDS Android 2.0.1](UPSTREAM.md). It keeps the upstream native core, JNI namespace, emulator clock, audio, library and storage picker. The Thor Dual preset adds independent physical display assignment, shared-frame rendering on two panels, configurable scaling and stylus handling. See [progress](docs/PROGRESS.md) and the [test report](docs/TESTS.md).
 
+## Milestone 3 part 3 · HD packs
+
+An HD pack replaces a game's textures and bitmap letters with sharper versions while it runs. The ROM is not changed. The [pack guide](docs/packs/README.md) covers the format, the limits and how to make a pack. [Prism Gallery](tools/panel-test/README.md#prism-gallery) is an original test scene with a matching pack.
+
+![The same scene without and with the pack](docs/avd/gallery-compare.jpg)
+
+1. Install this build over the previous one. Copy **Gallery.nds** to your DS folder and refresh the library. Copy **prism-gallery-hd.zip** and [gallery.json](docs/profiles/gallery.json) to Downloads.
+2. Hold the **Prism Gallery** card and choose **Profile**. Use **Import profile** for gallery.json. Then choose **HD pack → Import zip**, pick the zip and **Save**. The profile asks for 4× 3D and the Sharp filter on both LCDs.
+3. Play. The room and the text should be smooth. Three things keep their DS pixels on purpose: the ORIGINAL sign, the `&` in the text, and the banner once it turns gold.
+4. On the lower LCD, **Spin** turns the crate and **Palette** changes the banner and the colored line of text. **Move** puts the art somewhere else in video memory, and only the VRAM label should change. **Reset** returns to the start.
+5. Press **L3 → L1** for Graphics. It counts the textures and letters the pack is replacing. **Original** shows the game without the pack, and **Use profile** brings it back. **HD pack** switches between installed packs, and **Save & play** applies the choice.
+
+Packs need OpenGL ES 3.1 and an exact ROM match. Simulator results and the open Thor checks are in the [test report](docs/TESTS.md#milestone-3-part-3--hd-packs).
+
 ## Milestone 3 part 2 · widescreen
 
 Install this branch's updated debug APK over the graphics preview. Add **Horizon.nds** to your DS folder and refresh the library. Use the [build instructions](tools/panel-test/README.md#prism-horizon) if building from source. Keep [horizon.json](docs/profiles/horizon.json) in Downloads.
 
-1. Open **Prism Horizon**. The default camera is 4:3. The lower map says **CLASSIC**. Import horizon.json under **Profile → Import** and choose **Save**. During play, **L3 → R1 → Profile** opens the editor.
+1. Open **Prism Horizon**. The default camera is 4:3. The lower map says **CLASSIC**. Import horizon.json under **Profile → Import profile** and choose **Save**. During play, **L3 → R1 → Profile** opens the editor.
 2. The map should say **WIDE**. Look for the gold and teal beacons at the left and right edges, a round sun and the same vertical framing. Drag across the lower map to move the crystal. DS X spins and DS A resets.
 3. DS Start opens and closes a 4:3 pause scene. DS Select plays a fixed 4:3 shot for 180 emulated frames. Both return to the wide camera. R3 swaps the LCDs and the touch map follows its image.
 4. **L3 → L1 → Original** returns to 4:3 software with nearest sampling. **Use profile** restores the saved camera. To change *only* the framing, cycle **Camera** under Graphics and select **Save & play**. This also enables widescreen without importing JSON on the supported build.
@@ -24,13 +38,13 @@ Install the debug APK over Milestone 2 with the same signing key. The original T
 
 ## Handheld controls and profiles
 
-Keep your game directory and saves. The Panel Test JSON example is optional and opens from Profile → Import.
+Keep your game directory and saves. The Panel Test JSON example is optional and opens from Profile → Import profile.
 
 - Move between cards with the D-pad and start the selected game with A. The second panel shows its local save slots, last-played date and active profile. Press L1 or R1 to switch to those actions, use Left and Right, then A. Press B to return. On a single panel, hold a card or use a shoulder. The gear opens game settings. Use the overflow menu to toggle OLED dark mode.
 - Open pause with L3, Mode or Android Back. Game has Resume and the available core actions, including save and load state where supported. Press R1 from Game to reach Tools. Open Display, Profile, Global video, Sound, Controls or Settings. B resumes from the quick menu. Detailed settings still use Android screens. The full emulator settings retain their upstream theme.
 - Under Tools → Display, **Classic** restores the original order now. **Touch Focus** puts the touch LCD above. R3 swaps at any time during play. **Match physical widths** shows two rulers. Reduce the physically wider LCD until the marks align, then Save. Reset and Save to remove trim. Trimming uses fractional scaling on that LCD.
 - For a persistent layout, open Profile on the selected game. Use **Touch Focus + stick steering**, check the movement preview and Save. Steering starts a stroke outside the dead zone. Lift the stick to neutral after direct touch. The optional right stick moves a cursor. Hold its configured press button to draw. In Touch Focus, set the lower stylus pad to L2 or R2 and hold it while dragging across the map. Pick different buttons for pad and cursor.
-- Reset a field to its profile value, reset overrides together or remove the game profile to restore defaults on the next launch. See the [profile format, schema and Panel Test example](docs/profiles/README.md). A file hash check can take time on large games. Unverified files use global defaults. Only the verified Horizon build has a wider camera. Asset packs remain inactive.
+- Reset a field to its profile value, reset overrides together or remove the game profile to restore defaults on the next launch. See the [profile format, schema and Panel Test example](docs/profiles/README.md). A file hash check can take time on large games. Unverified files use global defaults. Only the verified Horizon build has a wider camera.
 
 ## Build and install
 

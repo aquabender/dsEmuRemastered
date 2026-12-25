@@ -57,4 +57,4 @@ The lower LCD has proportional, word-wrapped text on a dithered gradient, a line
 | Reset or DS A | Returns to the exact starting frame |
 | D-pad, L, R | Moves the camera |
 
-The art is original and drawn by `gallery_art.py`, which needs NumPy and Pillow. `gallery.bin` holds its DS versions so the ROM builds without them. `python tools/panel-test/gallery_art.py --pack tools/panel-test/Gallery.nds OUTPUT.zip` builds the matching HD pack for that exact ROM.
+The art is original and drawn by `gallery_art.py`, which needs NumPy and Pillow. `gallery.bin` holds its DS versions so the ROM builds without them. `python tools/panel-test/gallery_art.py --pack tools/panel-test/Gallery.nds OUTPUT.zip` builds the matching HD pack for that exact ROM. [gallery.json](../../docs/profiles/gallery.json) is a profile that uses it.

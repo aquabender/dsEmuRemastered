@@ -172,3 +172,64 @@ On 2026-12-25 the owner ran this build on their AYN Thor and reported that every
 7. Another game looked and played as before.
 
 This is the owner's report. No captures, frame times, temperatures, memory figures or input latency measurements were supplied, and no ten-minute run was requested. Those remain open. To measure them, compare Camera 4:3 and 16:9 with matching filters at 1× and 2× GL, using the same power and refresh settings.
+
+## Milestone 3 part 3 · HD packs
+
+Source [f6a27eeb](https://github.com/aquabender/dsEmuRemastered/commit/f6a27eeb). Tested with [Prism Gallery](../tools/panel-test/README.md#prism-gallery) and its pack. APK SHA-256 `841f92e3dee3a03df54bb35b0ad780a7246b0b477114ddb464e58a5058b69303`, same signer as part 2.
+
+### Automated checks
+
+- The app builds for arm64-v8a, armeabi-v7a and x86_64. All 41 JVM tests passed. Seven are new and cover pack import: exact game match, file names, sizes, limits, damaged images and keeping the installed pack when an import fails. All eight instrumentation tests passed.
+- `tools/packs/test_glyphs.py` draws text into a synthetic DS screen and checks what the letter search finds. It covers every glyph, punctuation, a missing glyph, text over 3D, plain lines and dots, brightness fades, a shadowed font and the screen edges. 526 letters with one wrong pixel were all refused. It also passed with undefined behavior checks on.
+- All 12 new or changed shaders compile offline with the NDK's glslc as OpenGL ES 3.1 and 3.2. The simulator only runs them as 3.1.
+- Building the ROM and the pack again gave identical files.
+
+### Android 13 virtual device
+
+Twinleaf33 (x86_64) with `-gpu host`, OpenGL ES 3.1, both LCDs stacked on 1080×1920 unless noted. "Identical" means every pixel of the capture matched.
+
+| Check | Result |
+| --- | --- |
+| [Pack at 4×](avd/gallery-compare.jpg) | 9 of the 10 textures on screen replaced. The tenth is the ORIGINAL sign, which the pack leaves out. 247 letters replaced, which is all of them except the two `&` |
+| [Palette](avd/gallery-palettes.jpg) | Teal and crimson banners use their own images. Gold is not in the pack and shows DS art. [The ink](avd/gallery-letters.png) follows each palette. Three presses return to an identical picture |
+| Move | Only the VRAM label changes |
+| Spacing and wrapping | Letters sit exactly where the game put them, across three wrapped lines |
+| Transparency | Fern edges, tinted glass, lamp glow and tapestry fringe look right by eye |
+| [Original](avd/gallery-menu.png) | Identical to the software renderer without a pack. Use profile returns to an identical HD picture |
+| Spin, Reset, Home and back | Replacement stays complete in motion. Reset and returning to the app are identical |
+| Save state, load state, reset game | Identical |
+| Pack with only a font | Letters as with the full pack, textures original |
+| Image or font sheet that cannot be decoded | Only that part keeps its DS art |
+| Wrong game, damaged zip | Refused with the reason. Nothing installed |
+| Pack in the profile but not installed | A message says so and the game keeps its original art |
+| Another game in the same session | Prism Ridge at 4× is identical to a run without packs |
+| Prism Ridge and Horizon without a pack | Software and 4× are identical before and after the letter and precision changes |
+| [Two displays](avd/gallery-dual.jpg) | Each panel shows its own LCD, and touch works on the lower one |
+| 54 pack switches in one run | Memory went from 283 to 291 MB and stopped rising after the first 24 |
+
+OpenGL without a pack is about 4 levels of 255 darker than the software renderer. The core drops the lowest color bits, and that has not changed. With a pack the difference is about 2 levels.
+
+### Pacing and limits
+
+Crate spinning, 1080×1920 host with an 800×600 virtual second display, 12 seconds per run. The [full record](avd/gallery-pacing.txt) has both rounds.
+
+| Run | Host mean | Host p95 | CPU per second |
+| --- | ---: | ---: | ---: |
+| Software 1× | 16.69, 16.66 | 18.60, 19.17 | 712, 697 |
+| OpenGL 4× | 16.66, 16.67 | 19.00, 18.56 | 587, 549 |
+| OpenGL 4× with pack | 16.67, 16.67 | 18.45, 18.92 | 591, 620 |
+| OpenGL 4× with pack, 45 s | 16.67 | 18.03 | 484 |
+
+Times are in milliseconds. All runs held 60 frames per second. This PC's GPU does the drawing here, so the numbers do not predict the Thor. The letter search runs only when a 2D picture changes. A full page of text took about 0.5 ms on this PC, and 16-color noise, its worst case, about 2 ms. Input latency was not measured.
+
+### Thor checks
+
+Not run yet. The owner is asked to confirm:
+
+1. The update installs over part 2. The profile and the pack import, and the HD pack row says 10 textures and 69 letters.
+2. The room and the text are smooth. The ORIGINAL sign, the `&` and the gold banner keep their DS pixels.
+3. Graphics shows OpenGL 4×, 9 of 10 textures, 247 letters and about 60 fps.
+4. Spin is smooth. Move changes nothing but the VRAM label. Reset returns to the start.
+5. Original and Use profile switch cleanly, and so does R3.
+6. The picture is still right after sleep and wake.
+7. One of the owner's own games plays as before, with and without OpenGL.
