@@ -1,6 +1,6 @@
 # Twinleaf DS · development log
 
-Branch `thor-dual-screen`. Milestones 1 to 3 part 3 are confirmed on the Thor. Milestone 4 is built and waits for the owner's check. See the latest entries below. Origin is https://github.com/aquabender/dsEmuRemastered.git and upstream is https://github.com/rafaelvcaetano/melonDS-android.git.
+Branch `thor-dual-screen`. Milestones 1 to 3 part 3 are confirmed on the Thor. Milestone 4 is published and waits for the owner's check. [Milestone 5](MILESTONE-5.md) is in progress. See the latest entries below. Origin is https://github.com/aquabender/dsEmuRemastered.git and upstream is https://github.com/rafaelvcaetano/melonDS-android.git.
 
 ## Starting point
 
@@ -223,3 +223,7 @@ The owner reported M2 working on the Thor and asked to proceed. Specific hardwar
 - At the owner's request the build was published on 2026-12-25 as the pre-release [twinleaf-m4-debug](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m4-debug), tagged at 1e69bd98.
 - Open: the owner's check on the Thor, with Prism Road and at least two of their own games. Until then every commercial game counts as unverified.
 - **Next task:** act on that report. For a game without a patch for the owner's version, the profile editor shows the version code, and a line for it can be added in `tools/widescreen/convert.py`. After that, the remaining Milestone 3 topics are texture capture for HD packs, model smoothing, lighting and frame interpolation.
+
+## Milestone 5, plan
+
+The owner asked for widescreen in games without a published patch, such as Phantom Hourglass, and approved the plan on 2026-12-25. [MILESTONE-5.md](MILESTONE-5.md) has the goal, the rules, the steps and the checks. The emulator will draw the 3D view 342 pixels wide and keep the game's own 256 pixels unchanged in the middle, on whichever LCD shows the 3D world.
