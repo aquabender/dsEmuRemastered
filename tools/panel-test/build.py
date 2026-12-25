@@ -1,15 +1,19 @@
 # Python 3.10+ and Android NDK r28. No SDK assets, BIOS or logo required.
 import os
+import sys
 from pathlib import Path
 from struct import pack_into
 from subprocess import run
 from tempfile import TemporaryDirectory
 
 here = Path(__file__).resolve().parent
+prism = sys.argv[1:] == ['--prism']
+if sys.argv[1:] and not prism:
+    raise SystemExit('Usage: build.py [--prism]')
 ndk = Path(os.environ['ANDROID_HOME']) / 'ndk/28.0.13004108'
 tools = next((ndk / 'toolchains/llvm/prebuilt').glob('*/bin'))
 rom = bytearray(128 * 1024)
-rom[:16] = b'TWINLEAF    ####'
+rom[:16] = b'PRISM       TL3E' if prism else b'TWINLEAF    ####'
 pack_into('<II', rom, 0x80, len(rom), 0x200)
 
 with TemporaryDirectory() as temp:
@@ -21,7 +25,7 @@ with TemporaryDirectory() as temp:
         run([tools / 'clang', '--target=arm-none-eabi', '-mcpu=' + arch,
              '-marm', '-DARM' + str(cpu), '-O2', '-ffreestanding', '-nostdlib',
              '-fuse-ld=lld', '-Wl,--oformat=binary,-Ttext=' + hex(addr) + ',-e,start',
-             here / 'panels.c', '-o', out], check=True)
+             here / ('prism.c' if prism and cpu == 9 else 'panels.c'), '-o', out], check=True)
         data = out.read_bytes()
         assert len(data) < 0x7000
         rom[offset:offset+len(data)] = data
@@ -46,11 +50,11 @@ for y in range(32):
         color = (2 if y < 16 else 3) if 4 <= x <= 27 and 3 <= y % 16 <= 12 else 1
         rom[banner + 32 + 32 * tile + pixel // 2] |= color << (4 * (x % 2))
 pack_into('<HHHH', rom, banner + 0x220, 0, 0x2841, 0x7ee0, 0x37e4)
-title = 'Panel Test\nTwinleaf DS'.encode('utf-16-le')
+title = (('Prism Ridge' if prism else 'Panel Test') + '\nTwinleaf DS').encode('utf-16-le')
 for lang in range(6):
     pos = banner + 0x240 + lang * 256
     rom[pos:pos+len(title)] = title
 pack_into('<H', rom, banner + 2, crc(rom[banner+32:banner+0x840]))
 pack_into('<H', rom, 0x15c, crc(rom[0xc0:0x15c]))
 pack_into('<H', rom, 0x15e, crc(rom[:0x15e]))
-(here / 'Twinleaf.nds').write_bytes(rom)
+(here / ('Prism.nds' if prism else 'Twinleaf.nds')).write_bytes(rom)

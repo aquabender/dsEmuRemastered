@@ -11,3 +11,11 @@ across the top correspond to A, B, Select, Start, Right, Left, Up, Down, R, L,
 X and Y. Drag over the nine lower targets to draw white lines. B clears the grid.
 Check that pen-up moves between targets do not draw lines. Save a state with a
 distinct drawing, clear and reload. This program has no battery save or audio.
+
+## Prism Ridge
+
+With the same NDK run `python tools/panel-test/build.py --prism`. Put the separate Prism.nds in your DS library. The original Twinleaf.nds and its profile remain unchanged.
+
+This original direct-boot test uses the DS geometry engine for a faceted crystal, circular sun and landscape. The second LCD contains a native bitmap font and three resolving patterns. DS X toggles rotation. The D-pad moves the model and DS A resets the reference frame. The lower button indicator lights while a button is held. Default Android mappings use the north face button for DS X and east for DS A.
+
+Start in Classic. Capture a screenshot after releasing A. Compare identical framing, sun shape, facet edges, stripes and the smallest lettering after each change. For motion tests, start rotation with X, allow a warmup and sample both SurfaceFlinger layers with `python tools/panel-test/pace.py SERIAL --seconds 20`. Use 600 seconds for a sustained run. Automatic layer discovery targets the API 33 AVD. Check `adb -s SERIAL shell dumpsys SurfaceFlinger --list` for the host and peer SurfaceView layers and pass both exact names with `--layers HOST PEER` if needed. Some devices withhold actual presentation timestamps. Do not equate frame submission with presentation or simulated input with physical latency.

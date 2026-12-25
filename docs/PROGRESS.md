@@ -97,3 +97,11 @@ The owner reported Twinleaf.nds working on the Thor and requested Milestone 2. T
 - Final debug and instrumentation APKs built in 1m 20s. Verified matching M1 signing certificate, v2 signature, both ARM64 emulator libraries, 25 JVM tests and six Android tests. The existing emulator install updated in place. The app ID is `io.github.aquabender.twinleaf.dev`.
 - Verified copy `../Milestone-2/Twinleaf-DS-debug.apk` matches `app/build/outputs/apk/gitHubProd/debug/app-gitHub-prod-debug.apk` with SHA-256 `265d9eb965d51c9efaef56c121f6b7e1bc439012d01afc2ed852ea3bb39653fa`. The adjacent original Twinleaf.nds matches panel-test.json. Included START-HERE.txt, LICENSE and checksums. The GitHub release for M1 is unchanged.
 - Next test this build on the physical Thor with Panel Test. Start with both launcher panels, stick neutral and finger priority, L2 pad release and the right-stick cursor. Record any axis mapping differences before tuning. Physical ruler alignment, multi-game focus, actual audio, saves and 60/120 Hz checks remain pending. Enhanced, widescreen and visual packs are outside the active backend. No commercial game tests have been run.
+
+## Milestone 3 · repeatable reference scene
+
+The owner reported M2 working on the Thor and asked to proceed. Specific hardware measurements still need device data. Started from 2b9b1948 with the existing Android and JNI pins. The native GL renderer accepts 1× through 8× scaling and requires GLES 3.2. Twinleaf33 offers 3.0, so hardware scaling tests remain pending.
+
+- Added tools/panel-test/prism.c, an optional --prism target in build.py and pace.py. The original Panel Test digest is unchanged. Prism.nds SHA-256 is 3c38fc4632d05f395af17b3383bac0450cb3f7b96119e073a599789c4532dd59.
+- Booted the real DS homebrew on the verified M2 APK. DS X changed the frame and DS A reproduced the [original frame](avd/prism-m2.png) byte-for-byte. A 20 s rotating run on the software GLES AVD gave mean presentation intervals of 27.63 ms host and 27.60 ms peer, p95 37.22 and 37.21 ms. These figures do not predict Thor performance.
+- Next integrate safe per-game rendering choices and instant Original mode. Retain sharp lower-panel text when filtering the other LCD. No commercial test content or patches.
