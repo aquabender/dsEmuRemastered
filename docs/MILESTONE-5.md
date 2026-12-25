@@ -41,7 +41,7 @@ The Thor's upper panel is 16:9 and has room for it. The lower panel is almost sq
 | --- | --- |
 | The middle of the picture is the same as with the feature off | Yes, apart from small differences in shading. The report has the numbers |
 | Circles stay round in the sides, and the HUD keeps its place and shape | Yes |
-| Pen taps hit the right object on the touch LCD | Yes, on the large simulated panel |
+| Pen taps hit the right object on the touch LCD | Yes, on both simulated panels |
 | No flicker with 3D on both LCDs, in fades and in menus | Yes |
 | Save states, rewind, reset, sleep and wake, HD packs and R3 work with it | Yes |
 | The other test games are pixel-identical to before with the feature off, and frame pacing does not change | Yes. The pacing was compared while other programs used the PC |
@@ -50,5 +50,5 @@ The Thor's upper panel is 16:9 and has room for it. The lower panel is almost sq
 ## Limits to expect
 
 - A game decides which objects it sends. If it leaves out what lies outside 4:3, the sides are partly empty there, or things pop in late. The app cannot see that from the outside.
-- The DS draws at most 2,048 polygons per frame. The sides use some of them, so a full scene can lose objects sooner.
+- The DS draws at most 2,048 polygons per frame. The sides only get what the middle leaves over, so a full scene loses objects at the sides first.
 - Only 3D gets wider. Fully 2D games gain nothing.

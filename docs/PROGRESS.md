@@ -1,6 +1,6 @@
 # Twinleaf DS · development log
 
-Branch `thor-dual-screen`. Milestones 1 to 3 part 3 are confirmed on the Thor. Milestone 4 is published and waits for the owner's check. [Milestone 5](MILESTONE-5.md) is in progress. See the latest entries below. Origin is https://github.com/aquabender/dsEmuRemastered.git and upstream is https://github.com/rafaelvcaetano/melonDS-android.git.
+Branch `thor-dual-screen`. Milestones 1 to 3 part 3 are confirmed on the Thor. Milestone 4 is published and waits for the owner's check. [Milestone 5](MILESTONE-5.md) is built and tested in the simulator. It has not been published and not been tried on the Thor. See the latest entries below. Origin is https://github.com/aquabender/dsEmuRemastered.git and upstream is https://github.com/rafaelvcaetano/melonDS-android.git.
 
 ## Starting point
 
@@ -224,9 +224,9 @@ The owner reported M2 working on the Thor and asked to proceed. Specific hardwar
 - Open: the owner's check on the Thor, with Prism Road and at least two of their own games. Until then every commercial game counts as unverified.
 - **Next task:** act on that report. For a game without a patch for the owner's version, the profile editor shows the version code, and a line for it can be added in `tools/widescreen/convert.py`. After that, the remaining Milestone 3 topics are texture capture for HD packs, model smoothing, lighting and frame interpolation.
 
-## Milestone 5, plan
+## Milestone 5 · widescreen without a patch
 
-The owner asked for widescreen in games without a published patch, such as Phantom Hourglass, and approved the plan on 2026-12-25. [MILESTONE-5.md](MILESTONE-5.md) has the goal, the rules, the steps and the checks. The emulator will draw the 3D view 342 pixels wide and keep the game's own 256 pixels unchanged in the middle, on whichever LCD shows the 3D world.
+The owner asked for widescreen in games without a published patch, such as Phantom Hourglass, and approved the plan on 2026-12-25. [MILESTONE-5.md](MILESTONE-5.md) has the goal, the rules, the steps and the checks. The emulator draws the 3D view 342 pixels wide and keeps the game's own 256 pixels in the middle, on whichever LCD shows the 3D world.
 
 - **Step 1, test scene: done.** `tools/panel-test/isle.c` is Prism Isle, an original homebrew with its 3D world on the touch LCD. It has no number that a patch could change. It covers what a wider view has to cope with: a HUD at the border, skies and fades that are one flat 3D picture, 2D effects, three ways to leave out hidden objects, a flat page, a small second viewport, and 3D on both LCDs with display capture. `python tools/panel-test/build.py --isle` builds it. The other five test games are byte-identical to before.
 
@@ -239,3 +239,10 @@ The owner asked for widescreen in games without a published patch, such as Phant
 - In Prism Isle all views, effects, ways to leave out objects, the menu and 3D on both LCDs look right at 1×, 2×, 4× and 8× and with every filter. Gems are picked exactly. The other LCD is identical to 4:3. In the 3D picture, surfaces that the old border used to cut are shaded slightly differently, because they are now split into other triangles.
 - With the feature off, ten pictures of the other test games are identical to Milestone 4. 24,929 native checks and 53 JVM tests pass. The new shaders compile as OpenGL ES 3.1 and 3.2.
 - **Fixed on the way:** settings that reached the core during its first frame were lost, so now and then a game started at 1× without its profile. This is older than Milestone 5. New settings now wait for the emulator thread. With that order forced, the old code lost the profile in 4 of 4 starts and the new code in none of 4.
+
+- **Checks and package: done.** The [test report](TESTS.md#milestone-5--widescreen-without-a-patch) has every result. The debug APK for all three processor types is built from 1de77637 with the unchanged signing key and installs over Milestone 4. The local package is `../Milestone-5/` with the APK, Isle.nds, a short guide and checksums.
+  - Prism Isle now measures depth the same way in every view. Before, its second screen lost the sun and the tops of the trees when both screens showed 3D. That was a mistake in the scene and not in the app.
+  - The Graphics tab has its own text for a single display without room at the sides.
+- Limits: a game can leave out what lies beside the LCD, and then it is missing there. A sky made of several flat pieces is not stretched to the new edges. A game that only shows a stored copy of its 3D picture stays 4:3. Fully 2D games gain nothing.
+- Open: the owner's check on the Thor, with Prism Isle and at least one of their own games. Until then every commercial game counts as unverified. The build has not been published. That needs the owner's approval.
+- **Next task:** act on that report. If a game leaves out too much at the sides, look for the camera number in the owner's own copy, as in the patches of Milestone 4. After that, the remaining Milestone 3 topics are texture capture for HD packs, model smoothing, lighting and frame interpolation.

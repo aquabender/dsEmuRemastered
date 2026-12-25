@@ -304,3 +304,70 @@ Not done yet. Requested checks:
 5. The picture is still wide after sleep and wake.
 6. At least two of the owner's own games from [the list](WIDESCREEN.md#games-at-1610-and-169). Are round things round, does the game show more at the sides, and do things pop in at the edges? Is a menu or film scene ever stretched?
 7. One game with widescreen off plays as before.
+
+
+## Milestone 5 · widescreen without a patch
+
+Source [1de77637](https://github.com/aquabender/dsEmuRemastered/commit/1de77637). Tested with [Prism Isle](../tools/panel-test/README.md#prism-isle), an original scene that is played on the touch LCD. **No commercial game has been run.** APK SHA-256 `857497d811156787cc3071a5d1f80312bc772ced6c99f024111b2ad96c574474`, same signer as Milestone 4.
+
+### Automated checks
+
+- The app builds for arm64-v8a, armeabi-v7a and x86_64. All 53 JVM tests passed. Five are new and cover the choices for each game, the profile field, the picture beside an LCD and touches there. All eight instrumentation tests passed.
+- `tools/widescreen/test_widescreen.py` runs 24,794 checks of the wide view in the simulator, without a game or OpenGL: the cut, the position of every corner, skies and fades, saved states, and what the 2D layers say about the sides. All passed. So did the 139 checks of the patch runner. Fifteen copies with a deliberate mistake all failed, as they should.
+- The three new shaders compile as OpenGL ES 3.1 and 3.2. The simulator only has 3.1.
+- Building the other five test scenes again gave identical files. Isle.nds has SHA-256 `058aa59712cbd39a933f8202d15fb37c970d2c58d798fa09584a710ecefab8f9`.
+
+### Android 13 virtual device
+
+Twinleaf33 (x86_64) with `-gpu host`, OpenGL ES 3.1. "Identical" means every pixel of the capture matched.
+
+| Check | Result |
+| --- | --- |
+| [Shape](avd/isle-compare.jpg) | On a 1920×1080 picture 4:3 is 1440 pixels wide and Wide 3D is 1920. The balls are 103 by 104 pixels in the middle and 103 by 103 at the side, and the sun is 277 by 278 in both |
+| The middle, compared with 4:3 | The other LCD is identical. In the 3D picture up to 19.8% of the pixels differ a little. At most 0.46% differ by more than 8 of 255 and 0.02% by more than 32. Surfaces that cross the old border are now cut further out, so they are split into other triangles and shaded slightly differently |
+| Hearts, button and text | Same place and shape as at 4:3 |
+| Four views, six effects | 3D fade, 2D fade, brightness and tint go on at the sides. A window closes them. The backpack and the menu are 4:3, and the world is wide again at once |
+| What the game leaves out | With nothing or only the box test of the DS, the objects at the sides are there. With its own 4:3 test the game leaves most of them out, as expected |
+| 3D on both LCDs | Both get sides. They are the same in six captures in a row |
+| Touch | The tapped gems turn white, with the picture on the small screen and on the big one. The scene reads the pen within one DS pixel of the target. Touches beside the LCD read 0 and 255 on the right line |
+| Two screens with the pixel sizes of the Thor, 1920×1080 and 1240×1080 | With the island on the lower one, the picture there is 4:3 and Graphics says "Wide 3D needs the upper screen. R3 swaps the pictures". After R3 the island fills the upper one |
+| One tall display | 4:3, and Graphics says "Wide 3D has no room beside the picture" |
+| Original and Use profile | Software at 4:3, then identical to before |
+| Rewind, sleep and wake | Identical to before. The small pictures of rewind show the DS picture without distortion |
+| Save states | A state made with Wide 3D loads at 4:3 and the other way round. States also work in both directions between this build and Milestone 4. Identical pictures |
+| 3D at 1×, 2×, 4× and 8×, all filters | Right shape and no seams |
+| HD pack | [Prism Gallery](../tools/panel-test/README.md#prism-gallery) with its pack: the room goes on at both sides with the sharp textures, and the letters are the same |
+| Other scenes with Wide 3D | Prism Gallery and Prism Road get wider. Prism Ridge, Prism Horizon and Panel Test stay 4:3, because they have nothing beside the LCD |
+| Hardcore mode | The picture stays 4:3 and the menu says "Widescreen is off in hardcore mode". Tested offline with a made-up login, not with a real RetroAchievements account |
+| Profile editor | Offers Off and Wide 3D, and for a game with a patch also 16:10 and 16:9. With Off, a game without a patch shows its version code |
+| All five older scenes with widescreen off | Identical to Milestone 4, in software and at 4× |
+| Profile applied during the first frame | The build of Milestone 4 can lose it and then starts at 1×. With that order forced, it happened in 4 of 4 starts before the fix and in 0 of 4 after it |
+| Update from Milestone 4 | Installs as a normal update and keeps profiles and states |
+| Crashes | None in any run |
+
+### Pacing and limits
+
+Prism Isle at 4×, eight seconds per run, three rounds in turn. These are presentation intervals on the main display in milliseconds.
+
+| Run | Mean | p95 | CPU per second |
+| --- | ---: | ---: | ---: |
+| Milestone 4, 4:3 | 20.69, 20.75, 21.86 | 33.29, 33.11, 34.47 | 590, 611, 685 |
+| This build, 4:3 | 20.78, 20.58, 21.35 | 33.14, 32.87, 33.78 | 636, 564, 640 |
+| This build, Wide 3D | 20.59, 20.87, 22.27 | 32.30, 33.51, 34.06 | 615, 597, 731 |
+
+The three do not differ by more than the runs of one build do. Every run missed frames, also with Milestone 4, while other programs were using this PC. So this shows no slowdown, but it is not a clean 60 frames per second either. This PC's GPU does the drawing here, and the numbers do not predict the Thor. Input latency was not measured.
+
+A commercial game can behave differently from the test scene. It may leave out more at the sides, or do something with its picture that the scene does not cover.
+
+### Thor verification
+
+Not done yet. Requested checks:
+
+1. The update installs over Milestone 4, and profiles and saves are still there.
+2. Prism Isle with Wide 3D: after R3 the island fills the upper screen. The balls are round, and the hearts keep their shape.
+3. Tapping the gems on the upper screen turns them white.
+4. The menu (DS Start) is 4:3. With 3D on both screens (DS Select) and with the effects (DS B) nothing flickers.
+5. Original and Use profile switch cleanly, and the picture is right after sleep and wake.
+6. At least one of the owner's own games, if possible Phantom Hourglass with the touch picture on the upper screen. Is the world wider? Do things pop in or go missing at the sides? Does the picture ever flicker, or stay wide in a menu?
+7. The same game at the 3D resolution the owner likes. Does it still run at full speed?
+8. One game with widescreen off plays as before.

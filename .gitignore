@@ -17,5 +17,6 @@
 *.jks
 *.keystore
 *.apk
+*.stackdump
 bios*.bin
 firmware*.bin
