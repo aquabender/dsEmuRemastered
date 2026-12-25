@@ -27,3 +27,34 @@ Run `python tools/panel-test/build.py --wide` with the same NDK. Copy **Horizon.
 The new target shares the ARM7 pen reader, ARM9 drawing functions and scene geometry with Prism Ridge. Booting on an older emulator gives a 4:3 reference. On a supported Twinleaf build use [the widescreen test sequence](../../README.md#milestone-3-part-2--widescreen). The left beacon is gold and the right beacon is teal. Both are submitted in either mode and clipped naturally by the DS geometry engine. The touch chart represents the visible frustum. Move the crystal to either edge to check the motion limits. Start pauses and Select runs a short scripted view. This fixture has no audio or battery save.
 
 Any source or toolchain change that changes the ROM digest requires re-verifying the handshake, updating HorizonCamera.kt and the sample profile together, then rebuilding the APK. Never substitute a filename or header-only check.
+
+## Prism Gallery
+
+Run `python tools/panel-test/build.py --gallery` with the same NDK. Copy **Gallery.nds** to the DS folder. This scene exists to test HD packs. The other three ROMs are unchanged by it.
+
+The upper LCD is a textured room. Its art covers all seven DS texture formats:
+
+| Object | Format | What it checks |
+| --- | --- | --- |
+| Brick walls | 16 colors | Repeating texture, large area |
+| Floor and ceiling | 256 colors | Mirrored repeat, two sizes of tile |
+| Crate | 16 colors | Rotation, shading, a pack entry that accepts any palette |
+| Banner | 4 colors | One texture with three palettes. The pack covers teal and crimson. Gold must stay original |
+| Fern | 16 colors, color 0 clear | Cutout edges |
+| Glass | A3I5 | Translucency with opaque lead |
+| Lamp glow | A5I3 | Smooth alpha |
+| Tapestry | 4x4 compressed | Block format with clear texels in the fringe |
+| Painting | Direct color | No palette at all |
+| ORIGINAL plaque | 4 colors | Never in the pack, so it must always show DS art |
+
+The lower LCD has proportional, word-wrapped text on a dithered gradient, a line whose ink changes with the banner and a line with `&`, which the font pack leaves out on purpose.
+
+| Input | Effect |
+| --- | --- |
+| Spin or DS X | Turns the crate |
+| Palette or DS Y | Cycles the banner palette and the ink color |
+| Move or Select | Rewrites every texture and palette at another VRAM address. The picture must not change |
+| Reset or DS A | Returns to the exact starting frame |
+| D-pad, L, R | Moves the camera |
+
+The art is original and drawn by `gallery_art.py`, which needs NumPy and Pillow. `gallery.bin` holds its DS versions so the ROM builds without them. `python tools/panel-test/gallery_art.py --pack tools/panel-test/Gallery.nds OUTPUT.zip` builds the matching HD pack for that exact ROM.

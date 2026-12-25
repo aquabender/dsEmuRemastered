@@ -9,28 +9,37 @@ from tempfile import TemporaryDirectory
 here = Path(__file__).resolve().parent
 wide = sys.argv[1:] == ['--wide']
 prism = wide or sys.argv[1:] == ['--prism']
-if sys.argv[1:] and not prism:
-    raise SystemExit('Usage: build.py [--prism | --wide]')
+gallery = sys.argv[1:] == ['--gallery']
+if sys.argv[1:] and not prism and not gallery:
+    raise SystemExit('Usage: build.py [--prism | --wide | --gallery]')
 ndk = Path(os.environ['ANDROID_HOME']) / 'ndk/28.0.13004108'
 tools = next((ndk / 'toolchains/llvm/prebuilt').glob('*/bin'))
-rom = bytearray(128 * 1024)
+rom = bytearray((256 if gallery else 128) * 1024)
 rom[:16] = b'PRISM       TL3E' if prism else b'TWINLEAF    ####'
 if wide:
     rom[:16] = b'HORIZON     TLWE'
+if gallery:
+    rom[:16] = b'GALLERY     TLTE'
+flags = ['-DHORIZON'] if wide else []
+if gallery:
+    # Written by gallery_art.py and kept in Git, so this build needs no image libraries.
+    flags = ['-DART="' + (here / 'gallery.bin').as_posix() + '"']
 pack_into('<II', rom, 0x80, len(rom), 0x200)
 
 with TemporaryDirectory() as temp:
     for cpu, arch, addr, offset, header in [
-        (9, 'arm946e-s', 0x02000000, 0x200, 0x20),
+        # The gallery carries its textures in the ARM9 binary, after the banner.
+        (9, 'arm946e-s', 0x02000000, 0x10c00 if gallery else 0x200, 0x20),
         (7, 'arm7tdmi', 0x03800000, 0x8000, 0x30),
     ]:
         out = Path(temp) / 'panel.bin'
         run([tools / 'clang', '--target=arm-none-eabi', '-mcpu=' + arch,
-             *(['-DHORIZON'] if wide else []), '-marm', '-DARM' + str(cpu), '-O2', '-ffreestanding', '-nostdlib',
+             *flags, '-marm', '-DARM' + str(cpu), '-O2', '-ffreestanding', '-nostdlib',
              '-fuse-ld=lld', '-Wl,--oformat=binary,-Ttext=' + hex(addr) + ',-e,start',
-             here / ('prism.c' if prism and cpu == 9 else 'panels.c'), '-o', out], check=True)
+             here / ('panels.c' if cpu == 7 else 'gallery.c' if gallery else 'prism.c' if prism else 'panels.c'),
+             '-o', out], check=True)
         data = out.read_bytes()
-        assert len(data) < 0x7000
+        assert len(data) < (0x20000 if offset == 0x10c00 else 0x7000)
         rom[offset:offset+len(data)] = data
         pack_into('<IIII', rom, header, offset, addr, addr, len(data))
 
@@ -53,11 +62,11 @@ for y in range(32):
         color = (2 if y < 16 else 3) if 4 <= x <= 27 and 3 <= y % 16 <= 12 else 1
         rom[banner + 32 + 32 * tile + pixel // 2] |= color << (4 * (x % 2))
 pack_into('<HHHH', rom, banner + 0x220, 0, 0x2841, 0x7ee0, 0x37e4)
-title = (('Prism Horizon' if wide else 'Prism Ridge' if prism else 'Panel Test') + '\nTwinleaf DS').encode('utf-16-le')
+title = (('Prism Gallery' if gallery else 'Prism Horizon' if wide else 'Prism Ridge' if prism else 'Panel Test') + '\nTwinleaf DS').encode('utf-16-le')
 for lang in range(6):
     pos = banner + 0x240 + lang * 256
     rom[pos:pos+len(title)] = title
 pack_into('<H', rom, banner + 2, crc(rom[banner+32:banner+0x840]))
 pack_into('<H', rom, 0x15c, crc(rom[0xc0:0x15c]))
 pack_into('<H', rom, 0x15e, crc(rom[:0x15e]))
-(here / ('Horizon.nds' if wide else 'Prism.nds' if prism else 'Twinleaf.nds')).write_bytes(rom)
+(here / ('Gallery.nds' if gallery else 'Horizon.nds' if wide else 'Prism.nds' if prism else 'Twinleaf.nds')).write_bytes(rom)
