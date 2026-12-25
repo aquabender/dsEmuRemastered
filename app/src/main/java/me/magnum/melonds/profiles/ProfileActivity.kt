@@ -39,6 +39,7 @@ class ProfileActivity : AppCompatActivity() {
             Intent(context, ProfileActivity::class.java)
                 .putExtra("identity", Json.encodeToString(GameKey.serializer(), game.key))
                 .putExtra("widescreen", game.widescreen?.best ?: 0)
+                .putExtra("version", game.version)
                 .putExtra("gameName", title)
     }
 
@@ -234,7 +235,7 @@ class ProfileActivity : AppCompatActivity() {
             }
             if (field == Field.widescreen && !view.isEnabled) {
                 view.text = "Widescreen   ·   Original 4:3\n" + if (key == HorizonCamera.game)
-                    "This test scene uses Camera in Graphics" else "No patch for this version of the game"
+                    "This test scene uses Camera in Graphics" else "No patch for this version (${intent.getStringExtra("version")})"
                 return@forEach
             }
             view.text = "${field.title}   ·   ${field.describe(draft[field])}\n$origin"

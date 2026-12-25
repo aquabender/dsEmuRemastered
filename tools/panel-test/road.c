@@ -1,6 +1,6 @@
 // Prism Road. Unlike Prism Horizon it knows nothing about the emulator. It works the way many
-// DS games do: the camera's 4:3 ratio is an ordinary number in main memory, and both the
-// projection and the visibility test are calculated from it every frame.
+// DS games do: the camera's 4:3 ratio is an ordinary number that is stored in more than one place.
+// The projection reads it from the middle of the program, the visibility test from the game's data.
 #define INK RGB(1,3,7)
 #define FOAM RGB(29,30,31)
 #define TEAL RGB(11,30,26)
@@ -11,8 +11,15 @@
 #define MENU ((volatile u16 *)0x06020000)
 #define FIX(x) ((int)((x)*4096))
 
-// Not static, so build.py finds its address in the symbol table.
+// Not static, so build.py finds the address of both numbers in the symbol table.
 volatile struct { int aspect; } camera = { 0x1555 };
+
+static __attribute__((noinline)) int lens(void) {
+    // Compilers put the constants of a function between its instructions, like this.
+    int value;
+    asm volatile("ldr %0, lens_ratio\n b 1f\n .global lens_ratio\n lens_ratio: .word 0x1555\n 1:" : "=r"(value));
+    return value;
+}
 
 static int divide(int n, int d) {
     IO16(0x280)=0;
@@ -66,9 +73,9 @@ static void board(int color, int z, int x, int y, int w, int h) {
 
 #define HALF FIX(.41421) // tangent of half of a 45 degree view
 
-static void project(void) {
+static void project(int aspect) {
     // Near .2, far 8. Only the first number depends on the ratio.
-    const int matrix[16]={divide(9889<<12,camera.aspect),0,0,0, 0,9889,0,0, 0,0,-FIX(1.05128),-4096, 0,0,-FIX(.41026),0};
+    const int matrix[16]={divide(9889<<12,aspect),0,0,0, 0,9889,0,0, 0,0,-FIX(1.05128),-4096, 0,0,-FIX(.41026),0};
     GX(0x10)=0;
     for (int i=0; i<16; i++) GX(0x16)=matrix[i];
     GX(0x10)=2; GX(0x15)=0;
@@ -190,10 +197,11 @@ void start(void) {
             int x=pen&255, y=(pen>>8)&255;
             if (x>1 && x<254 && y>1 && y<190) fill(LCD,x-1,y-1,3,3,ROSE);
         }
-        if (camera.aspect!=shown) ratio(shown=camera.aspect);
+        int aspect=film?camera.aspect:lens();
+        if (aspect!=shown) ratio(shown=aspect);
         IO32(0)=menu?0x10405:0x1090d; // a flat menu, or 3D under the HUD
         GX(0x60)=film?0x94ff2a00:0xbfff0000;
-        project();
+        project(aspect);
         world(step);
     }
 }

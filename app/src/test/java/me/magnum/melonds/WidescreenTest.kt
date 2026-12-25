@@ -54,7 +54,8 @@ class WidescreenTest {
             assertTrue(line, line.matches(Regex("[A-Z0-9]{4}-[0-9A-F]{4} .+")))
             WidePatch.parse(line.substringAfter(' '))
         }
-        assertNotNull(Widescreen.find(lines.asSequence(), "TLRE-94F1"))
+        assertEquals(1, versions.count { it.startsWith("TLRE-") })
+        assertTrue(lines.size > 300)
     }
 
     @Test fun theVersionComesFromTheHeader() {

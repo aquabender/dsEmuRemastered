@@ -328,7 +328,11 @@ class EmulatorViewModel @Inject constructor(
             )
 
             when (currentState) {
-                is EmulatorState.RunningRom -> emulatorManager.updateRomEmulatorConfiguration(currentState.rom, graphics.value)
+                is EmulatorState.RunningRom -> {
+                    // Widescreen depends on hardcore mode, which a login can bring back.
+                    applyGraphics(graphics.value)
+                    emulatorManager.updateRomEmulatorConfiguration(currentState.rom, graphics.value)
+                }
                 is EmulatorState.RunningFirmware -> emulatorManager.updateFirmwareEmulatorConfiguration(currentState.console)
                 else -> {
                     // Do nothing

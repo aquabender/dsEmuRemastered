@@ -44,9 +44,10 @@ with TemporaryDirectory() as temp:
              '-o', out], check=True)
         data = out.read_bytes()
         if road and cpu == 9:
-            # The linker says where this build keeps the camera's 4:3 ratio.
-            camera = next(int(line.split()[0], 16) for line in symbols.read_text().splitlines() if line.endswith(' camera'))
-            assert data[camera - addr:][:4] == bytes.fromhex('55150000')
+            # The linker says where this build keeps the 4:3 ratio, in its code and in its data.
+            found = {line.split()[-1]: int(line.split()[0], 16) for line in symbols.read_text().splitlines()[1:] if line.strip()}
+            ratios = [found['lens_ratio'], found['camera']]
+            assert all(data[at - addr:][:4] == bytes.fromhex('55150000') for at in ratios)
         assert len(data) < (0x20000 if offset == 0x10c00 else 0x7000)
         rom[offset:offset+len(data)] = data
         pack_into('<IIII', rom, header, offset, addr, addr, len(data))
@@ -81,4 +82,4 @@ pack_into('<H', rom, 0x15e, crc(rom[:0x15e]))
 
 if road:
     # The line for this exact build in app/src/main/assets/widescreen.txt.
-    print(f"TLRE-{int.from_bytes(rom[0x15e:0x160], 'little'):04X} {camera:08X}:1555>199A/1C72")
+    print(f"TLRE-{int.from_bytes(rom[0x15e:0x160], 'little'):04X}", *(f'{at:08X}:1555>199A/1C72' for at in ratios))

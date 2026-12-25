@@ -34,6 +34,8 @@ The version 2 schema adds three optional fields. Existing profiles keep their gl
 | topFilter | 0 follows global filtering, 1 nearest, 2 linear, 3 sharp. Applies to the logical top DS LCD. |
 | touchFilter | Same values, for the logical touch LCD. The filter follows the LCD on swap. |
 
+`widescreen` followed in Milestone 4: 0 is off, 1 is 16:10 and 2 is 16:9. It only does something for a [game version with a patch](../WIDESCREEN.md), and 2 means 16:10 where 16:9 is not possible. The profile contains no address or value of the patch.
+
 The optional [Prism Ridge profile](prism.json) requests 2× internal 3D, Sharp on the top LCD and Nearest on the touchscreen. It matches only the supplied build of Prism.nds. On devices without ES 3.1 the scale request remains in the profile but stays inactive. The existing [Panel Test profile](panel-test.json) still belongs to Twinleaf.nds.
 
 Original is a temporary comparison switch. It requests native 1× software rendering with nearest sampling on both LCDs. Use profile restores your saved choices. Neither action changes profile JSON, controls, display assignment or touch mapping. Original also disables the Horizon camera for the current comparison.

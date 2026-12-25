@@ -21,7 +21,7 @@ class ProfileStore @Inject constructor(private val processors: RomFileProcessorF
             input.mark(Widescreen.HEADER)
             val version = Widescreen.version(input)
             input.reset()
-            GameIdentity(GameKey.read(input) { job.ensureActive() }, version?.let { Widescreen.find(context, it) })
+            GameIdentity(GameKey.read(input) { job.ensureActive() }, version, version?.let { Widescreen.find(context, it) })
         }
     }
 
