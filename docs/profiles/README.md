@@ -30,7 +30,7 @@ The version 2 schema adds three optional fields. Existing profiles keep their gl
 
 | Field | Values |
 | --- | --- |
-| scale3d | 0 follows global video. 1 through 8 select the native GL renderer and its 3D scale on OpenGL ES 3.2 or newer. |
+| scale3d | 0 follows global video. 1 through 8 select the native GL renderer and its 3D scale on OpenGL ES 3.1 or newer. |
 | topFilter | 0 follows global filtering, 1 nearest, 2 linear, 3 sharp. Applies to the logical top DS LCD. |
 | touchFilter | Same values, for the logical touch LCD. The filter follows the LCD on swap. |
 

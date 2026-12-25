@@ -189,7 +189,7 @@ class ProfileActivity : AppCompatActivity() {
                 else -> "default"
             }
             if (field == Field.scale3d && !view.isEnabled) {
-                view.text = "3D resolution · 1× software\nOpenGL ES 3.2 required"
+                view.text = "3D resolution · 1× software\nOpenGL ES 3.1 required"
                 return@forEach
             }
             view.text = "${field.title}   ·   ${field.describe(draft[field])}\n$origin"

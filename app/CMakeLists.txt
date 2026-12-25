@@ -9,6 +9,21 @@ set(CORE-LIB ../melonDS-android-lib)
 add_subdirectory(${CORE-LIB} ./melonDS-android-lib)
 include_directories(${CORE-LIB}/src/android)
 
+# The core is a pinned submodule. Two of its OpenGL files are built from this project's
+# copies instead, which add pack textures and OpenGL ES 3.1.
+get_target_property(core_sources core SOURCES)
+list(REMOVE_ITEM core_sources GPU3D_OpenGL.cpp GPU_OpenGL.cpp)
+set_property(TARGET core PROPERTY SOURCES ${core_sources})
+set(RENDERER ${CMAKE_CURRENT_SOURCE_DIR}/src/main/cpp/renderer)
+target_sources(core PRIVATE
+        ${RENDERER}/GPU3D_OpenGL.cpp
+        ${RENDERER}/GPU_OpenGL.cpp
+        ${RENDERER}/GlCompat.cpp
+        ${RENDERER}/TexturePack.cpp
+        ${RENDERER}/TextureReplacer.cpp
+)
+target_include_directories(core PRIVATE ${CORE-LIB}/src)
+
 add_library(
         melonDS-android-frontend
 

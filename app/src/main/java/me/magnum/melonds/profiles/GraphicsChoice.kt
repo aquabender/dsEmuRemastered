@@ -6,9 +6,9 @@ import me.magnum.melonds.domain.model.RendererConfiguration
 import me.magnum.melonds.domain.model.VideoFiltering
 import me.magnum.melonds.domain.model.VideoRenderer
 
-/** The GL core uses geometry shaders. The final display pass only needs GLES 3.0. */
+/** The scaled 3D renderer needs GLES 3.1. The final display pass only needs 3.0. */
 fun Context.supportsScaled3D(): Boolean =
-    (getSystemService(ActivityManager::class.java)?.deviceConfigurationInfo?.reqGlEsVersion ?: 0) >= 0x30002
+    (getSystemService(ActivityManager::class.java)?.deviceConfigurationInfo?.reqGlEsVersion ?: 0) >= 0x30001
 
 data class GraphicsChoice(
     val scale: Int = 0,

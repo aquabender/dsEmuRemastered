@@ -1093,7 +1093,7 @@ class EmulatorActivity : AppCompatActivity() {
             choice(Field.topFilter),
             choice(Field.touchFilter),
             if (canScale) choice(Field.scale3d)
-            else QuickMenu.Action("3D · 1× only\nNeeds ES 3.2", enabled = false),
+            else QuickMenu.Action("3D · 1× only\nNeeds ES 3.1", enabled = false),
         ) + if (key == HorizonCamera.game) listOf(
             QuickMenu.Action(cameraName(), cycle = {
                 draft = draft.copy(cameraRule = if (HorizonCamera.enabled(draft)) null else HorizonCamera.ID)

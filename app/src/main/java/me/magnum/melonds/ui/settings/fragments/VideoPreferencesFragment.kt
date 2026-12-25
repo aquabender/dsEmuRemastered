@@ -53,7 +53,7 @@ class VideoPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTit
                     true
                 }
             } else {
-                // GLES 3.2 is not supported. Remove the preference
+                // GLES 3.1 is not supported. Remove the preference
                 isVisible = false
             }
         }
