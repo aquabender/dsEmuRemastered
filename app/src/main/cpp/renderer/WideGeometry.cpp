@@ -116,6 +116,39 @@ u32 MirrorFlags(const Vertex* corners, int count, u32 texture)
     return flags;
 }
 
+bool IsSolid(u32 texture, int s, int t, const std::function<u8(u32 address)>& read)
+{
+    const auto texel = [&](int at, int axis)
+    {
+        const int size = 8 << (texture >> (20 + 3 * axis) & 7);
+        at >>= 4;
+        if (!(texture >> (16 + axis) & 1)) return std::clamp(at, 0, size - 1);
+        const bool back = (texture >> (18 + axis) & 1) && (at & size);
+        return back ? size - 1 - (at & (size - 1)) : at & (size - 1);
+    };
+    const u32 x = texel(s, 0), y = texel(t, 1), width = 8 << (texture >> 20 & 7), start = (texture & 0xFFFF) << 3;
+    const u32 at = y * width + x;
+    const auto bits = [&](int count) { return read(start + at * count / 8) >> (at * count % 8) & ((1 << count) - 1); };
+    const bool holes = texture >> 29 & 1; // the first color of a palette is a hole
+    switch (texture >> 26 & 7)
+    {
+    case 1: return bits(8) >> 5 == 7;
+    case 2: return !holes || bits(2) != 0;
+    case 3: return !holes || bits(4) != 0;
+    case 4: return !holes || bits(8) != 0;
+    case 5:
+    {
+        // Blocks of 4 by 4 texels. The highest bit of a block's palette number says what color 3 is.
+        const u32 block = start + (y & ~3) * (width >> 2) + (x & ~3);
+        const u32 palette = 0x20000 + ((block & 0x1FFFC) >> 1) + (block >= 0x40000 ? 0x10000 : 0);
+        return (read(block + (y & 3)) >> (x & 3) * 2 & 3) != 3 || read(palette + 1) >> 7;
+    }
+    case 6: return bits(8) >> 3 == 31;
+    case 7: return read(start + at * 2 + 1) >> 7;
+    default: return true;
+    }
+}
+
 int ReachBeyond(const Vertex* corners, int count, bool right, const std::function<bool(int s, int t)>& solid)
 {
     const s64 w = corners[0].Position[3];

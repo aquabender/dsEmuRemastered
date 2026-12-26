@@ -69,40 +69,6 @@ std::unordered_map<const void*, int> Frames;
 
 bool isWide() { return Submitted.Kind != WideGeometry::Kind::Overlay; }
 
-/// Whether nothing shines through a texture at this place, in sixteenths of a texel.
-bool isSolid(const GPU& memory, u32 texture, int s, int t)
-{
-    const auto texel = [&](int at, int axis)
-    {
-        const int size = 8 << (texture >> (20 + 3 * axis) & 7);
-        at >>= 4;
-        if (!(texture >> (16 + axis) & 1)) return std::clamp(at, 0, size - 1);
-        const bool back = (texture >> (18 + axis) & 1) && (at & size);
-        return back ? size - 1 - (at & (size - 1)) : at & (size - 1);
-    };
-    const u32 x = texel(s, 0), y = texel(t, 1), width = 8 << (texture >> 20 & 7), start = (texture & 0xFFFF) << 3;
-    const u32 at = y * width + x;
-    const auto bits = [&](int count) { return memory.ReadVRAM_Texture<u8>(start + at * count / 8) >> (at * count % 8) & ((1 << count) - 1); };
-    const bool holes = texture >> 29 & 1; // the first color of a palette is a hole
-    switch (texture >> 26 & 7)
-    {
-    case 1: return bits(8) >> 5 == 7;
-    case 2: return !holes || bits(2) != 0;
-    case 3: return !holes || bits(4) != 0;
-    case 4: return !holes || bits(8) != 0;
-    case 5:
-    {
-        const u32 block = start + (y & ~3) * (width >> 2) + (x & ~3);
-        const int value = memory.ReadVRAM_Texture<u8>(block + (y & 3)) >> (x & 3) * 2 & 3;
-        const u16 palette = memory.ReadVRAM_Texture<u16>(0x20000 + ((block & 0x1FFFC) >> 1) + (block >= 0x40000 ? 0x10000 : 0));
-        return value != 3 || palette >> 15;
-    }
-    case 6: return bits(8) >> 3 == 31;
-    case 7: return memory.ReadVRAM_Texture<u16>(start + at * 2) >> 15;
-    default: return true;
-    }
-}
-
 /// Whether a good part of the world beside the LCD is in front of this picture.
 bool isBehindWorld(const GPU3D& gpu, const Polygon& picture)
 {
@@ -224,9 +190,11 @@ void OnCorners(const GPU3D& gpu, const GPU& memory, Vertex* corners, int count, 
 
     // An overlay is cut at the border of the LCD. A plain area goes on to the new one.
     const bool backdrop = Submitted.Kind == WideGeometry::Kind::Backdrop, plain = backdrop && WideGeometry::IsPlain(before, count, texture);
+    const auto read = [&](u32 address) { return memory.ReadVRAM_Texture<u8>(address); };
+    const auto solid = [&](int s, int t) { return WideGeometry::IsSolid(texture, s, t, read); };
     const auto reach = [&](bool right)
     {
-        const int pixels = WideGeometry::ReachBeyond(before, count, right, [&](int s, int t) { return isSolid(memory, texture, s, t); });
+        const int pixels = WideGeometry::ReachBeyond(before, count, right, solid);
         return pixels < 0 ? -1 : !backdrop ? 0 : plain ? WideGeometry::Side : pixels;
     };
     Submitted.Flat.Left = reach(false);

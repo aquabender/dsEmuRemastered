@@ -1,0 +1,133 @@
+"""Plays Prism Isle with Wide 3D in the simulator and checks what stands beside the old 4:3 picture.
+
+Usage: python -B tools/widescreen/scene_test.py <adb serial of a simulator>
+Needs ANDROID_HOME, the debug app and one display of 1920x1080 (adb shell wm size 1920x1080).
+It replaces the game profiles in the app, so it refuses to run on a real device.
+"""
+import hashlib
+import json
+import os
+import struct
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+ROM = Path(__file__).resolve().parents[1] / 'panel-test/Isle.nds'
+ADB = str(Path(os.environ['ANDROID_HOME'], 'platform-tools/adb'))
+APP = 'io.github.aquabender.twinleaf.dev'
+FOLDER = '/storage/emulated/0/Download/DS'
+VIEW, EFFECT, LEFT, RIGHT = 100, 96, 21, 22  # Android key codes for DS X, DS B and the D-pad
+
+# The 3D LCD on this display. The sides leave out a few pixels where two pictures meet.
+MIDDLE, BORDERS, LCD, HEIGHT = 960, (600, 1320), range(600, 1320), 540
+SIDES = [*range(482, 598), *range(1322, 1438)]
+GOLD, ROSE = (255, 190, 65), (255, 97, 113)
+passed = failed = 0
+
+
+def adb(*command, **options):
+    return subprocess.run([ADB, '-s', sys.argv[1], *command], check=True, capture_output=True, **options).stdout
+
+
+def shell(command, **options):
+    return adb('shell', command, text=True, **options).strip()
+
+
+def press(key, times=1):
+    for _ in range(times):
+        shell(f'input keyevent --longpress {key}')  # a short press is over before the game reads it
+        time.sleep(.3)
+
+
+class Capture:
+    def __init__(self):
+        time.sleep(.5)
+        raw = adb('exec-out', 'screencap')
+        self.width, height = struct.unpack_from('<II', raw)
+        if (self.width, height) != (1920, 1080):
+            sys.exit(f'The display has {self.width}x{height} pixels, not 1920x1080.')
+        self.pixels = raw[len(raw) - self.width * height * 4:]
+
+    def at(self, x, y):
+        start = (round(y) * self.width + round(x)) * 4
+        return tuple(self.pixels[start:start + 3])
+
+    def area(self, columns, rows=range(HEIGHT)):
+        return [self.at(x, y) for y in rows for x in columns]
+
+
+def check(name, good):
+    global passed, failed
+    passed, failed = passed + bool(good), failed + (not good)
+    print('ok    ' if good else 'FAILED', name)
+
+
+def like(a, b):
+    return all(abs(x - y) <= 12 for x, y in zip(a, b))
+
+
+def lit(capture):
+    pixels = capture.area(SIDES, range(0, HEIGHT, 3))
+    return sum(max(pixel) > 0 for pixel in pixels) / len(pixels)
+
+
+def main():
+    if shell('getprop ro.kernel.qemu') != '1' and shell('getprop ro.boot.qemu') != '1':
+        sys.exit('This is not a simulator.')
+    digest = hashlib.sha256(ROM.read_bytes()).hexdigest()
+    profile = json.dumps({'version': 2, 'game': {'code': 'TLIE', 'region': 'E', 'revision': 0, 'sha256': digest},
+                          'values': {'scale3d': 4, 'widescreen': 3, 'layout': 1}})
+    adb('push', str(ROM), f'{FOLDER}/Isle.nds')
+    shell(f'am force-stop {APP}')
+    shell(f"run-as {APP} sh -c 'cat > shared_prefs/game_profiles.xml'",
+          input=f'<map><string name="{digest}">{profile.replace(chr(34), "&quot;")}</string></map>')
+    shell(f'am start -W -a {APP}.LAUNCH_ROM -n {APP}/me.magnum.melonds.ui.emulator.EmulatorActivity --es PATH {FOLDER}/Isle.nds')
+    time.sleep(4)
+
+    world = Capture()
+    beside = world.area(SIDES)
+    check('the island goes on at both sides', lit(world) > .99)
+
+    press(VIEW, 4)
+    painted = Capture()
+    # Above the trees one sees the lighthouse at the left border and nothing but sky at the right one.
+    twins = [(painted.at(border - 1 - step, 76), painted.at(border + step, 76)) for border in BORDERS for step in range(3, 110)]
+    check('a sky painted as one 3D picture goes on like in a mirror', sum(like(*pair) for pair in twins) >= len(twins) - 4)
+    press(VIEW)
+
+    press(EFFECT, 6)
+    sprites, found = Capture(), []
+    for color, sign in ((GOLD, -1), (ROSE, 1)):
+        for x, y, z in ((2.7, -1.2, 4.9), (4.0, .3, 6.0)):
+            column, row = MIDDLE + sign * x / z / .41421 * 270, 270 - y / z / .41421 * 270
+            found += [like(sprites.at(column + step, row), color) for step in (-18, 18)]
+    check('sprites that face the camera are whole at the old border and beside it', all(found))
+
+    press(EFFECT)
+    film = Capture()
+    clear = range(100, 300)  # lines without hearts, button and text
+    check('a window that hides one column at each border does not end the view',
+          film.area(SIDES) == beside and film.area(range(482, 1438), clear) == world.area(range(482, 1438), clear))
+    press(EFFECT)
+    check('a text box ends on the LCD', Capture().area(SIDES) == beside)
+    press(EFFECT)
+    check('the world goes on beside a map with a torn edge', Capture().area(SIDES) == beside)
+    press(EFFECT)
+    check('nothing is beside a picture that hides the world', lit(Capture()) == 0)
+    press(EFFECT)
+    check('nothing is beside a circle that leaves one border', lit(Capture()) == 0)
+    press(RIGHT, 4)
+    check('a larger circle opens the sides', lit(Capture()) > .9)
+    press(LEFT, 9)
+    check('nothing is beside a small circle', lit(Capture()) == 0)
+
+    shell(f'am force-stop {APP}')
+    print(f'{passed} of {passed + failed} checks passed')
+    sys.exit(failed > 0)
+
+
+if __name__ == '__main__':
+    if len(sys.argv) != 2:
+        sys.exit(__doc__)
+    main()

@@ -13,6 +13,7 @@ using namespace Twinleaf;
 using melonDS::s16;
 using melonDS::s32;
 using melonDS::s64;
+using melonDS::u8;
 using melonDS::u32;
 using melonDS::u64;
 using melonDS::Vertex;
@@ -398,6 +399,91 @@ void covers()
     CHECK(ends({{0, 40, 0, 0}, {160, 192, 0, No}}, 0, 192, All, All));
 }
 
+/// A texture of 16 by 8 texels in the middle of the texture memory. One texel differs from the others.
+struct Texture
+{
+    std::vector<u8> Memory = std::vector<u8>(0x80000);
+    u32 Parameters;
+    static constexpr int Width = 16, Height = 8, OddX = 5, OddY = 6;
+    static constexpr u32 Start = 0x41230;
+
+    Texture(u32 format, bool holes, u32 value, u32 odd) : Parameters(format << 26 | 1u << 20 | Start >> 3 | (holes ? 1u << 29 : 0))
+    {
+        for (int y = 0; y < Height; y++) for (int x = 0; x < Width; x++) Put(format, x, y, x == OddX && y == OddY ? odd : value);
+    }
+
+    void Put(u32 format, int x, int y, u32 value)
+    {
+        static constexpr int Bits[] = {0, 8, 2, 4, 8, 2, 8, 16};
+        const int bits = Bits[format];
+        int at = (y * Width + x) * bits;
+        if (format == 5) at = ((y / 4) * (Width / 4) + x / 4) * 32 + (y % 4) * 8 + (x % 4) * 2;
+        for (int i = 0; i < bits; i++) if (value >> i & 1) Memory[Start + (at + i) / 8] |= 1 << (at + i) % 8;
+    }
+
+    /// The last color of every compressed block is a hole, or it is a color like the others.
+    Texture& Palettes(u32 number)
+    {
+        for (int block = 0; block < 8; block++)
+        {
+            Memory[0x20000 + 0x10000 + (Start - 0x40000) / 2 + block * 2] = u8(number);
+            Memory[0x20000 + 0x10000 + (Start - 0x40000) / 2 + block * 2 + 1] = u8(number >> 8);
+        }
+        return *this;
+    }
+
+    bool Solid(int s, int t, u32 more = 0) const
+    {
+        return WideGeometry::IsSolid(Parameters | more, s, t, [&](u32 address) { return Memory.at(address); });
+    }
+
+    /// Whether the odd texel is as expected, and all others too.
+    bool Is(bool odd, bool others) const
+    {
+        for (int y = 0; y < Height; y++) for (int x = 0; x < Width; x++) for (const int part : {0, 15})
+            if (Solid(x * 16 + part, y * 16 + part) != (x == OddX && y == OddY ? odd : others)) return false;
+        return true;
+    }
+};
+
+/// Every kind of texture of the DS. Both the hole in a solid picture and the reverse.
+void solids()
+{
+    CHECK(WideGeometry::IsSolid(0, 0, 0, [](u32) { return u8(0); })); // no texture
+    // Three or five bits of alpha next to the color. Only the highest value hides what is behind it.
+    CHECK(Texture(1, false, 0xE0, 0xDF).Is(false, true) && Texture(1, false, 0xDF, 0xE0).Is(true, false));
+    CHECK(Texture(6, false, 0xF8, 0xF7).Is(false, true) && Texture(6, false, 0xF7, 0xF8).Is(true, false));
+    // The highest bit of a direct color.
+    CHECK(Texture(7, false, 0x8000, 0x7FFF).Is(false, true) && Texture(7, false, 0x7FFF, 0x8000).Is(true, false));
+    // In a palette, the first color may be a hole.
+    for (const auto& [format, last] : {std::pair<u32, u32>{2, 3}, {3, 15}, {4, 255}}) for (const u32 color : {1u, last})
+    {
+        CHECK(Texture(format, true, color, 0).Is(false, true) && Texture(format, true, 0, color).Is(true, false));
+        CHECK(Texture(format, false, color, 0).Is(true, true));
+    }
+    // In a compressed block, the last color may be one. The other bits of its palette number do not matter.
+    for (const u32 color : {0u, 1u, 2u}) for (const u32 number : {0u, 0x7FFFu})
+        CHECK(Texture(5, false, color, 3).Palettes(number).Is(false, true) && Texture(5, false, 3, color).Palettes(number).Is(true, false));
+    CHECK(Texture(5, false, 0, 3).Palettes(0x8000).Is(true, true) && Texture(5, false, 3, 0).Palettes(0xC000).Is(true, true));
+
+    // Beyond its end a texture keeps its last texel, starts again, or goes back like in a mirror.
+    constexpr u32 repeat = 1u << 16, flip = 1u << 18;
+    Texture rows(4, true, 1, 1);
+    for (int y = 0; y < Texture::Height; y++) rows.Memory[Texture::Start + y * Texture::Width + 15] = 0;
+    for (const int t : {-500, 0, 60, 127, 900})
+    {
+        CHECK(rows.Solid(-1, t) && !rows.Solid(16 * 16, t) && !rows.Solid(3000, t));
+        CHECK(!rows.Solid(-1, t, repeat) && rows.Solid(16 * 16, t, repeat) && !rows.Solid(31 * 16, t, repeat));
+        CHECK(rows.Solid(-1, t, repeat | flip) && !rows.Solid(16 * 16, t, repeat | flip) && rows.Solid(31 * 16, t, repeat | flip));
+        CHECK(!rows.Solid(-16 * 16, t, repeat | flip) && !rows.Solid(47 * 16, t, repeat | flip));
+        CHECK(rows.Solid(-1, t, flip) && !rows.Solid(16 * 16, t, flip)); // nothing to mirror without repeating
+    }
+    Texture columns(4, true, 1, 1);
+    for (int x = 0; x < Texture::Width; x++) columns.Memory[Texture::Start + 7 * Texture::Width + x] = 0;
+    CHECK(columns.Solid(0, -1) && !columns.Solid(0, 8 * 16) && !columns.Solid(0, -1, repeat << 1));
+    CHECK(columns.Solid(0, 8 * 16, repeat << 1) && !columns.Solid(0, 8 * 16, (repeat | flip) << 1));
+}
+
 struct Line
 {
     uint32_t Values[769] = {};
@@ -583,6 +669,7 @@ int main()
     formats();
     flats();
     covers();
+    solids();
     lines();
     boxes();
     switches();

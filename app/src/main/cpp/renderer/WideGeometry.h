@@ -16,6 +16,7 @@
 namespace Twinleaf::WideGeometry
 {
 using melonDS::s32;
+using melonDS::u8;
 using melonDS::u32;
 using melonDS::u64;
 using melonDS::Vertex;
@@ -46,6 +47,10 @@ u32 MirrorFlags(const Vertex* corners, int count, u32 texture);
 
 /// Whether a flat polygon looks the same from left to right.
 bool IsPlain(const Vertex* corners, int count, u32 texture);
+
+/// Whether nothing shines through a texture at a place, in sixteenths of a texel. Read gives a byte
+/// of the texture memory.
+bool IsSolid(u32 texture, int s, int t, const std::function<u8(u32 address)>& read);
 
 /// How many DS pixels a flat polygon reaches beyond the left or right border of the LCD. It has to
 /// hide what is behind its edge there. A mask does, even if most of it is a hole. Otherwise it is -1.

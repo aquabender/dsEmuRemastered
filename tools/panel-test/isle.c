@@ -4,13 +4,17 @@
 #include "shapes.h"
 #define HUD ((volatile u16 *)0x06000000)  // engine A, in front of the 3D layer
 #define PAGE ((volatile u16 *)0x06020000) // engine A, behind it
+#define ART ((volatile u16 *)0x06860000)  // bank D: textures, see paint
+#define PICTURE 0x1ed00000 // 256x256, only the upper 192 rows are used
+#define MASK 0x1dd03000    // 256x64, below the picture
 #define HALF FIX(.41421) // tangent of half of a 45 degree view
+#define MAPEND 100 // the map covers the lines above
 #define SAND RGB(29,25,16)
 #define GRASS RGB(9,22,10)
 
-enum { ISLAND, SHORE, SKY, PACK, VIEWS };
+enum { ISLAND, SHORE, SKY, PACK, PAINTED, VIEWS };
 enum { ALL, BOX, OWN, CULLS };
-enum { CLEAR, VEIL, DIM, DARK, IRIS, TINT, EFFECTS };
+enum { CLEAR, VEIL, DIM, DARK, IRIS, TINT, SPRITES, FILM, NOTE, MAP, STORY, CIRCLE, EFFECTS };
 enum { TREE, GEM, BALL, POST };
 
 typedef struct { int view, cull, effect, both, menu, x, turn, gem; } State;
@@ -76,6 +80,26 @@ static void prism(int x, int y, int z, int r, int turn) {
     }
 }
 
+// A sprite that always faces the camera. The matrix makes it flat, so the matrix has no perspective.
+static void sprite(int color, int x, int y, int z, int r) {
+    const int paper[12]={4096,0,0, 0,4096,0, 0,0,0, x,y,z};
+    GX(0x10)=2; matrix(0x17,paper,12);
+    GX(0x40)=0; ball(color,0,0,0,r);
+}
+
+// A flat rectangle with a texture, or without one.
+static void sheet(int texture, int left, int top, int right, int bottom, int z) {
+    const int s=256*16, t=(texture==MASK?64:192)*16;
+    GX(0x2a)=texture;
+    GX(0x20)=texture?32767:0;
+    GX(0x40)=1;
+    GX(0x22)=0; at(left,top,z);
+    GX(0x22)=s; at(right,top,z);
+    GX(0x22)=s|(t<<16); at(right,bottom,z);
+    GX(0x22)=t<<16; at(left,bottom,z);
+    GX(0x2a)=0;
+}
+
 static const signed char thing[][3]={ // kind, x and z in tenths
     {TREE,-26,-16},{TREE,24,-19},{TREE,8,-34},{TREE,-12,-31},{BALL,0,-26},
     {GEM,-20,0},{GEM,0,-12},{GEM,20,0},{GEM,-12,14},{GEM,12,14},{GEM,-30,-28},{GEM,30,-28},
@@ -139,6 +163,12 @@ static void isle(const State *s) {
         }
     }
     prism(0,-mul(FIX(.8),FIX(.4))+FIX(.4),mul(FIX(.6),FIX(.4)),FIX(.26),s->turn);
+    if (s->effect==SPRITES) for (int i=0; i<4; i++) {
+        // The first two stand on the borders of a 4:3 view, the others outside of it.
+        static const signed char spot[4][3]={{-27,-12,-49},{27,-12,-49},{-40,3,-60},{40,3,-60}};
+        const int x=spot[i][0]*410-s->x, y=spot[i][1]*410, z=spot[i][2]*410;
+        sprite(INK,x,y,z,FIX(.36)); sprite(i&1?ROSE:GOLD,x,y,z+FIX(.02),FIX(.3));
+    }
 }
 
 static void shore(const State *s) {
@@ -147,9 +177,12 @@ static void shore(const State *s) {
         // Depth goes by W, so this one needs a large W to be behind the world.
         static const int behind[16]={FIX(11.9),0,0,0, 0,FIX(11.9),0,0, 0,0,FIX(11.9),0, 0,0,0,FIX(11.9)};
         flat(); GX(0x10)=0; matrix(0x16,behind,16); GX(0x10)=2;
-        GX(0x40)=1;
-        GX(0x20)=RGB(8,15,28)&32767; at(-4096,4096,4090); at(4096,4096,4090);
-        GX(0x20)=RGB(30,24,20)&32767; at(4096,-1024,4090); at(-4096,-1024,4090);
+        if (s->view==PAINTED && !s->both) sheet(PICTURE,-4096,4096,4096,-4096,4090);
+        else {
+            GX(0x40)=1;
+            GX(0x20)=RGB(8,15,28)&32767; at(-4096,4096,4090); at(4096,4096,4090);
+            GX(0x20)=RGB(30,24,20)&32767; at(4096,-1024,4090); at(-4096,-1024,4090);
+        }
     }
     lens(); GX(0x10)=2; GX(0x15)=0;
     GX(0x40)=0;
@@ -172,10 +205,21 @@ static void pack(const State *s) {
     GX(0x40)=0; prism(0,0,FIX(-4),FIX(1),s->turn+4);
 }
 
+// Black with a round hole, like at the end of a film. The mask covers the area around the hole and
+// four areas the rest. It is not quite in the middle, so it leaves the LCD at one border first.
+static void circle(int radius) {
+    const int x=4*32, y=2*4096/96, w=radius*32, h=radius*128/3, z=-4000;
+    sheet(MASK,x-w,y+h,x+w,y-h,z);
+    if (x-w>-4096) sheet(0,-4096,4096,x-w,-4096,z);
+    if (x+w<4096) sheet(0,x+w,4096,4096,-4096,z);
+    if (y+h<4096) sheet(0,-4096,4096,4096,y+h,z);
+    if (y-h>-4096) sheet(0,-4096,y-h,4096,-4096,z);
+}
+
 static void submit(const State *s, int view) {
     State now=*s;
     now.view=view;
-    IO32(0x350)=view==ISLAND||view==SHORE?(31<<16)|(RGB(2,9,18)&32767):0;
+    IO32(0x350)=view==ISLAND||view==SHORE||view==PAINTED?(31<<16)|(RGB(2,9,18)&32767):0;
     GX(0x60)=0xbfff0000;
     GX(0x29)=(31<<16)|(3<<6); // opaque, two-sided
     if (view==ISLAND) isle(&now);
@@ -188,6 +232,14 @@ static void submit(const State *s, int view) {
         GX(0x29)=(16<<16)|(3<<6)|(63u<<24);
         GX(0x40)=1; GX(0x20)=0;
         at(-4096,4096,-4000); at(4096,4096,-4000); at(4096,-4096,-4000); at(-4096,-4096,-4000);
+        GX(0x41)=0;
+    }
+    if (!s->both && (s->effect==STORY || s->effect==CIRCLE)) {
+        flat();
+        GX(0x60)=0xbfff0000;
+        GX(0x29)=(31<<16)|(3<<6);
+        if (s->effect==STORY) sheet(PICTURE,-4096,4096,4096,-4096,-4000);
+        else circle(130+(s->x>>7));
         GX(0x41)=0;
     }
     GX(0x50)=2; // depth by W, for the next picture
@@ -212,10 +264,44 @@ static void page(int kind) {
     }
 }
 
+// A picture that is different at its two borders, and a mask with a round hole.
+static void paint(void) {
+    REG(u8,0x04000243)=0x80;
+    for (int y=0; y<192; y++) fill(ART,0,y,256,1,RGB(6+y/8,12+y/12,27-y/16));
+    disc(ART,176,58,24,RGB(31,29,20));
+    for (int i=0; i<5; i++) disc(ART,56+i*18,40+(i*5)%9,9,RGB(28,29,31));
+    for (int i=0; i<12; i++) fill(ART,0,24+i*14,22-i/3,14,i&1?ROSE:FOAM);
+    for (int i=0; i<9; i++) fill(ART,250-i*7,192-(9-i)*9,7,(9-i)*9,GRASS);
+    for (int y=0; y<64; y++) for (int x=0; x<256; x++) {
+        const int down=(y-32)*4+2;
+        ART[(192+y)*256+x]=(x-128)*(x-128)+down*down<112*112?0:0x8000;
+    }
+    REG(u8,0x04000243)=0x83;
+}
+
+// The torn edge of a map. The few pixels beside it are empty.
+static int torn(int y) {
+    static const u8 gap[16]={0,1,2,1,0,0,3,4,3,1,0,2,4,2,1,0};
+    return gap[(y>>1)&15];
+}
+
 static void hud(const State *s) {
     static const char cull[3][4]={"ALL","BOX","OWN"};
     if (s->effect==TINT) { fill(HUD,0,0,256,192,ROSE); return; }
     fill(HUD,0,0,256,192,0);
+    if (s->effect==MAP) {
+        for (int y=0; y<MAPEND; y++) {
+            fill(HUD,torn(y),y,256-torn(y)-torn(y+13),1,INK);
+            if (y<MAPEND-2) fill(HUD,torn(y)+2,y,252-torn(y)-torn(y+13),1,RGB(25,22,14));
+        }
+        disc(HUD,128,50,34,GRASS); disc(HUD,104,60,20,GRASS); disc(HUD,150,42,9,SAND);
+        say(HUD,18,12,"MAP",3,INK);
+        return;
+    }
+    if (s->effect==NOTE) {
+        fill(HUD,6,118,244,66,INK); say(HUD,18,130,"A TEXT BOX THAT ONE",2,FOAM); say(HUD,18,150,"CAN SEE THROUGH",2,FOAM);
+        return;
+    }
     // This bar starts at the very first pixel, so the border has 2D on some lines and 3D on others.
     fill(HUD,0,6,62,16,INK);
     for (int i=0; i<3; i++) {
@@ -238,8 +324,9 @@ static void number(int x, int y, int value) {
 }
 
 static void console(const State *s) {
-    static const char view[VIEWS][12]={"ISLE","SHORE","2D SKY","BACKPACK"};
-    static const char effect[EFFECTS][12]={"NONE","3D FADE","2D FADE","BRIGHTNESS","WINDOW","TINT"};
+    static const char view[VIEWS][12]={"ISLE","SHORE","2D SKY","BACKPACK","3D PICTURE"};
+    static const char effect[EFFECTS][12]={"NONE","3D FADE","2D FADE","BRIGHTNESS","WINDOW","TINT",
+        "SPRITES","FILM","TEXT BOX","MAP","STORY","CIRCLE"};
     fill(LCD,0,0,256,192,INK);
     say(LCD,12,12,"PRISM ISLE",4,FOAM);
     say(LCD,12,42,"PLAY ON THE TOUCH SCREEN",2,TEAL);
@@ -263,10 +350,13 @@ static void objects(void) {
 
 // Registers for the frame that begins now. It shows what was submitted before.
 static void display(const State *s, int upper) {
-    const int layers=s->menu?0x400:0x908|(s->view==SKY||s->view==PACK?0x400:0)|(s->effect==IRIS?0x2000:0);
+    const int window=s->effect==IRIS||s->effect==FILM;
+    const int layers=s->menu?0x400:(s->effect==MAP?0x808:0x908)|(s->view==SKY||s->view==PACK?0x400:0)|(window?0x2000:0);
     IO32(0)=0x10005|layers;
     IO16(0x304)=0x20f|(upper?0x8000:0);
-    IO16(0x50)=s->effect==DIM?0xff:s->effect==TINT?0x148:0;
+    IO16(0x40)=s->effect==FILM?(1<<8)|255:(48<<8)|208;
+    IO16(0x44)=s->effect==FILM?192:(24<<8)|168;
+    IO16(0x50)=s->effect==DIM?0xff:s->effect==TINT||s->effect==NOTE?0x148:0;
     IO16(0x52)=8|(12<<8);
     IO16(0x54)=8;
     IO16(0x6c)=s->effect==DARK?0x8008:0;
@@ -286,22 +376,23 @@ void start(void) {
     init();
     REG(u8,0x04000240)=0x81; // bank A: HUD
     REG(u8,0x04000241)=0x89; // bank B: page
-    IO16(0x60)=8; // translucent polygons
+    IO16(0x60)=9; // textures and translucent polygons
     IO16(0x08)=1; IO16(0x0c)=0x4886; IO16(0x0e)=0x4084;
     for (int i=0x20; i<=0x30; i+=16) {
         IO16(i)=IO16(i+6)=256; IO16(i+2)=IO16(i+4)=0;
         IO32(i+8)=IO32(i+12)=0;
     }
-    IO16(0x40)=(48<<8)|208; IO16(0x44)=(24<<8)|168; IO16(0x48)=0x3f; IO16(0x4a)=0;
+    IO16(0x48)=0x3f; IO16(0x4a)=0;
     objects();
 
     State now={ISLAND,ALL,CLEAR,0,0,0,2,0};
     hud(&now); console(&now);
     unsigned last=0, touched=0;
-    int upper=0, px=-1, py=0;
+    int upper=0, px=-1, py=0, painted=0;
     for (;;) {
         while (IO16(6)>=192) {}
-        while (IO16(6)<192) {}
+        // There is no 3D behind the map.
+        while (IO16(6)<192) if (IO16(6)==MAPEND && now.effect==MAP && !now.menu) IO32(0)|=0x100;
         display(&now,upper);
 
         unsigned pen=PEN, keys=((~IO16(0x130))&1023)|(((pen>>20)&3)<<10), down=keys&~last;
@@ -342,6 +433,8 @@ void start(void) {
         if (now.view==SKY) page(1);
         if (now.view==PACK) page(2);
         if (now.menu) page(3);
+        if (now.both) painted=0; // the capture needs the bank
+        else if (!painted && (now.view==PAINTED || now.effect==STORY || now.effect==CIRCLE)) { paint(); painted=1; }
         if (both && !now.both) { REG(u8,0x04000242)=0x84; IO32(0x64)=0; }
         if ((changed || both) && !now.both) console(&now);
         if (moved && !now.both) { number(48,66,x); number(80,66,y); }
