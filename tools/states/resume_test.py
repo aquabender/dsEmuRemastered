@@ -47,8 +47,8 @@ def running():
     return 'EmulatorActivity' in shell('dumpsys window | grep mCurrentFocus')
 
 
-def start(game='Gallery', options='-W', before=''):
-    shell(f'{before} am start {options} -a {APP}.LAUNCH_ROM -n {ACTIVITY} --es PATH {FOLDER}/{game}.nds')
+def start(game='Gallery', options='-W', before='', after=''):
+    shell(f'{before} am start {options} -a {APP}.LAUNCH_ROM -n {ACTIVITY} --es PATH {FOLDER}/{game}.nds; {after}')
 
 
 def close():
@@ -91,6 +91,11 @@ def place():
     """When the place was saved, once that is complete."""
     found = shell(f'stat -c "%s %y" {PLACE} 2>/dev/null || true').split(' ', 1)
     return found[1] if len(found) == 2 and int(found[0]) > 15_000_000 else None
+
+
+def pictures(action='-print'):
+    """The places that have a picture. It is saved last."""
+    return shell(f'run-as {APP} find files/ss_screenshots -name 9.png -size +1k {action}').splitlines()
 
 
 def saved_after(before):
@@ -138,11 +143,12 @@ def leave():
     palette()
     check('it reacts after sleep', shows('gold'))
 
-    before = place()
+    shell(f'rm {PLACE}')
+    pictures('-delete')
     press(OVERVIEW, wait=1)
     shell('input swipe 960 600 960 0 120')
     gone = until(lambda: not shell(f'pidof {APP} || true'))
-    check('swiping the app away in the overview saves the place', gone and place() not in (None, before))
+    check('swiping the app away in the overview saves the place', gone and place() and pictures())
     press(HOME)
     start()
     check('and the game goes on from it', shows('gold'))
@@ -161,7 +167,7 @@ def leave():
     start()
     Screen().tap('OK')
     check('and the first one goes on where it was left', shows('teal'))
-    check('its place has a picture', shell(f"run-as {APP} find files/ss_screenshots -name 9.png -size +1k").count('9.png') >= 2)
+    check('both places have a picture', len(pictures()) == 2)
 
 
 def save_file():
@@ -293,15 +299,11 @@ def timing():
     check('Home right after Stop: and the game goes on from it', shows('crimson'))
     stop()
 
-    # The library is open now or the app is in the background. A warm start takes less than a second.
-    start(options='')
-    time.sleep(.5)
-    shell(f'input keyevent {HOME}')
+    # The app is still there, so the start takes less than a second.
+    start(options='', after=f'sleep 0.1; input keyevent {HOME}')
     time.sleep(3)
     quiet = not running() and not has_sound()
-    start()
-    if Screen().has('OK'):
-        Screen().tap('OK')
+    shell(f'am start -W -n {ACTIVITY}')
     check('a game that loads in the background waits there without sound', quiet and shows('crimson'))
     palette()
     check('and it runs afterwards', plays('gold'))
