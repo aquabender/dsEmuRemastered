@@ -476,6 +476,20 @@ void lines()
         CHECK(trimmed ? same(line.Left.Pixel, blue, red, SidePixel::Blend << 24) : same(line.Left.Pixel, blue, 0, flat));
     }
 
+    // The map in the same game slides over the world. Its ragged edge has a few empty pixels at the
+    // border, which is not a closed window. The world goes on beside it. A bar with text stays closed.
+    constexpr uint32_t paper = Line::Layer | 0x122C36;
+    for (const int gap : {1, 3, 4, 5, 40})
+    {
+        line = Line().Fill(0, 256, SidePixel::Flat, blue).Fill(gap, 256 - gap, SidePixel::Flat, paper).Read();
+        CHECK(!line.Left.Open && !line.Right.Open && line.Left.Hidden == 0 && line.Right.Hidden == 0);
+        for (const SidePixel& pixel : {line.Left.Pixel, line.Right.Pixel})
+            CHECK(gap <= SideEnd::MaxHidden ? same(pixel, 0, 0, SidePixel::Plain << 24) : same(pixel, blue, 0, flat));
+    }
+    // It covers only the left part of this line.
+    line = Line().Fill(0, 256, SidePixel::Blend, blue, red).Fill(0, 2, SidePixel::Flat, blue).Fill(2, 100, SidePixel::Flat, paper).Read();
+    CHECK(!line.Left.Open && line.Right.Open && same(line.Left.Pixel, blue, red, SidePixel::Blend << 24));
+
     // A line without 3D has nothing to go on with, except a single color.
     line = Line().Fill(0, 256, SidePixel::Flat, red).Read();
     CHECK(!line.Live && same(line.Left.Pixel, red, 0, flat));

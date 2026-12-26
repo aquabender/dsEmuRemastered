@@ -48,10 +48,11 @@ SideLine ReadSides(const uint32_t* line)
     const auto read = [&](SideEnd& end, int border, int step)
     {
         // The world goes on beside the LCD if a window only trims its border a little.
-        const auto closed = [&](int x) { return mode(effect[x]) > SidePixel::Blend && top[x] >> 24 == PureBackdrop; };
+        const auto empty = [&](int x) { return mode(effect[x]) > SidePixel::Blend && top[x] >> 24 == PureBackdrop; };
         int trimmed = 0;
-        while (trimmed <= SideEnd::MaxHidden && closed(border + trimmed * step)) trimmed++;
-        if (trimmed <= SideEnd::MaxHidden && mode(effect[border + trimmed * step]) <= SidePixel::Blend)
+        while (trimmed <= SideEnd::MaxHidden && empty(border + trimmed * step)) trimmed++;
+        const bool closed = trimmed > SideEnd::MaxHidden;
+        if (!closed && mode(effect[border + trimmed * step]) <= SidePixel::Blend)
         {
             end.Hidden = uint8_t(trimmed);
             border += trimmed * step;
@@ -72,8 +73,9 @@ SideLine ReadSides(const uint32_t* line)
             break;
         }
 
-        // A window has closed the view here, or the picture has bars.
-        if (!end.Open && top[border] >> 24 == PureBackdrop) end.Pixel = end.Clear = flat(top[border]);
+        // A window has closed the view here, or the picture has bars. A few empty pixels may also be
+        // the ragged edge of a layer, like the map in Phantom Hourglass while it slides in.
+        if (closed) end.Pixel = end.Clear = flat(top[border]);
         else if (tinted) end.Pixel = at(common);
         else if (!result.Live && uniform) end.Pixel = flat(top[0]);
         else
