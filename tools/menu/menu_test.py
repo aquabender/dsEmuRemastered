@@ -1,0 +1,314 @@
+"""Drives the menu of a running game in the simulator and checks what each control really does.
+
+Usage: python -B tools/menu/menu_test.py <adb serial of a simulator> [games] [settings] [pad] [panels]
+Needs ANDROID_HOME, the debug app and one display of 1920x1080 (adb shell wm size 1920x1080).
+It plays Prism Isle and replaces the game profiles, some settings and the panel pairing in the app,
+so it refuses to run on a real device. It takes about two minutes.
+"""
+import hashlib
+import html
+import json
+import os
+import re
+import struct
+import subprocess
+import sys
+import time
+import xml.etree.ElementTree as ElementTree
+from pathlib import Path
+
+ROM = Path(__file__).resolve().parents[1] / 'panel-test/Isle.nds'
+DIGEST = hashlib.sha256(ROM.read_bytes()).hexdigest()
+ADB = str(Path(os.environ['ANDROID_HOME'], 'platform-tools/adb'))
+APP = 'io.github.aquabender.twinleaf.dev'
+FOLDER = '/storage/emulated/0/Download/DS'
+TABS = ['Games', 'States', 'Display', 'Graphics', 'Sound', 'Controls', 'Cheats', 'Packs', 'System']
+UP, DOWN, LEFT, RIGHT, A, B, L1, R1, L3, VIEW = 19, 20, 21, 22, 96, 97, 102, 103, 106, 100
+passed = failed = 0
+
+
+def adb(*command, **options):
+    return subprocess.run([ADB, '-s', sys.argv[1], *command], check=True, capture_output=True, **options).stdout
+
+
+def shell(command, **options):
+    return adb('shell', command, text=True, encoding='utf-8', **options).strip()
+
+
+def press(*keys, wait=.35):
+    for key in keys:
+        shell(f'input keyevent {key}')
+        time.sleep(.12)
+    time.sleep(wait)
+
+
+def write(name, content):
+    shell(f"run-as {APP} sh -c 'cat > shared_prefs/{name}.xml'", input=f'<map>{content}</map>')
+
+
+def stored(name, key):
+    """One value from the app's own files, or None."""
+    found = re.search(rf'name="{re.escape(key)}"(?: value="([^"]*)"|>([^<]*)<)', shell(f'run-as {APP} cat shared_prefs/{name}.xml'))
+    return found and html.unescape(found[1] or found[2])
+
+
+def setting(key):
+    return stored(f'{APP}_preferences', key)
+
+
+def profile():
+    text = stored('game_profiles', DIGEST)
+    if not text:
+        return None
+    text = json.loads(text)
+    return {**text['values'], **text.get('overrides', {})}
+
+
+class Screen:
+    """The texts on the main display."""
+
+    def __init__(self):
+        for _ in range(4):
+            text = adb('exec-out', 'uiautomator', 'dump', '/dev/tty').decode('utf-8', 'replace')
+            if '</hierarchy>' in text:
+                break
+        root = ElementTree.fromstring(text[text.index('<?xml'):text.rindex('</hierarchy>') + 12])
+        nodes = [node for node in root.iter('node')]
+        self.nodes = [(node.get('content-desc') or node.get('text'), node.get('selected') == 'true',
+                       [int(number) for number in re.findall(r'\d+', node.get('bounds'))]) for node in nodes]
+        self.on = [node.get('content-desc') for node in nodes if node.get('checked') == 'true']
+
+    def has(self, *texts):
+        return all(any(text in (name or '') for name, _, _ in self.nodes) for text in texts)
+
+    def cursor(self):
+        return [name for name, chosen, _ in self.nodes if chosen and name]
+
+    def place(self, text):
+        exact = [box for name, _, box in self.nodes if name == text] or [box for name, _, box in self.nodes if text in (name or '')]
+        if not exact:
+            sys.exit(f'"{text}" is not on the screen: {[name for name, _, _ in self.nodes if name]}')
+        return exact[0]
+
+    def tap(self, text, dx=0, dy=0, wait=.6):
+        left, top, right, bottom = self.place(text)
+        shell(f'input tap {(left + right) // 2 + dx} {(top + bottom) // 2 + dy}')
+        time.sleep(wait)
+
+
+class Capture:
+    def __init__(self):
+        raw = adb('exec-out', 'screencap')
+        self.width, height = struct.unpack_from('<II', raw)
+        if (self.width, height) != (1920, 1080):
+            sys.exit(f'The display has {self.width}x{height} pixels, not 1920x1080.')
+        self.pixels = raw[len(raw) - self.width * height * 4:]
+
+    def at(self, x, y):
+        start = (y * self.width + x) * 4
+        return tuple(self.pixels[start:start + 3])
+
+    def area(self, columns, rows):
+        return [self.at(x, y) for y in rows for x in columns]
+
+
+def check(name, good, *details):
+    global passed, failed
+    passed, failed = passed + bool(good), failed + (not good)
+    print('ok    ' if good else 'FAILED', name, *([] if good else details), flush=True)
+
+
+def until(done, seconds=8):
+    """Waits for something that takes its time, for example a state with its picture."""
+    end = time.time() + seconds
+    while not done() and time.time() < end:
+        time.sleep(.2)
+    return done()
+
+
+def play(panels, values=None):
+    shell(f'am force-stop {APP}')
+    write('thor_dual', '<boolean name="enabled" value="true" /><boolean name="oled" value="false" />' + panels)
+    text = json.dumps({'version': 2, 'game': {'code': 'TLIE', 'region': 'E', 'revision': 0, 'sha256': DIGEST}, 'values': values or {}})
+    write('game_profiles', f'<string name="{DIGEST}">{html.escape(text)}</string>' if values else '')
+    shell(f'am start -W -a {APP}.LAUNCH_ROM -n {APP}/me.magnum.melonds.ui.emulator.EmulatorActivity --es PATH {FOLDER}/Isle.nds')
+    time.sleep(4)
+
+
+def has_sound():
+    process = shell(f'pidof {APP}')
+    return any(f'/{process} ' in line and 'state:started' in line for line in shell('dumpsys audio').splitlines()
+               if 'AudioPlaybackConfiguration' in line)
+
+
+def games_and_states():
+    shell(f'rm -f /storage/emulated/0/Android/data/{APP}/files/saves/Isle.ml*')
+    play('')
+    title = range(960, 1320, 3), range(200, 270, 3)  # names the view of the scene, on the top screen
+    before = Capture().area(*title)
+    press(L3, wait=1)
+    screen = Screen()
+    check('L3 opens the menu with nine tabs', screen.has(*TABS))
+    check('the cursor starts on the running game', 'Resume' in screen.cursor())
+
+    press(R1, A)
+    check('A saves a state and the menu stays open', until(lambda: Screen().has('Quick save: Load', 'Quick save: Delete', 'Slot 1: Save')))
+    press(B)
+    shell(f'input keyevent --longpress {VIEW}')
+    time.sleep(.6)
+    other = Capture().area(*title)
+    check('B goes on with the game', other != before)
+    press(L3, wait=1)
+    press(R1, wait=1)
+    press(A, wait=1)
+    check('Load brings the saved moment back and closes the menu', Capture().area(*title) == before)
+
+    press(L3, wait=1)
+    press(R1, wait=1)
+    screen = Screen()
+    screen.tap('Quick save: Save')
+    screen.tap('Quick save: Delete')
+    asked = Screen()
+    check('Delete and Replace ask first', asked.has('Delete this state?', 'Quick save: Load') and not asked.has('Replace this state?'))
+    asked.tap('Quick save: Delete', wait=1.5)
+    check('the second press deletes the state', until(lambda: not Screen().has('Quick save: Load')))
+
+    press(L1, DOWN, RIGHT, A)
+    check('Stop asks first', Screen().has('Stop the game?'))
+    press(A)
+    check('the second press ends the game', until(lambda: 'EmulatorActivity' not in shell('dumpsys window | grep mCurrentFocus')))
+
+
+def settings():
+    play('')
+    press(L3, wait=1)
+    press(R1, R1, RIGHT, wait=.5)
+    check('Display: the touch screen moves up, for this game', (profile() or {}).get('layout') == 1, profile())
+    press(DOWN, RIGHT, wait=.5)
+    check('Display: Wide 3D is in the profile', profile().get('widescreen') == 3)
+    press(R1, DOWN, RIGHT, RIGHT, RIGHT, RIGHT, wait=.5)
+    check('Graphics: 4x is in the profile', profile().get('scale3d') == 4)
+    press(DOWN, RIGHT, DOWN, RIGHT, RIGHT, wait=.5)
+    values = profile()
+    check('Graphics: each screen has its own filter', (values.get('topFilter'), values.get('touchFilter')) == (1, 2))
+    press(UP, UP, UP, LEFT, wait=.5)
+    on = Screen().on
+    check('Graphics: Original is on and never saved', profile() == values and 'Picture: Original' in on, profile(), on)
+    press(RIGHT)
+
+    volume = int(setting('volume') or 256)
+    press(R1, DOWN, LEFT if volume > 128 else RIGHT, wait=.6)
+    changed = int(setting('volume'))
+    press(B, wait=1.2)
+    check('Sound: a new volume counts and the game keeps its sound', changed != volume and has_sound())
+
+    press(L3, wait=1)
+    press(L1, L1, L1, L1, RIGHT, wait=1)
+    screen = Screen()
+    check('Controls: the stylus stick shows its picture and its values', profile().get('steering') == 1
+          and screen.has('Try the left stick', 'Center X: 128'))
+    screen.tap('Try the left stick', dx=-60, dy=-150)
+    check('Controls: a tap on the picture moves the center', 'centerX' in profile() and 'centerY' in profile())
+
+    cheats = setting('cheats_enabled') == 'true'
+    press(R1, A, wait=.5)
+    check('Cheats: the switch counts for all games', (setting('cheats_enabled') == 'true') != cheats)
+    press(A)
+
+    press(R1, R1, wait=.6)
+    Screen().tap('Dark look', wait=1)  # on the words, not on the switch
+    screen = Screen()
+    dark = Capture().area(range(500, 1400, 9), range(560, 1000, 9))
+    check('System: the dark look counts at once and the page stays open', stored('thor_dual', 'oled') == 'true'
+          and screen.has('Fast forward') and sum(max(pixel) < 60 for pixel in dark) > len(dark) * .7)
+    screen.tap('Dark look', wait=1)
+    press(DOWN)
+    check('a pad goes on where the finger was', 'Dark look' in Screen().cursor())
+    press(DOWN, RIGHT, RIGHT, A)
+    check('System: Reset asks first', profile() is not None and Screen().has('Reset this profile?'))
+    press(A, wait=.6)
+    check('System: the second press resets the profile', until(lambda: profile() is None))
+
+
+def two_panels():
+    shell('settings put global overlay_display_devices 1240x1080/320')
+    time.sleep(2)
+    try:
+        play('<string name="upper">Built-in Screen|true|2280x1080</string><string name="lower">Overlay #1|false|1240x1080</string>',
+             {'layout': 1, 'scale3d': 1})
+        # The simulator shows the lower panel at half its size in the upper left corner.
+        beside, world, lower = range(1690, 1910, 4), range(700, 1660, 4), (range(20, 600, 5), range(20, 520, 5))
+        playing = Capture()
+        press(L3, wait=1.2)
+        paused = Capture()
+        light = [min(pixel) > 90 for pixel in paused.area(*lower)]
+        check('two panels: the menu is on the lower one', sum(light) > len(light) * .8)
+        check('two panels: the upper one still shows the game', paused.area(world, range(600, 1000, 9)) == playing.area(world, range(600, 1000, 9)))
+        press(R1, R1, DOWN, RIGHT, wait=1)
+        wide = Capture()
+        sides = wide.area(beside, range(0, 1080, 9))
+        check('two panels: Wide 3D is visible while the menu is open', sum(max(pixel) > 0 for pixel in sides) > len(sides) * .99
+              and max(max(pixel) for pixel in paused.area(beside, range(0, 1080, 9))) == 0)
+        press(R1, LEFT, wait=1)
+        check('two panels: Original is visible while the menu is open', max(max(pixel) for pixel in Capture().area(beside, range(0, 1080, 9))) == 0)
+        press(RIGHT, wait=1)
+        check('two panels: and so is the way back', Capture().area(beside, range(0, 1080, 9)) == sides)
+    finally:
+        shell('settings delete global overlay_display_devices')
+
+
+def gamepad(*events):
+    """Plays (type, code, value) and pauses in seconds on a gamepad that Android takes for a real one."""
+    def axis(code, end):
+        return {'code': code, 'info': {'value': 0, 'minimum': -end, 'maximum': end, 'fuzz': 0, 'flat': 0, 'resolution': 0}}
+    lines = [{'command': 'register', 'name': 'Test pad', 'vid': 1118, 'pid': 654, 'bus': 'usb',
+              'configuration': [{'type': 100, 'data': [1, 3]}, {'type': 101, 'data': [304, 305, 307, 308, 310, 311, 317, 318, *range(544, 548)]},
+                                {'type': 103, 'data': [0, 1, 2, 5, 16, 17]}],
+              'abs_info': [axis(code, 100) for code in (0, 1, 2, 5)] + [axis(16, 1), axis(17, 1)]}, 1.5, *events, .4]
+    lines = [{'command': 'delay', 'duration': int(line * 1000)} if isinstance(line, float) else line if isinstance(line, dict)
+             else {'command': 'inject', 'events': [*line, 0, 0, 0]} for line in lines]
+    adb('shell', 'uinput', '-', input='\n'.join(json.dumps({'id': 1, **line}) for line in lines).encode())
+    time.sleep(.4)
+
+
+def real_pad():
+    play('')
+    def button(code): return (1, code, 1), .06, (1, code, 0), .15
+    def cross(axis, way): return (3, 16 + axis, way), .06, (3, 16 + axis, 0), .15
+    r1, down, right = button(311), cross(1, 1), cross(0, 1)
+    gamepad(*button(317), 1.0, *r1, *r1, *right, *down, *right, *r1, *down, *right)
+    check('pad: a cross that is an axis goes one step at a time',
+          [(profile() or {}).get(name) for name in ('layout', 'widescreen', 'scale3d')] == [1, 3, 1], profile())
+    # This pad tells about its cross as an axis and as buttons, a moment apart.
+    gamepad((3, 16, 1), (1, 547, 1), .06, (3, 16, 0), (1, 547, 0), .3)
+    check('pad: a cross that is reported twice counts once', profile().get('scale3d') == 2)
+    # From the resolution to the volume: next tab, one row down.
+    volume = int(setting('volume') or 256)
+    way = -1 if volume > 128 else 1
+    gamepad(*r1, *down, (3, 0, 100 * way), 1.3, (3, 0, 0), .5)
+    moved = abs(int(setting('volume')) - volume) * 100 / 256
+    check('pad: a held stick repeats', 25 <= moved <= 60, moved)
+    gamepad(*r1, *right, .5, (3, 1, 100), .8, (3, 1, 0), .2)
+    screen = Screen()
+    check('pad: the stick tries the stylus and leaves the cursor where it is', profile().get('steering') == 1 and 'Left stick: Stylus' in screen.cursor(),
+          profile(), screen.cursor())
+    gamepad(*button(305), 1.0)
+    check('pad: B goes back to the game', not Screen().has('Change tab'))
+
+
+def main():
+    if shell('getprop ro.kernel.qemu') != '1' and shell('getprop ro.boot.qemu') != '1':
+        sys.exit('This is not a simulator.')
+    adb('push', str(ROM), f'{FOLDER}/Isle.nds')
+    parts = {'games': games_and_states, 'settings': settings, 'pad': real_pad, 'panels': two_panels}
+    for name in sys.argv[2:] or parts:
+        parts[name]()
+    shell(f'am force-stop {APP}')
+    print(f'{passed} of {passed + failed} checks passed')
+    sys.exit(failed > 0)
+
+
+if __name__ == '__main__':
+    if len(sys.argv) < 2:
+        sys.exit(__doc__)
+    main()

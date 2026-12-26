@@ -25,7 +25,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.constraintlayout.widget.ConstraintLayout
 import androidx.core.content.ContextCompat
 import androidx.core.content.getSystemService
-import androidx.core.os.ConfigurationCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -38,28 +37,20 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.MutableCreationExtras
-import androidx.recyclerview.widget.DividerItemDecoration
 import androidx.recyclerview.widget.LinearLayoutManager
-import androidx.recyclerview.widget.RecyclerView
 import androidx.window.layout.FoldingFeature
 import androidx.window.layout.WindowInfoTracker
-import com.squareup.picasso.Picasso
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.launch
 import me.magnum.melonds.MelonEmulator
 import me.magnum.melonds.profiles.Field
-import me.magnum.melonds.profiles.GameKey
-import me.magnum.melonds.profiles.GameProfile
 import me.magnum.melonds.profiles.GameIdentity
 import me.magnum.melonds.profiles.GraphicsChoice
-import me.magnum.melonds.profiles.HorizonCamera
 import me.magnum.melonds.profiles.supportsScaled3D
 import me.magnum.melonds.packs.PackStore
-import me.magnum.melonds.profiles.ProfileActivity
 import me.magnum.melonds.profiles.ProfileStore
-import me.magnum.melonds.profiles.Widescreen
 import kotlinx.coroutines.CancellationException
 import me.magnum.melonds.R
 import me.magnum.melonds.common.PermissionHandler
@@ -69,23 +60,23 @@ import me.magnum.melonds.domain.model.ControllerConfiguration
 import me.magnum.melonds.domain.model.FpsCounterPosition
 import me.magnum.melonds.domain.model.Rect
 import me.magnum.melonds.domain.model.RuntimeBackground
-import me.magnum.melonds.domain.model.SaveStateSlot
+import me.magnum.melonds.domain.model.Input
 import me.magnum.melonds.domain.model.layout.Insets
 import me.magnum.melonds.domain.model.layout.LayoutComponent
 import me.magnum.melonds.domain.model.layout.ScreenFold
 import me.magnum.melonds.domain.model.rom.Rom
 import me.magnum.melonds.domain.model.ui.Orientation
+import me.magnum.melonds.domain.repositories.RomsRepository
 import me.magnum.melonds.extensions.insetsControllerCompat
 import me.magnum.melonds.extensions.setLayoutOrientation
+import me.magnum.melonds.impl.RomIconProvider
 import me.magnum.melonds.impl.emulator.LifecycleOwnerProvider
 import me.magnum.melonds.impl.layout.DeviceLayoutDisplayMapper
 import me.magnum.melonds.impl.layout.SecondaryDisplaySelector
 import me.magnum.melonds.impl.layout.ThorSettings
 import me.magnum.melonds.impl.layout.panel
 import me.magnum.melonds.impl.system.AppForegroundStateObserver
-import me.magnum.melonds.parcelables.RomInfoParcelable
 import me.magnum.melonds.parcelables.RomParcelable
-import me.magnum.melonds.ui.cheats.CheatsActivity
 import me.magnum.melonds.ui.common.rom.EmulatorLaunchValidatorDelegate
 import me.magnum.melonds.ui.emulator.component.EmulatorOverlayTracker
 import me.magnum.melonds.ui.emulator.input.ConnectedControllerManager
@@ -98,7 +89,6 @@ import me.magnum.melonds.ui.emulator.model.EmulatorOverlay
 import me.magnum.melonds.ui.emulator.model.EmulatorState
 import me.magnum.melonds.ui.emulator.model.EmulatorUiEvent
 import me.magnum.melonds.ui.emulator.model.LaunchArgs
-import me.magnum.melonds.ui.emulator.model.PauseMenu
 import me.magnum.melonds.ui.emulator.model.RAEventUi
 import me.magnum.melonds.ui.emulator.model.RumbleEvent
 import me.magnum.melonds.ui.emulator.model.RuntimeInputLayoutConfiguration
@@ -110,14 +100,11 @@ import me.magnum.melonds.ui.emulator.render.FrameRenderCoordinator
 import me.magnum.melonds.ui.emulator.rewind.EdgeSpacingDecorator
 import me.magnum.melonds.ui.emulator.rewind.RewindSaveStateAdapter
 import me.magnum.melonds.ui.emulator.rewind.model.RewindWindow
-import me.magnum.melonds.ui.emulator.rom.SaveStateAdapter
 import me.magnum.melonds.ui.emulator.ui.AchievementListDialog
 import me.magnum.melonds.ui.emulator.ui.AchievementUpdatesUi
 import me.magnum.melonds.ui.emulator.ui.PendingSubmissionsDialog
 import me.magnum.melonds.ui.layouteditor.model.LayoutTarget
-import me.magnum.melonds.ui.settings.SettingsActivity
 import me.magnum.melonds.ui.theme.MelonTheme
-import java.text.SimpleDateFormat
 import javax.inject.Inject
 
 @AndroidEntryPoint
@@ -144,7 +131,7 @@ class EmulatorActivity : AppCompatActivity() {
     }
 
     private lateinit var binding: ActivityEmulatorBinding
-    private val viewModel: EmulatorViewModel by viewModels(
+    internal val viewModel: EmulatorViewModel by viewModels(
         extrasProducer = {
             val extras = MutableCreationExtras(defaultViewModelCreationExtras)
             // Inject intent data into view-model creation extras to make it accessible through the SavedStateHandle
@@ -162,9 +149,6 @@ class EmulatorActivity : AppCompatActivity() {
 
     @Inject
     lateinit var deviceLayoutDisplayMapper: DeviceLayoutDisplayMapper
-
-    @Inject
-    lateinit var picasso: Picasso
 
     @Inject
     lateinit var permissionHandler: PermissionHandler
@@ -254,16 +238,31 @@ class EmulatorActivity : AppCompatActivity() {
             viewModel.onOpenRewind()
         }
     }
-    private val settingsLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+    // All of these come back to the open menu, which keeps the game paused.
+    internal val settingsLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        applySettings()
+        menu?.refresh()
+    }
+    internal val cheatsLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        viewModel.onCheatsChanged()
+        menu?.refresh()
+    }
+    internal val packPicker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) menu?.importPack(uri)
+    }
+    internal val profilePicker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) menu?.importProfile(uri)
+    }
+    internal val profileSaver = registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri != null) menu?.exportProfile(uri)
+    }
+
+    internal fun applySettings() {
         viewModel.onSettingsChanged()
         setupSustainedPerformanceMode()
         setupFpsCounter()
-        viewModel.resumeEmulator()
     }
-    private val cheatsLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
-        viewModel.onCheatsChanged()
-        viewModel.resumeEmulator()
-    }
+
     private val permissionRequestLauncher = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         lifecycleScope.launch {
             it.keys.forEach { permission ->
@@ -520,26 +519,8 @@ class EmulatorActivity : AppCompatActivity() {
                             presentation?.dismiss()
                             finish()
                         }
-                        is EmulatorUiEvent.OpenScreen.CheatsScreen -> {
-                            val intent = Intent(this@EmulatorActivity, CheatsActivity::class.java)
-                            intent.putExtra(CheatsActivity.KEY_ROM_INFO, RomInfoParcelable.fromRomInfo(it.romInfo))
-                            cheatsLauncher.launch(intent)
-                        }
-                        EmulatorUiEvent.OpenScreen.SettingsScreen -> {
-                            val settingsIntent = Intent(this@EmulatorActivity, SettingsActivity::class.java)
-                            settingsLauncher.launch(settingsIntent)
-                        }
-                        is EmulatorUiEvent.ShowPauseMenu -> showPauseMenu(it.pauseMenu)
+                        EmulatorUiEvent.ShowPauseMenu -> showMenu()
                         is EmulatorUiEvent.ShowRewindWindow -> showRewindWindow(it.rewindWindow)
-                        is EmulatorUiEvent.ShowRomSaveStates -> {
-                            showSaveStateSlotsDialog(it.saveStates) { slot ->
-                                if (it.reason == EmulatorUiEvent.ShowRomSaveStates.Reason.SAVING) {
-                                    viewModel.saveStateToSlot(slot)
-                                } else {
-                                    viewModel.loadStateFromSlot(slot)
-                                }
-                            }
-                        }
                         EmulatorUiEvent.ShowAchievementList -> {
                             activeOverlays.addActiveOverlay(EmulatorOverlay.ACHIEVEMENTS_DIALOG)
                             showAchievementList.value = true
@@ -603,6 +584,8 @@ class EmulatorActivity : AppCompatActivity() {
                                 }
                             } else null
                             applyProfile()
+                            // The pages of the menu need to know which game this is.
+                            mountMenu()
                         }
                         is EmulatorState.RomLoadError -> {
                             binding.viewLayoutControls.isInvisible = true
@@ -665,37 +648,33 @@ class EmulatorActivity : AppCompatActivity() {
 
     @Inject lateinit var profiles: ProfileStore
     @Inject lateinit var packs: PackStore
-    private var game: GameIdentity? = null
-    private val gameKey get() = game?.key
+    @Inject lateinit var roms: RomsRepository
+    @Inject lateinit var romIcons: RomIconProvider
+    internal var game: GameIdentity? = null
+        private set
     private var restoreSwap = false
-    private val profileEditor = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
-        if (it.resultCode == RESULT_OK) applyProfile()
-    }
 
-    private fun applyProfile() {
+    internal fun applyProfile() {
         releaseStylus()
-        val profile = gameKey?.let { runCatching { profiles.read(this, it) }.getOrNull() }
-        if (!restoreSwap && binding.viewLayoutControls.areScreensSwapped() != (profile?.get(Field.layout) == 1)) {
+        if (!restoreSwap && binding.viewLayoutControls.areScreensSwapped() != (profile()?.get(Field.layout) == 1)) {
             swapScreen()
         }
-        // Swapping cancels an existing stroke. Arm the new steering profile afterwards.
-        melonTouchHandler.pens.profile = profile
-        viewModel.setGraphics(GraphicsChoice.from(profile, supportsScaled3D(), game?.widescreen))
         restoreSwap = false
+        applyControls()
+        applyGraphics()
     }
 
-    private fun openProfile() {
-        val game = game
-        val rom = (viewModel.emulatorState.value as? EmulatorState.RunningRom)?.rom
-        if (game == null || rom == null) {
-            Toast.makeText(this, "No verified game identity yet", Toast.LENGTH_SHORT).show()
-            viewModel.resumeEmulator()
-            return
-        }
-        profileEditor.launch(ProfileActivity.intent(this, game, rom.config.customName ?: rom.name))
+    private fun profile() = game?.key?.let { runCatching { profiles.read(this, it) }.getOrNull() }
+
+    internal fun applyControls() {
+        // This cancels an existing stroke before it arms the steering again.
+        melonTouchHandler.pens.profile = profile()
     }
 
-    private val panels by lazy { ThorSettings(this) }
+    internal fun applyGraphics(original: Boolean = false) =
+        viewModel.setGraphics(GraphicsChoice.from(profile(), supportsScaled3D(), game?.widescreen).copy(original = original))
+
+    internal val panels by lazy { ThorSettings(this) }
     private var identification: ThorIdentification? = null
     private var started = false
     private var hostUpper: Boolean? = null
@@ -713,7 +692,7 @@ class EmulatorActivity : AppCompatActivity() {
         previous?.dismiss()
     }
 
-    private fun updateDisplays(force: Boolean = false) {
+    internal fun updateDisplays(force: Boolean = false) {
         if (!started || isFinishing || isDestroyed || identification != null) return
         val host = ContextCompat.getDisplayOrDefault(this)
         val candidates = secondaryDisplaySelector.candidates(this)
@@ -746,7 +725,7 @@ class EmulatorActivity : AppCompatActivity() {
         }
         // Thor viewports use the actual laid-out windows, independent of the upstream layout editor.
         viewModel.setConnectedDisplays(deviceLayoutDisplayMapper.mapDisplaysToLayoutDisplays(host, null))
-        if (force || previous !== presentation || previousRole != hostUpper) mountQuickMenu()
+        if (force || previous !== presentation || previousRole != hostUpper) mountMenu()
         if (route.identify && !activeOverlays.hasActiveOverlays() && viewModel.emulatorState.value.isRunning()) {
             identifyPanels()
         }
@@ -754,7 +733,7 @@ class EmulatorActivity : AppCompatActivity() {
 
     private var panelsConfigured = false
 
-    private fun identifyPanels() {
+    internal fun identifyPanels() {
         if (identification != null || !started) return
         detachPeer()
         hostUpper = null
@@ -777,7 +756,7 @@ class EmulatorActivity : AppCompatActivity() {
         }
     }
 
-    private fun startCalibration() {
+    internal fun startCalibration() {
         if (presentation == null) {
             Toast.makeText(this, "Connect both panels to calibrate", Toast.LENGTH_SHORT).show()
             return
@@ -824,33 +803,6 @@ class EmulatorActivity : AppCompatActivity() {
             }
     }
 
-    private fun showPanelSettings() {
-        activeOverlays.addActiveOverlay(EmulatorOverlay.PANEL_SETTINGS)
-        val options = arrayOf(
-            "Auto · reset assignment", "Assign displays", "Swap screens", "Single screen",
-            "Integer scaling · " + if (panels.integer) "On" else "Off",
-            "Average fingers · " + if (panels.average) "On" else "Off",
-            "Classic · reset screen order", "Touch Focus", "Match physical widths",
-        )
-        AlertDialog.Builder(this).setTitle("Thor Dual")
-            .setItems(options) { _, index ->
-                panels.enable()
-                when (index) {
-                    0 -> panels.reset()
-                    1 -> identifyPanels()
-                    2 -> swapScreen()
-                    3 -> panels.singleScreen()
-                    4 -> panels.toggleInteger()
-                    5 -> panels.toggleAverage()
-                    6 -> if (binding.viewLayoutControls.areScreensSwapped()) swapScreen()
-                    7 -> if (!binding.viewLayoutControls.areScreensSwapped()) swapScreen()
-                    8 -> startCalibration()
-                }
-            }
-            .setOnDismissListener { finishPanelSettings() }
-            .show()
-    }
-
     private fun showExternalDisplay(secondaryDisplay: Display) {
         presentation = ExternalPresentation(
             context = this,
@@ -884,7 +836,7 @@ class EmulatorActivity : AppCompatActivity() {
                     presentation = null
                     releaseStylus()
                     hostUpper = null
-                    mountQuickMenu()
+                    mountMenu()
                     binding.viewLayoutControls.configurePanels(panels, null)
                     handler.postDelayed({ updateDisplays(force = true) }, 300L)
                 }
@@ -1018,7 +970,7 @@ class EmulatorActivity : AppCompatActivity() {
         }
     }
 
-    private fun swapScreen() {
+    internal fun swapScreen() {
         releaseStylus()
         binding.viewLayoutControls.swapScreens()
         melonTouchHandler.pens.swapped = binding.viewLayoutControls.areScreensSwapped()
@@ -1047,13 +999,16 @@ class EmulatorActivity : AppCompatActivity() {
         )
     }
 
+    private var controls: ControllerConfiguration? = null
+
     private fun setupInputHandling(controllerConfiguration: ControllerConfiguration) {
+        controls = controllerConfiguration
         nativeInputListener = InputProcessor(controllerConfiguration, melonTouchHandler, frontendInputHandler)
     }
 
     private fun handleBackPressed() {
-        if (quickMenu != null) {
-            quickMenu?.resume()
+        if (menu != null) {
+            closeMenu(viewModel::resumeEmulator)
         } else if (isRewindWindowOpen()) {
             closeRewindWindow()
         } else {
@@ -1061,126 +1016,51 @@ class EmulatorActivity : AppCompatActivity() {
         }
     }
 
-    private var quickMenu: QuickMenu? = null
+    private var menu: EmulatorMenu? = null
+    /** Keys that went down while the menu was open. The game must not see them, not even after the menu has closed. */
     private val menuKeys = mutableSetOf<Int>()
 
-    private fun mountQuickMenu() {
-        val menu = quickMenu ?: return
+    internal fun mountMenu() {
+        val menu = menu ?: return
         presentation?.setPauseOverlayVisibility(true, dim = false)
         menu.mount(presentation?.takeIf { hostUpper == true })
     }
 
-    private fun graphicsActions(key: GameKey): List<QuickMenu.Action> {
-        val canScale = supportsScaled3D()
-        val saved = profiles.read(this, key) ?: GameProfile.empty(key)
-        var draft = saved
-        val widescreen = game?.widescreen
-        fun choice(field: Field, values: List<Int> = field.range.toList(), effective: (Int) -> Int = { it }): QuickMenu.Action {
-            fun value() = effective(draft[field])
-            fun caption() = field.title + "\n" + field.describe(value())
-            return QuickMenu.Action(caption(), cycle = {
-                val next = values[(values.indexOf(value()) + 1) % values.size]
-                draft = draft.copy(overrides = draft.overrides + (field.name to next))
-                caption()
-            })
-        }
-        val installed = if (canScale) packs.installed(key).map { it.manifest } else emptyList()
-        fun packName() = "HD pack\n" + (installed.find { it.id == draft.assetPackId }?.name
-            ?: if (draft.assetPackId == null) "Off" else "Not installed")
-        val packChoice = when {
-            !canScale -> QuickMenu.Action("HD pack\nNeeds ES 3.1", enabled = false)
-            installed.isEmpty() -> QuickMenu.Action("HD pack\nImport") { openProfile() }
-            else -> QuickMenu.Action(packName(), cycle = {
-                val next = installed.indexOfFirst { it.id == draft.assetPackId } + 1
-                draft = draft.copy(assetPackId = installed.getOrNull(next)?.id)
-                packName()
-            })
-        }
-        fun cameraName() = if (HorizonCamera.enabled(draft)) "Camera\n16:9" else "Camera\n4:3"
-        val compare = if (viewModel.showingOriginal) "Use profile" else "Original"
-        return listOf(
-            QuickMenu.Action(compare) {
-                viewModel.setGraphics(GraphicsChoice.from(saved, canScale, widescreen).copy(original = !viewModel.showingOriginal))
-                viewModel.resumeEmulator()
-            },
-            QuickMenu.Action("Save & play") {
-                if (draft != saved) profiles.save(this, key, draft)
-                viewModel.setGraphics(GraphicsChoice.from(draft, canScale, widescreen))
-                viewModel.resumeEmulator()
-            },
-            QuickMenu.Action("Global video") {
-                settingsLauncher.launch(Intent(this, SettingsActivity::class.java)
-                    .putExtra(SettingsActivity.KEY_ENTRY_POINT, SettingsActivity.VIDEO))
-            },
-            choice(Field.topFilter),
-            choice(Field.touchFilter),
-            if (canScale) choice(Field.scale3d)
-            else QuickMenu.Action("3D · 1× only\nNeeds ES 3.1", enabled = false),
-            packChoice,
-            when {
-                key == HorizonCamera.game -> QuickMenu.Action(cameraName(), cycle = {
-                    draft = draft.copy(cameraRule = if (HorizonCamera.enabled(draft)) null else HorizonCamera.ID)
-                    cameraName()
-                })
-                widescreen == null && !canScale -> QuickMenu.Action("Widescreen\nNo patch", enabled = false)
-                else -> {
-                    val best = widescreen?.best ?: 0
-                    choice(Field.widescreen, Widescreen.choices(best, canScale)) { Widescreen.effective(it, best, canScale) }
-                }
-            },
-        )
-    }
-
-    private fun graphicsSummary(): String {
-        val current = viewModel.runtimeRendererConfiguration.value ?: return "Waiting for renderer"
-        val engine = if (current.usesGl) "OpenGL" else "Software"
-        val fps = viewModel.currentFps.value?.let { "$it emulated fps" } ?: "Warming up"
-        val sample = frameRenderCoordinator.frameSamples.snapshot()
-        val time = if (sample == null || sample.count < 30) "Collecting frames" else
-            "Submit p95 %.1f ms · %d frames".format(sample.p95Millis, sample.count)
-        val pack = viewModel.packCounts?.takeIf { !viewModel.showingOriginal }?.let {
-            "\n${viewModel.packName}   ·   ${it.textures} of ${it.seen} textures" +
-                if (it.letters > 0) "   ·   ${it.letters} letters" else ""
-        }.orEmpty()
-        val sidesVisible = mainScreenRenderer.sidesVisible || presentation?.sidesVisible == true
-        val widescreen = viewModel.widescreenStatus(sidesVisible, presentation != null)?.let { "\n$it" }.orEmpty()
-        return "$engine ${current.resolutionScaling}×   ·   $fps   ·   $time$pack$widescreen"
-    }
-
-    private fun showPauseMenu(pauseMenu: PauseMenu) {
-        if (quickMenu != null) return
+    private fun showMenu() {
+        if (menu != null) return
         activeOverlays.addActiveOverlay(EmulatorOverlay.PAUSE_MENU)
-        val rom = (viewModel.emulatorState.value as? EmulatorState.RunningRom)?.rom
-        val title = rom?.config?.customName ?: rom?.name ?: getString(R.string.pause)
-        val session = mutableListOf(QuickMenu.Action("Resume") { viewModel.resumeEmulator() })
-        val tools = mutableListOf(QuickMenu.Action("Display") { showPanelSettings() })
-        if (rom != null) tools.add(QuickMenu.Action("Profile") { openProfile() })
-        for ((name, section) in listOf("Global video" to SettingsActivity.VIDEO,
-            "Sound" to SettingsActivity.AUDIO, "Controls" to SettingsActivity.INPUT)) {
-            tools.add(QuickMenu.Action(name) {
-                settingsLauncher.launch(Intent(this, SettingsActivity::class.java)
-                    .putExtra(SettingsActivity.KEY_ENTRY_POINT, section))
-            })
-        }
-        for (option in pauseMenu.options) {
-            val section = if (option.textResource == R.string.settings) tools else session
-            section.add(QuickMenu.Action(getString(option.textResource)) {
-                viewModel.onPauseMenuOptionSelected(option)
-            })
-        }
-        val sections = mutableListOf<Pair<String, List<QuickMenu.Action>>>("Game" to session, "Tools" to tools)
-        if (rom != null) gameKey?.let { key ->
-            runCatching { graphicsActions(key) }.onSuccess { actions -> sections.add("Graphics" to actions) }
-        }
-        val heading = if (viewModel.showingOriginal) "$title   ·   Original" else title
-        quickMenu = QuickMenu(this, heading, graphicsSummary(), sections) { action ->
-            frameRenderCoordinator.frameSamples.reset()
-            quickMenu?.close()
-            quickMenu = null
-            activeOverlays.removeActiveOverlay(EmulatorOverlay.PAUSE_MENU)
-            action()
-        }
-        mountQuickMenu()
+        menu = EmulatorMenu(this)
+        mountMenu()
+    }
+
+    /** Closes the menu and then does [next], for example go on with the game. */
+    internal fun closeMenu(next: () -> Unit) {
+        frameRenderCoordinator.frameSamples.reset()
+        menu?.close()
+        menu = null
+        activeOverlays.removeActiveOverlay(EmulatorOverlay.PAUSE_MENU)
+        next()
+    }
+
+    internal val hasPeer get() = presentation != null
+    internal val canUseTwoPanels get() = secondaryDisplaySelector.candidates(this).isNotEmpty()
+    internal val screensSwapped get() = binding.viewLayoutControls.areScreensSwapped()
+
+    internal fun widescreenStatus() =
+        viewModel.widescreenStatus(mainScreenRenderer.sidesVisible || presentation?.sidesVisible == true, hasPeer)
+
+    internal fun graphicsSummary(): String {
+        val current = viewModel.runtimeRendererConfiguration.value ?: return "Waiting for the renderer"
+        val sample = frameRenderCoordinator.frameSamples.snapshot()
+        return listOfNotNull(
+            "${if (current.usesGl) "OpenGL" else "Software"} ${current.resolutionScaling}×",
+            viewModel.currentFps.value?.let { "$it frames per second" },
+            if (sample == null || sample.count < 30) null else "95%% drawn within %.1f ms".format(sample.p95Millis),
+            viewModel.packCounts?.takeIf { !viewModel.showingOriginal }?.let {
+                "\n${viewModel.packName}: ${it.textures} of ${it.seen} textures replaced" +
+                    if (it.letters > 0) ", ${it.letters} letters" else ""
+            },
+        ).joinToString("  ·  ")
     }
 
     private fun disableScreenTimeOut() {
@@ -1193,18 +1073,21 @@ class EmulatorActivity : AppCompatActivity() {
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         val code = event.keyCode
+        val down = event.action == KeyEvent.ACTION_DOWN
         if (event.action == KeyEvent.ACTION_UP && menuKeys.remove(code)) return true
-        if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) menuKeys.remove(code)
-        if (code in menuKeys) return true
-        quickMenu?.let { menu ->
+        if (down && event.repeatCount == 0) menuKeys.remove(code)
+        menu?.let { menu ->
             if (code == KeyEvent.KEYCODE_VOLUME_UP || code == KeyEvent.KEYCODE_VOLUME_DOWN ||
                 code == KeyEvent.KEYCODE_VOLUME_MUTE) return super.dispatchKeyEvent(event)
-            if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
+            if (down) {
                 menuKeys.add(code)
-                menu.onKey(code)
+                // The button that opens the menu closes it too.
+                val closes = event.repeatCount == 0 && controls?.keyToInput(code) == Input.PAUSE
+                if (closes) closeMenu(viewModel::resumeEmulator) else menu.onKey(code, event.repeatCount > 0)
             }
             return true
         }
+        if (code in menuKeys) return true
         if (!activeOverlays.hasActiveOverlays() && ::nativeInputListener.isInitialized && nativeInputListener.onKeyEvent(event))
             return true
 
@@ -1212,7 +1095,12 @@ class EmulatorActivity : AppCompatActivity() {
     }
 
     override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean {
-        if (quickMenu != null && event.isFromSource(android.view.InputDevice.SOURCE_CLASS_JOYSTICK)) return true
+        menu?.let {
+            if (event.isFromSource(android.view.InputDevice.SOURCE_CLASS_JOYSTICK)) {
+                it.onMotion(event)
+                return true
+            }
+        }
         if (!activeOverlays.hasActiveOverlays() && ::nativeInputListener.isInitialized && nativeInputListener.onMotionEvent(event))
             return true
 
@@ -1221,53 +1109,6 @@ class EmulatorActivity : AppCompatActivity() {
 
     private fun isRewindWindowOpen(): Boolean {
         return binding.root.currentState == R.id.rewind_visible
-    }
-
-    private fun showSaveStateSlotsDialog(slots: List<SaveStateSlot>, onSlotPicked: (SaveStateSlot) -> Unit) {
-        val dateFormatter = SimpleDateFormat("EEE, dd MMM yyyy", ConfigurationCompat.getLocales(resources.configuration)[0])
-        val timeFormatter = SimpleDateFormat("kk:mm:ss", ConfigurationCompat.getLocales(resources.configuration)[0])
-        var dialog: AlertDialog? = null
-        var adapter: SaveStateAdapter? = null
-
-        adapter = SaveStateAdapter(
-            slots = slots,
-            picasso = picasso,
-            dateFormat = dateFormatter,
-            timeFormat = timeFormatter,
-            onSlotSelected = {
-                dialog?.dismiss()
-                onSlotPicked(it)
-            },
-            onDeletedSlot = {
-                viewModel.deleteSaveStateSlot(it)?.let { newSlots ->
-                    adapter?.updateSaveStateSlots(newSlots)
-                }
-            },
-        )
-
-        val recyclerView = RecyclerView(this).apply {
-            val layoutManager = LinearLayoutManager(this@EmulatorActivity)
-            this.layoutManager = layoutManager
-            addItemDecoration(DividerItemDecoration(context, layoutManager.orientation))
-            this.adapter = adapter
-            descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
-        }
-
-        activeOverlays.addActiveOverlay(EmulatorOverlay.SAVE_STATES_DIALOG)
-
-        dialog = AlertDialog.Builder(this)
-            .setTitle(getString(R.string.save_slot))
-            .setView(recyclerView)
-            .setNegativeButton(R.string.cancel) { _dialog, _ ->
-                _dialog.cancel()
-            }
-            .setOnDismissListener {
-                activeOverlays.removeActiveOverlay(EmulatorOverlay.SAVE_STATES_DIALOG)
-            }
-            .setOnCancelListener {
-                viewModel.resumeEmulator()
-            }
-            .show()
     }
 
     private fun showRomLoadErrorDialog() {
@@ -1372,8 +1213,8 @@ class EmulatorActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
-        quickMenu?.close()
-        quickMenu = null
+        menu?.close()
+        menu = null
         detachPeer()
         super.onDestroy()
         frameRenderCoordinator.stop()

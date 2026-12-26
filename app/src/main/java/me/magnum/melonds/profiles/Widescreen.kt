@@ -39,7 +39,7 @@ class WidePatch(private val tall: WideView, private val full: WideView?) {
 }
 
 /** A game file, its [Widescreen.version] and what the app knows about this version. */
-class GameIdentity(val key: GameKey, val version: String?, val widescreen: WidePatch?)
+class GameIdentity(val key: GameKey, val version: String?, val widescreen: WidePatch?, val cart: CartInfo?)
 
 object Widescreen {
     const val HEADER = 0x160

@@ -1,42 +1,94 @@
 package me.magnum.melonds.profiles
 
 import android.content.Context
+import android.content.res.ColorStateList
+import android.graphics.Color
 import android.graphics.Typeface
+import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.LayerDrawable
+import android.graphics.drawable.RippleDrawable
 import android.graphics.drawable.StateListDrawable
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.core.graphics.drawable.DrawableCompat
 import kotlin.math.roundToInt
 
+/** Colors, type and shapes of everything Twinleaf draws itself. */
 class TwinUi(val context: Context) {
     private val prefs = context.getSharedPreferences("thor_dual", Context.MODE_PRIVATE)
     val dark = prefs.getBoolean("oled", false)
-    val paper = if (dark) 0xff000000.toInt() else 0xffedf3fa.toInt()
-    val card = if (dark) 0xff101b2a.toInt() else 0xffffffff.toInt()
-    val ink = if (dark) 0xffeff6ff.toInt() else 0xff102745.toInt()
-    val soft = if (dark) 0xffacc2db.toInt() else 0xff526882.toInt()
-    val blue = if (dark) 0xff80bbff.toInt() else 0xff1261bd.toInt()
-    val accent = 0xff095dbe.toInt()
+    val paper = if (dark) 0xff000000.toInt() else 0xffe9ebf0.toInt()
+    val card = if (dark) 0xff14171e.toInt() else 0xffffffff.toInt()
+    val edge = if (dark) 0xff363c4a.toInt() else 0xffcacedb.toInt()
+    val rim = if (dark) 0xff0c0e12.toInt() else 0xfff1f2f6.toInt()
+    val line = if (dark) 0xff232833.toInt() else 0xffe6e8ee.toInt()
+    /** The groove that a control moves in. */
+    val well = if (dark) 0xff282d39.toInt() else 0xffe2e4eb.toInt()
+    val ink = if (dark) 0xfff2f4f9.toInt() else 0xff1b1f27.toInt()
+    val soft = if (dark) 0xffa7adbd.toInt() else 0xff626877.toInt()
+    val blue = if (dark) 0xff7fb0ff.toInt() else 0xff1b5fd0.toInt()
+    val red = if (dark) 0xffff8a80.toInt() else 0xffb8352c.toInt()
+    val accent = 0xff1c5acb.toInt()
+    private val accentTop = 0xff4583e4.toInt()
+
+    val strong: Typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+    val medium: Typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+
     fun dp(value: Int) = (value * context.resources.displayMetrics.density).roundToInt()
+    fun dp(value: Float) = value * context.resources.displayMetrics.density
     fun toggleTheme() = prefs.edit().putBoolean("oled", !dark).apply()
 
-    fun tile(fill: Int = card, edge: Int = fill, radius: Int = 16) = GradientDrawable().apply {
+    fun tile(fill: Int = card, edge: Int = fill, radius: Int = 14) = GradientDrawable().apply {
         setColor(fill)
         cornerRadius = dp(radius).toFloat()
-        setStroke(dp(2), edge)
+        setStroke(dp(1), edge)
     }
 
-    fun focus(primary: Boolean = false) = StateListDrawable().apply {
-        val fill = if (primary) accent else card
-        val outline = if (primary) 0xff65e4cd.toInt() else blue
-        for (state in listOf(android.R.attr.state_focused, android.R.attr.state_selected, android.R.attr.state_pressed)) {
-            addState(intArrayOf(state), tile(fill, outline))
+    /** A surface that stands out a little. Blue if it is the main action or the chosen one. */
+    fun raised(primary: Boolean = false, radius: Int = 10) = GradientDrawable(
+        GradientDrawable.Orientation.TOP_BOTTOM,
+        when {
+            primary -> intArrayOf(accentTop, accent)
+            dark -> intArrayOf(0xff272c38.toInt(), 0xff1c2029.toInt())
+            else -> intArrayOf(Color.WHITE, 0xfff3f4f8.toInt())
         }
-        addState(intArrayOf(), tile(fill))
+    ).apply {
+        cornerRadius = dp(radius).toFloat()
+        setStroke(dp(1), if (primary) 0xff174fb6.toInt() else edge)
     }
+
+    /** For the second press of something that cannot be undone. */
+    fun warning(radius: Int = 10) = GradientDrawable(
+        GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(0xffd9534a.toInt(), 0xffb8352c.toInt())
+    ).apply { cornerRadius = dp(radius).toFloat() }
+
+    /** Shows where the pad is. It lies over the view, with a light line that keeps it visible on blue. */
+    fun ring(radius: Int = 10): Drawable = StateListDrawable().apply {
+        fun stroke(color: Int, width: Int, radius: Int) = GradientDrawable().apply {
+            setColor(Color.TRANSPARENT)
+            cornerRadius = dp(radius).toFloat()
+            setStroke(dp(width), color)
+        }
+        for (state in listOf(android.R.attr.state_focused, android.R.attr.state_selected)) {
+            addState(intArrayOf(state), LayerDrawable(arrayOf(
+                stroke(if (dark) Color.BLACK else Color.WHITE, 4, radius), stroke(blue, 3, radius))))
+        }
+        addState(intArrayOf(), ColorDrawable(Color.TRANSPARENT))
+    }
+
+    fun ripple(shape: Drawable): Drawable =
+        RippleDrawable(ColorStateList.valueOf(if (dark) 0x33ffffff else 0x1f000000), shape, null)
+
+    fun icon(id: Int, size: Int, color: Int): Drawable =
+        DrawableCompat.wrap(requireNotNull(androidx.core.content.ContextCompat.getDrawable(context, id)).mutate()).apply {
+            setTint(color)
+            setBounds(0, 0, dp(size), dp(size))
+        }
 
     fun column(pad: Int = 0) = LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL
@@ -49,17 +101,19 @@ class TwinUi(val context: Context) {
         text = value
         textSize = size.toFloat()
         setTextColor(color)
-        if (bold) typeface = Typeface.DEFAULT_BOLD
+        if (bold) typeface = strong
         setPadding(dp(6), dp(4), dp(6), dp(4))
     }
 
     fun button(title: String, primary: Boolean = false, action: () -> Unit) =
-        label(title, 15, if (primary) -1 else blue, true).apply {
-            background = focus(primary)
+        label(title, 15, if (primary) Color.WHITE else ink).apply {
+            typeface = medium
+            background = ripple(raised(primary))
+            foreground = ring()
             gravity = Gravity.CENTER
-            minHeight = dp(48)
+            minHeight = dp(44)
             minWidth = dp(48)
-            setPadding(dp(12), dp(6), dp(12), dp(6))
+            setPadding(dp(14), dp(6), dp(14), dp(6))
             isFocusable = true
             setOnClickListener { action() }
         }
@@ -71,5 +125,10 @@ class TwinUi(val context: Context) {
         addView(view, LinearLayout.LayoutParams(width, height, weight).apply {
             setMargins(dp(gap), dp(gap), dp(gap), dp(gap))
         })
+    }
+
+    companion object {
+        /** Fills its parent. */
+        val fill get() = ViewGroup.LayoutParams(-1, -1)
     }
 }

@@ -1,5 +1,6 @@
 package me.magnum.melonds.ui.emulator
 
+import android.graphics.Bitmap
 import android.net.Uri
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
@@ -10,6 +11,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.BufferOverflow
@@ -26,6 +28,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
@@ -39,6 +42,7 @@ import me.magnum.melonds.MelonEmulator
 import me.magnum.melonds.common.romprocessors.RomFileProcessorFactory
 import me.magnum.melonds.common.runtime.ScreenshotFrameBufferProvider
 import me.magnum.melonds.domain.model.Cheat
+import me.magnum.melonds.domain.model.CheatFolder
 import me.magnum.melonds.domain.model.ConsoleType
 import me.magnum.melonds.domain.model.FpsCounterPosition
 import me.magnum.melonds.domain.model.RomInfo
@@ -70,11 +74,10 @@ import me.magnum.melonds.domain.services.EmulatorManager
 import me.magnum.melonds.impl.emulator.EmulatorSession
 import me.magnum.melonds.impl.layout.UILayoutProvider
 import me.magnum.melonds.ui.emulator.component.RetroAchievementsSubmissionHandler
-import me.magnum.melonds.ui.emulator.firmware.FirmwarePauseMenuOption
+import me.magnum.melonds.ui.emulator.exceptions.SaveSlotLoadException
 import me.magnum.melonds.ui.emulator.model.EmulatorState
 import me.magnum.melonds.ui.emulator.model.EmulatorUiEvent
 import me.magnum.melonds.ui.emulator.model.LaunchArgs
-import me.magnum.melonds.ui.emulator.model.PauseMenu
 import me.magnum.melonds.ui.emulator.model.RAEventUi
 import me.magnum.melonds.ui.emulator.model.RAIntegrationEvent
 import me.magnum.melonds.ui.emulator.model.RumbleEvent
@@ -87,7 +90,6 @@ import me.magnum.melonds.profiles.GraphicsChoice
 import me.magnum.melonds.profiles.WideView
 import me.magnum.melonds.ui.emulator.model.ToastEvent
 import me.magnum.melonds.ui.emulator.rewind.model.RewindSaveState
-import me.magnum.melonds.ui.emulator.rom.RomPauseMenuOption
 import me.magnum.melonds.utils.EventSharedFlow
 import java.util.UUID
 import javax.inject.Inject
@@ -332,6 +334,7 @@ class EmulatorViewModel @Inject constructor(
                     // Widescreen depends on hardcore mode, which a login can bring back.
                     applyGraphics(graphics.value)
                     emulatorManager.updateRomEmulatorConfiguration(currentState.rom, graphics.value)
+                    drawWhilePaused(2)
                 }
                 is EmulatorState.RunningFirmware -> emulatorManager.updateFirmwareEmulatorConfiguration(currentState.console)
                 else -> {
@@ -357,22 +360,8 @@ class EmulatorViewModel @Inject constructor(
     fun pauseEmulator(showPauseMenu: Boolean) {
         sessionCoroutineScope.launch {
             emulatorManager.pauseEmulator()
-            if (showPauseMenu) {
-                val pauseOptions = when (_emulatorState.value) {
-                    is EmulatorState.RunningRom -> {
-                        RomPauseMenuOption.entries.filter {
-                            filterRomPauseMenuOption(it)
-                        }
-                    }
-                    is EmulatorState.RunningFirmware -> {
-                        FirmwarePauseMenuOption.entries
-                    }
-                    else -> null
-                }
-
-                if (pauseOptions != null) {
-                    _uiEvent.emit(EmulatorUiEvent.ShowPauseMenu(PauseMenu(pauseOptions)))
-                }
+            if (showPauseMenu && _emulatorState.value.isRunning()) {
+                _uiEvent.emit(EmulatorUiEvent.ShowPauseMenu)
             }
         }
     }
@@ -426,52 +415,20 @@ class EmulatorViewModel @Inject constructor(
         }
     }
 
-    fun onPauseMenuOptionSelected(option: PauseMenuOption) {
-        when (option) {
-            is RomPauseMenuOption -> {
-                when (option) {
-                    RomPauseMenuOption.SETTINGS -> _uiEvent.tryEmit(EmulatorUiEvent.OpenScreen.SettingsScreen)
-                    RomPauseMenuOption.SAVE_STATE -> {
-                        (_emulatorState.value as? EmulatorState.RunningRom)?.let {
-                            val saveStateSlots = getRomSaveStateSlots(it.rom)
-                            _uiEvent.tryEmit(EmulatorUiEvent.ShowRomSaveStates(saveStateSlots, EmulatorUiEvent.ShowRomSaveStates.Reason.SAVING))
-                        }
-                    }
-                    RomPauseMenuOption.LOAD_STATE -> {
-                        (_emulatorState.value as? EmulatorState.RunningRom)?.let {
-                            val saveStateSlots = getRomSaveStateSlots(it.rom)
-                            _uiEvent.tryEmit(EmulatorUiEvent.ShowRomSaveStates(saveStateSlots, EmulatorUiEvent.ShowRomSaveStates.Reason.LOADING))
-                        }
-                    }
-                    RomPauseMenuOption.REWIND -> {
-                        sessionCoroutineScope.launch {
-                            val rewindWindow = emulatorManager.getRewindWindow()
-                            _uiEvent.emit(EmulatorUiEvent.ShowRewindWindow(rewindWindow))
-                        }
-                    }
-                    RomPauseMenuOption.CHEATS -> {
-                        (_emulatorState.value as? EmulatorState.RunningRom)?.let {
-                            getRomInfo(it.rom)?.let { romInfo ->
-                                _uiEvent.tryEmit(EmulatorUiEvent.OpenScreen.CheatsScreen(romInfo))
-                            }
-                        }
-                    }
-                    RomPauseMenuOption.VIEW_ACHIEVEMENTS -> _uiEvent.tryEmit(EmulatorUiEvent.ShowAchievementList)
-                    RomPauseMenuOption.RESET -> resetEmulator()
-                    RomPauseMenuOption.EXIT -> exitEmulator(force = false)
-                }
-            }
-            is FirmwarePauseMenuOption -> {
-                when (option) {
-                    FirmwarePauseMenuOption.SETTINGS -> _uiEvent.tryEmit(EmulatorUiEvent.OpenScreen.SettingsScreen)
-                    FirmwarePauseMenuOption.RESET -> resetEmulator()
-                    FirmwarePauseMenuOption.EXIT -> {
-                        emulatorManager.stopEmulator()
-                        _uiEvent.tryEmit(EmulatorUiEvent.CloseEmulator)
-                    }
-                }
-            }
-        }
+    // What hardcore mode and the settings allow right now.
+    val canLoadStates get() = emulatorSession.areSaveStateLoadsAllowed()
+    val canCheat get() = emulatorSession.areCheatsEnabled()
+    val hasAchievements get() = emulatorSession.areRetroAchievementsEnabled()
+
+    fun openAchievements() {
+        _uiEvent.tryEmit(EmulatorUiEvent.ShowAchievementList)
+    }
+
+    private val runningRom get() = (_emulatorState.value as? EmulatorState.RunningRom)?.rom
+
+    /** Lets a paused game show a change right away. Hardcore mode does not allow single frames. */
+    private fun drawWhilePaused(frames: Int) {
+        if (canLoadStates) emulatorManager.drawWhilePaused(frames)
     }
 
     fun onOpenRewind() {
@@ -498,15 +455,12 @@ class EmulatorViewModel @Inject constructor(
         }
     }
 
-    fun saveStateToSlot(slot: SaveStateSlot) {
-        sessionCoroutineScope.launch {
-            (_emulatorState.value as? EmulatorState.RunningRom)?.let {
-                if (!saveRomState(it.rom, slot)) {
-                    _toastEvent.emit(ToastEvent.StateSaveFailed)
-                }
-                emulatorManager.resumeEmulator()
-            }
-        }
+    /** For the menu, which keeps the game paused. Waits for the picture too, unless that needs the game to go on. */
+    suspend fun saveStateToSlot(slot: SaveStateSlot) {
+        val rom = runningRom ?: return
+        val picture = saveRomState(rom, slot)
+        if (picture == null) _toastEvent.emit(ToastEvent.StateSaveFailed)
+        if (canLoadStates) picture?.join()
     }
 
     fun loadStateFromSlot(slot: SaveStateSlot) {
@@ -531,7 +485,7 @@ class EmulatorViewModel @Inject constructor(
                 sessionCoroutineScope.launch {
                     emulatorManager.pauseEmulator()
                     val quickSlot = saveStatesRepository.getRomQuickSaveStateSlot(currentState.rom)
-                    if (saveRomState(currentState.rom, quickSlot)) {
+                    if (saveRomState(currentState.rom, quickSlot) != null) {
                         _toastEvent.emit(ToastEvent.QuickSaveSuccessful)
                     }
                     emulatorManager.resumeEmulator()
@@ -572,32 +526,59 @@ class EmulatorViewModel @Inject constructor(
         }
     }
 
-    fun deleteSaveStateSlot(slot: SaveStateSlot): List<SaveStateSlot>? {
-        return (_emulatorState.value as? EmulatorState.RunningRom)?.let {
-            saveStatesRepository.deleteRomSaveState(it.rom, slot)
-            getRomSaveStateSlots(it.rom)
+    suspend fun getSaveStates(): List<SaveStateSlot> = withContext(Dispatchers.IO) {
+        runningRom?.let(saveStatesRepository::getRomSaveStates).orEmpty()
+    }
+
+    suspend fun deleteSaveState(slot: SaveStateSlot) = withContext(Dispatchers.IO) {
+        runningRom?.let { saveStatesRepository.deleteRomSaveState(it, slot) }
+    }
+
+    /** Null if the state could not be saved. Otherwise the job that stores its picture. */
+    private suspend fun saveRomState(rom: Rom, slot: SaveStateSlot): Job? {
+        val slotUri = try {
+            saveStatesRepository.getRomSaveStateUri(rom, slot)
+        } catch (_: SaveSlotLoadException) {
+            return null
+        }
+        if (!emulatorManager.saveState(slotUri)) {
+            return null
+        }
+
+        // The old picture would be wrong from now on, even if there will be no new one.
+        saveStatesRepository.deleteRomSaveStateScreenshot(rom, slot)
+        return sessionCoroutineScope.launch {
+            val picture = takePicture() ?: return@launch
+            withContext(Dispatchers.IO) { saveStatesRepository.setRomSaveStateScreenshot(rom, slot, picture) }
         }
     }
 
-    private suspend fun saveRomState(rom: Rom, slot: SaveStateSlot): Boolean {
-        val slotUri = saveStatesRepository.getRomSaveStateUri(rom, slot)
-        if (!emulatorManager.saveState(slotUri)) {
-            return false
+    /** What the game shows, the touch screen below the top one. The picture comes from its next frame. */
+    private suspend fun takePicture(): Bitmap? = coroutineScope {
+        val capture = async { emulatorManager.takeScreenshot() }
+        while (!capture.isCompleted) {
+            drawWhilePaused(2)
+            delay(30)
         }
+        if (capture.await()) withContext(Dispatchers.Default) { screenshotFrameBufferProvider.getScreenshot() } else null
+    }
 
-        // Capture and store the screenshot asynchronously
-        sessionCoroutineScope.launch {
-            // Delete old screenshot immediately
-            saveStatesRepository.deleteRomSaveStateScreenshot(rom, slot)
-            val screenshotCaptured = emulatorManager.takeScreenshot()
+    /** The touch screen of the paused game, or null if hardcore mode does not let it draw. */
+    suspend fun takeTouchPicture(): Bitmap? = if (!canLoadStates) null else takePicture()?.let {
+        Bitmap.createBitmap(it, 0, it.height / 2, it.width, it.height / 2)
+    }
 
-            if (screenshotCaptured) {
-                val screenshot = screenshotFrameBufferProvider.getScreenshot()
-                saveStatesRepository.setRomSaveStateScreenshot(rom, slot, screenshot)
-            }
-        }
+    suspend fun getCheats(): List<CheatFolder> {
+        val info = getRunningRomInfo() ?: return emptyList()
+        val game = cheatsRepository.findGameForRom(info) ?: return emptyList()
+        return cheatsRepository.getAllGameCheats(game).first()
+    }
 
-        return true
+    suspend fun getRunningRomInfo(): RomInfo? = withContext(Dispatchers.IO) { runningRom?.let(::getRomInfo) }
+
+    suspend fun switchCheat(cheat: Cheat, enabled: Boolean) {
+        cheatsRepository.updateCheatsStatus(listOf(cheat.copy(enabled = enabled)))
+        onCheatsChanged()
     }
 
     private suspend fun loadRomState(rom: Rom, slot: SaveStateSlot): Boolean {
@@ -779,11 +760,12 @@ class EmulatorViewModel @Inject constructor(
     }
 
     private fun applyGraphics(choice: GraphicsChoice) {
-        val rom = (_emulatorState.value as? EmulatorState.RunningRom)?.rom ?: return
+        val rom = runningRom ?: return
         val old = graphics.value
         if (old.wide != choice.wide) MelonEmulator.setHorizonWide(choice.wide)
         // Changing the game's memory is not allowed in hardcore mode, like cheats.
         val view = choice.wideView.takeIf { emulatorSession.areCheatsEnabled() }
+        val otherView = old.wide != choice.wide || view !== wideView
         if (view !== wideView) MelonEmulator.setWidescreen(view?.numbers ?: IntArray(0), view?.shape ?: 1f)
         wideView = view
         // The game can notice this too, because it learns that objects beside the picture are visible.
@@ -793,9 +775,12 @@ class EmulatorViewModel @Inject constructor(
         graphics.value = choice
         // Final filters use the presentation shader only. Native settings are applied
         // by the emulator thread on the next frame when the 3D choice changes.
-        if (old.scale != choice.scale || old.original != choice.original || old.packReady != choice.packReady ||
-            old.wideWorld != choice.wideWorld) {
-            sessionCoroutineScope.launch { emulatorManager.updateRomEmulatorConfiguration(rom, graphics.value) }
+        val otherRenderer = old.scale != choice.scale || old.original != choice.original ||
+            old.packReady != choice.packReady || old.wideWorld != choice.wideWorld
+        if (otherRenderer || otherView) sessionCoroutineScope.launch {
+            if (otherRenderer) emulatorManager.updateRomEmulatorConfiguration(rom, graphics.value)
+            // The game needs a few frames until it uses the numbers of another view.
+            drawWhilePaused(6)
         }
     }
 
@@ -815,6 +800,11 @@ class EmulatorViewModel @Inject constructor(
                     pack.use()
                     activePack = pack
                     applyGraphics(graphics.value.copy(packReady = true))
+                    // The images are read when the game first needs them, so a paused game shows them a little later.
+                    repeat(4) {
+                        delay(400)
+                        drawWhilePaused(2)
+                    }
                     // Another choice or the end of the game cancels this.
                     awaitCancellation()
                 } finally {
@@ -876,10 +866,6 @@ class EmulatorViewModel @Inject constructor(
     private fun getRomInfo(rom: Rom): RomInfo? {
         val fileRomProcessor = romFileProcessorFactory.getFileRomProcessorForDocument(rom.uri)
         return fileRomProcessor?.getRomInfo(rom)
-    }
-
-    private fun getRomSaveStateSlots(rom: Rom): List<SaveStateSlot> {
-        return saveStatesRepository.getRomSaveStates(rom)
     }
 
     fun isSustainedPerformanceModeEnabled(): Boolean {
@@ -1085,16 +1071,6 @@ class EmulatorViewModel @Inject constructor(
                 delay(1.seconds)
                 _currentFps.value = emulatorManager.getFps().roundToInt()
             }
-        }
-    }
-
-    private fun filterRomPauseMenuOption(option: RomPauseMenuOption): Boolean {
-        return when (option) {
-            RomPauseMenuOption.REWIND -> settingsRepository.isRewindEnabled() && emulatorSession.areSaveStateLoadsAllowed()
-            RomPauseMenuOption.LOAD_STATE -> emulatorSession.areSaveStateLoadsAllowed()
-            RomPauseMenuOption.CHEATS -> emulatorSession.areCheatsEnabled()
-            RomPauseMenuOption.VIEW_ACHIEVEMENTS -> emulatorSession.areRetroAchievementsEnabled()
-            else -> true
         }
     }
 

@@ -114,7 +114,7 @@ class ExternalPresentation(
 
     private var menu: View? = null
 
-    internal fun setQuickMenu(view: View?) {
+    internal fun setMenu(view: View?) {
         menu?.let { container.removeView(it) }
         menu = view
         if (view != null) container.addView(view, FrameLayout.LayoutParams(-1, -1))

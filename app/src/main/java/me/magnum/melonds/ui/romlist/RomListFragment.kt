@@ -325,7 +325,8 @@ class RomListFragment : Fragment() {
 
             init {
                 val ui = requireNotNull(panels).ui
-                itemView.background = ui.focus()
+                itemView.background = ui.ripple(ui.raised(radius = 12))
+                itemView.foreground = ui.ring(12)
                 itemView.findViewById<TextView>(R.id.textRomName).setTextColor(ui.ink)
                 itemView.findViewById<TextView>(R.id.textRomPath).setTextColor(ui.soft)
                 itemView.onFocusChangeListener = View.OnFocusChangeListener { _, focused ->

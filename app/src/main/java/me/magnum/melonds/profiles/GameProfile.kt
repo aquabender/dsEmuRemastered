@@ -68,6 +68,18 @@ data class GameProfile(
 ) {
     operator fun get(field: Field) = overrides[field.name] ?: values[field.name] ?: field.default
 
+    private val sameTrigger get() = this[Field.cursor] != 0 && this[Field.pad] != 0 && this[Field.press] == 2 - this[Field.pad]
+
+    /** With one setting changed. The cursor and the stylus pad cannot share a trigger, so the other one moves away. */
+    fun with(field: Field, value: Int): GameProfile {
+        val next = copy(overrides = overrides + (field.name to value))
+        return when {
+            !next.sameTrigger -> next
+            field == Field.press -> next.with(Field.pad, 3 - next[Field.pad])
+            else -> next.with(Field.press, 1 - next[Field.press])
+        }
+    }
+
     fun validated(expected: GameKey): GameProfile {
         require(version == 2) { "Unsupported profile version" }
         require(expected == game) { "Different game or ROM revision" }
@@ -83,17 +95,31 @@ data class GameProfile(
         require(cameraRule != HorizonCamera.ID || game == HorizonCamera.game) {
             "Horizon camera requires the verified Prism Horizon build"
         }
-        require(this[Field.cursor] == 0 || this[Field.pad] == 0 ||
-            this[Field.press] != 2 - this[Field.pad]) { "Choose different cursor and pad triggers" }
+        require(!sameTrigger) { "Choose different cursor and pad triggers" }
         return this
     }
 
     fun encode() = Json.encodeToString(serializer(), validated(game))
 
     companion object {
+        private const val LIMIT = 16384
+
         fun empty(key: GameKey) = GameProfile(2, key, emptyMap())
+
+        fun read(input: InputStream, key: GameKey): GameProfile {
+            val bytes = ByteArray(LIMIT + 1)
+            var count = 0
+            while (count < bytes.size) {
+                val more = input.read(bytes, count, bytes.size - count)
+                if (more < 0) break
+                count += more
+            }
+            require(count <= LIMIT) { "Profile exceeds 16 KiB" }
+            return decode(bytes.decodeToString(0, count, throwOnInvalidSequence = true), key)
+        }
+
         fun decode(text: String, key: GameKey): GameProfile {
-            require(text.length <= 16384) { "Profile exceeds 16 KiB" }
+            require(text.length <= LIMIT) { "Profile exceeds 16 KiB" }
             val parsed = Json.decodeFromString(serializer(), text)
             // v1 stored the same units but used a different name for the radial dead zone.
             val current = if (parsed.version == 1) {

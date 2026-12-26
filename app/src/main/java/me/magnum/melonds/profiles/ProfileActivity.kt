@@ -2,8 +2,6 @@ package me.magnum.melonds.profiles
 
 import android.content.Context
 import android.content.Intent
-import android.graphics.Canvas
-import android.graphics.Paint
 import android.os.Bundle
 import android.view.Gravity
 import android.view.InputDevice
@@ -53,29 +51,17 @@ class ProfileActivity : AppCompatActivity() {
     }
     private lateinit var draft: GameProfile
     private val captions = mutableMapOf<Field, TextView>()
-    private lateinit var preview: View
+    private lateinit var preview: StickPreview
     private lateinit var info: TextView
     private lateinit var packRow: TextView
     private lateinit var packRemove: View
     private var importing = false
-    private var x = 0f
-    private var y = 0f
 
     private val load = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) lifecycleScope.launch {
             runCatching {
                 withContext(Dispatchers.IO) {
-                    val bytes = ByteArray(16385)
-                    var count = 0
-                    requireNotNull(contentResolver.openInputStream(uri)).use { input ->
-                        while (count < bytes.size) {
-                            val n = input.read(bytes, count, bytes.size - count)
-                            if (n < 0) break
-                            count += n
-                        }
-                    }
-                    require(count < bytes.size) { "Profile exceeds 16 KiB" }
-                    GameProfile.decode(bytes.decodeToString(0, count, throwOnInvalidSequence = true), key)
+                    requireNotNull(contentResolver.openInputStream(uri)).use { GameProfile.read(it, key) }
                 }
             }.onSuccess {
                 draft = it
@@ -148,25 +134,7 @@ class ProfileActivity : AppCompatActivity() {
                 draft = draft.copy(overrides = draft.overrides + mapOf("layout" to 1, "steering" to 1))
                 update()
             })
-            preview = object : View(this@ProfileActivity) {
-                val pen = Paint(Paint.ANTI_ALIAS_FLAG)
-                override fun onDraw(c: Canvas) {
-                    val scale = minOf(width / 256f, height / 192f)
-                    c.translate((width - 256 * scale) / 2, 0f)
-                    c.scale(scale, scale)
-                    pen.color = card
-                    c.drawRoundRect(0f, 0f, 256f, 192f, 12f, 12f, pen)
-                    val point = Steering.project(draft, x, y)
-                    pen.color = soft
-                    pen.style = Paint.Style.STROKE
-                    c.drawCircle(draft[Field.centerX].toFloat(), draft[Field.centerY].toFloat(), draft[Field.radius].toFloat(), pen)
-                    pen.style = Paint.Style.FILL
-                    pen.color = blue
-                    c.drawCircle(point.x.toFloat(), point.y.toFloat(), 5f, pen)
-                    pen.textSize = 13f
-                    c.drawText("${point.x}, ${point.y}", 10f, 20f, pen)
-                }
-            }
+            preview = StickPreview(this) { draft }
             val previewBox = column().apply {
                 addView(preview, -1, dp(138))
                 place(label("Left stick preview", 13, soft).apply { gravity = Gravity.CENTER })
@@ -326,9 +294,9 @@ class ProfileActivity : AppCompatActivity() {
 
     override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean {
         if (event.isFromSource(InputDevice.SOURCE_CLASS_JOYSTICK) && ::preview.isInitialized) {
-            x = event.getAxisValue(MotionEvent.AXIS_X)
-            y = event.getAxisValue(MotionEvent.AXIS_Y)
-            preview.invalidate()
+            val x = event.getAxisValue(MotionEvent.AXIS_X)
+            val y = event.getAxisValue(MotionEvent.AXIS_Y)
+            preview.stick(x, y)
             if (x != 0f || y != 0f) return true
         }
         return super.dispatchGenericMotionEvent(event)

@@ -21,8 +21,16 @@ class ProfileStore @Inject constructor(private val processors: RomFileProcessorF
             input.mark(Widescreen.HEADER)
             val version = Widescreen.version(input)
             input.reset()
-            GameIdentity(GameKey.read(input) { job.ensureActive() }, version, version?.let { Widescreen.find(context, it) })
+            val cart = CartInfo.read(input)
+            input.reset()
+            GameIdentity(GameKey.read(input) { job.ensureActive() }, version, version?.let { Widescreen.find(context, it) }, cart)
         }
+    }
+
+    /** Only for a plain game file. The header of a packed one would cost as much as the whole game. */
+    suspend fun cart(context: Context, rom: Rom): CartInfo? = withContext(Dispatchers.IO) {
+        if (!rom.fileName.endsWith(".nds", ignoreCase = true)) return@withContext null
+        runCatching { context.contentResolver.openInputStream(rom.uri)?.use(CartInfo::read) }.getOrNull()
     }
 
     fun read(context: Context, key: GameKey): GameProfile? =
