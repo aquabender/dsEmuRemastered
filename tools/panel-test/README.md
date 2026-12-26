@@ -120,3 +120,7 @@ The last six effects are what went wrong in a real game with the first version o
 - **3D picture.** A painted sky behind the world goes on like in a mirror.
 
 `python -B tools/widescreen/scene_test.py emulator-5554` plays these seven in the simulator and checks the sides. It needs `ANDROID_HOME`, the debug app and a display of 1920×1080 pixels. The first version of Wide 3D fails eight of its ten checks.
+
+## Off Test
+
+Run `python tools/panel-test/build.py --off` with the same NDK. **Off.nds** is the panel test with one more rule: DS X switches the DS off, like a game that offers to save and switch off. `tools/states/resume_test.py` uses it to check that nothing continues after that.

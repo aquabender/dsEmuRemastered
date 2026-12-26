@@ -18,7 +18,7 @@ from menu_test import A, APP, B, DOWN, FOLDER, L3, RIGHT, SAVES, Capture, Screen
 PLACE, SAVE = f'{SAVES}/Gallery.ml9', f'{SAVES}/Gallery.sav'
 PREFERENCES = f'shared_prefs/{APP}_preferences.xml'
 ACTIVITY = f'{APP}/me.magnum.melonds.ui.emulator.EmulatorActivity'
-HOME, OVERVIEW, SLEEP, WAKE, PALETTE = 3, 187, 223, 224, 99
+HOME, OVERVIEW, SLEEP, WAKE, PALETTE, DS_X = 3, 187, 223, 224, 99, 100
 BANNERS = {'teal': (20, 93, 101), 'crimson': (150, 28, 44), 'gold': (207, 150, 36)}  # in the order of the palette button
 ISLE = (8, 24, 56)
 
@@ -58,7 +58,7 @@ def close():
 
 def fresh():
     close()
-    shell(f'rm -f {SAVES}/Gallery.* {SAVES}/Isle.*')
+    shell(f'rm -f {SAVES}/Gallery.* {SAVES}/Isle.* {SAVES}/Off.*')
     switch(True)
     prefer('continuing_rom')
 
@@ -316,6 +316,19 @@ def timing():
     press(B)
     palette()
     check('the menu button during the start does not freeze the game', plays('teal'))
+    close()
+
+    def left():
+        return shell(f'ls {SAVES}/Off.ml9 2>/dev/null || true')
+    start('Off')
+    until(has_sound)
+    press(HOME, wait=2)
+    before = left()
+    shell(f'am start -W -n {ACTIVITY}')
+    until(has_sound)
+    shell(f'input keyevent --longpress {DS_X}')
+    check('a game that switches the DS off ends', before and until(lambda: not running()))
+    check('and leaves no place', until(lambda: not left()))
 
 
 def launcher():
@@ -350,7 +363,7 @@ def launcher():
 def main():
     if shell('getprop ro.kernel.qemu') != '1' and shell('getprop ro.boot.qemu') != '1':
         sys.exit('This is not a simulator.')
-    for game in ('Gallery', 'Isle'):
+    for game in ('Gallery', 'Isle', 'Off'):
         adb('push', str(ROOT / f'tools/panel-test/{game}.nds'), f'{FOLDER}/{game}.nds')
     shell(f"am force-stop {APP}; run-as {APP} sh -c 'echo \"<map></map>\" > shared_prefs/game_profiles.xml'")
     menu_test.write('thor_dual', '<boolean name="enabled" value="true" /><boolean name="oled" value="false" />')

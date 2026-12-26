@@ -50,6 +50,15 @@ void start(void) {
         if (contact && !pressed) stroke++;
         pressed = contact;
         PEN = contact | ((extra & 3) << 20) | (stroke << 24);
+#ifdef OFF
+        // X switches the DS off: bit 6 in register 0 of the power chip.
+        if (extra & 1) {
+            IO16(0x1c0) = 0x8802;
+            transfer(0);
+            IO16(0x1c0) = 0x8002;
+            transfer(0x40);
+        }
+#endif
     }
 }
 #ifdef HORIZON

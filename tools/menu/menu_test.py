@@ -218,11 +218,13 @@ def settings():
     press(A)
 
     press(R1, R1, wait=.6)
+    shell('input swipe 960 800 960 300 300')  # this tab is longer than one panel
+    time.sleep(.6)
     Screen().tap('Dark look', wait=1)  # on the words, not on the switch
     screen = Screen()
     dark = Capture().area(range(500, 1400, 9), range(560, 1000, 9))
     check('System: the dark look counts at once and the page stays open', stored('thor_dual', 'oled') == 'true'
-          and screen.has('Fast forward') and sum(max(pixel) < 60 for pixel in dark) > len(dark) * .7)
+          and screen.has('Game profile') and sum(max(pixel) < 60 for pixel in dark) > len(dark) * .7)
     screen.tap('Dark look', wait=1)
     press(DOWN)
     check('a pad goes on where the finger was', 'Dark look' in Screen().cursor())
