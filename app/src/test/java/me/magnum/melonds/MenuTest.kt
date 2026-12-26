@@ -112,5 +112,7 @@ class MenuTest {
         assertEquals(profile, GameProfile.read(padded.byteInputStream(), key))
         assertTrue(runCatching { GameProfile.read("$padded ".byteInputStream(), key) }.isFailure)
         assertTrue(runCatching { GameProfile.read(byteArrayOf(-1, -2, 7).inputStream(), key) }.isFailure)
+        val pack = runCatching { GameProfile.read(("PK" + "x".repeat(20000)).byteInputStream(), key) }.exceptionOrNull()
+        assertTrue("a pack in the wrong place gets a hint", "Packs" in pack?.message.orEmpty())
     }
 }

@@ -462,7 +462,7 @@ internal class EmulatorMenu(private val activity: EmulatorActivity) {
     private fun PageBuilder.cheats() {
         if (!model.canCheat) return text("Hardcore mode does not allow cheats.")
         val on = settings.getBoolean("cheats_enabled", false)
-        toggle("Cheats", "For all games", on) {
+        toggle("Cheats", if (on) "For all games" else "For all games. While this is off, no code counts", on) {
             settings.edit { putBoolean("cheats_enabled", it) }
             changed()
             model.onCheatsChanged()

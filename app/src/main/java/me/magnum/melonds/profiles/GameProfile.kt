@@ -114,6 +114,9 @@ data class GameProfile(
                 if (more < 0) break
                 count += more
             }
+            require(count < 2 || bytes[0] != 'P'.code.toByte() || bytes[1] != 'K'.code.toByte()) {
+                "this is a zip file. Packs have their own import"
+            }
             require(count <= LIMIT) { "Profile exceeds 16 KiB" }
             return decode(bytes.decodeToString(0, count, throwOnInvalidSequence = true), key)
         }

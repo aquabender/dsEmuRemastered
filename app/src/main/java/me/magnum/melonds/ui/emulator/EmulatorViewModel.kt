@@ -445,7 +445,13 @@ class EmulatorViewModel @Inject constructor(
         sessionCoroutineScope.launch {
             emulatorManager.pauseEmulator()
             val rewindWindow = emulatorManager.getRewindWindow()
-            _uiEvent.emit(EmulatorUiEvent.ShowRewindWindow(rewindWindow))
+            if (rewindWindow.rewindStates.isEmpty()) {
+                // The list would be nothing but a dark picture.
+                _toastEvent.tryEmit(ToastEvent.NothingToRewind)
+                emulatorManager.resumeEmulator()
+            } else {
+                _uiEvent.emit(EmulatorUiEvent.ShowRewindWindow(rewindWindow))
+            }
         }
     }
 

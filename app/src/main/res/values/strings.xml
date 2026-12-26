@@ -620,4 +620,5 @@
         <item>Fit right</item>
     </string-array>
     <string name="hd_pack_not_installed">This game\'s HD pack is not installed</string>
+    <string name="nothing_to_rewind">There is no moment to go back to yet</string>
 </resources>

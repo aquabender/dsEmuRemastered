@@ -225,9 +225,11 @@ internal class TabbedMenu(
         page.fill(builder)
         side.removeAllViews()
         val beside = builder.side
-        side.isVisible = beside != null && builder.wide
+        // Beside the page it stays in view, whatever row the pad is on.
+        val fits = width >= 420
+        side.isVisible = beside != null && fits
         if (beside != null) {
-            if (builder.wide) side.addView(beside, FrameLayout.LayoutParams(-1, -2, Gravity.TOP))
+            if (fits) side.addView(beside, FrameLayout.LayoutParams(-1, -2, Gravity.TOP))
             else builder.column.addView(beside, 0)
         }
         scroll.removeAllViews()
