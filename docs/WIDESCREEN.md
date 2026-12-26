@@ -17,7 +17,7 @@ Twinleaf DS can show more of a game's 3D world on the left and right of a 16:9 s
 
 | Game | Result |
 | --- | --- |
-| The Legend of Zelda: Phantom Hourglass (USA), Wide 3D | The first version had wrong sides on land. The owner of this project reported it from a Thor. [Update 1](MILESTONE-5.md#update-1) fixes the faults that showed up in the simulator between the start of the game and the mountain cave. It has not been confirmed on a Thor yet |
+| The Legend of Zelda: Phantom Hourglass (USA), Wide 3D | The first version had wrong sides on land. The owner of this project reported it from a Thor. [Update 1](MILESTONE-5.md#update-1) fixes the faults that showed up in the simulator between the start of the game and the mountain cave. The owner has confirmed the fixes on a Thor, on land. The Temple of the Ocean King, other islands and the sea have not been reported |
 | All others | Not tested |
 
 The patches come from [TWiLight Menu++](https://github.com/DS-Homebrew/TWiLightMenu), where their authors made them for the 16:10 screen of the 3DS. The project's own scenes for both ways are Prism Isle and Prism Road.

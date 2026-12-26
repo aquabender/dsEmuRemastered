@@ -4,7 +4,7 @@ An Android 13 handheld fork of [melonDS Android 2.0.1](UPSTREAM.md). It keeps th
 
 ## Milestone 6 · one menu with tabs
 
-Press **L3** in a game. One menu with nine tabs opens on the lower panel, and the game stays visible on the upper one. Every change counts at once. The [plan](docs/MILESTONE-6.md) shows what comes next. **This menu has been tested in the simulator and not on a Thor yet.**
+Press **L3** in a game. One menu with nine tabs opens on the lower panel, and the game stays visible on the upper one. Every change counts at once. The [plan](docs/MILESTONE-6.md) shows what comes next. The owner of this project has confirmed it on a Thor.
 
 Install the APK from the [part 1 pre-release](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m6-part-1-debug) over the previous build. It has everything from the milestones below too. It also fixes a sound fault: in Milestone 5 and its update 1, a new volume during a game made it silent until the next pause.
 
@@ -31,7 +31,7 @@ The steps for older builds below use the names of the old menu. This is where th
 
 **Wide 3D** shows more of the 3D world on the left and right of any DS game that has one, also if the game is played on the touch screen. The app draws the extra part itself. Health bars, maps and text keep their shape, touch stays exact, and the ROM is not changed. The [widescreen guide](docs/WIDESCREEN.md) explains the limits.
 
-The first version had wrong sides in The Legend of Zelda: Phantom Hourglass, as the owner of this project reported from a Thor. [Update 1](docs/MILESTONE-5.md#update-1) fixes the faults that showed up with that game in the simulator. **The fixes have not been confirmed on a Thor yet, and no other commercial game has been tested.**
+The first version had wrong sides in The Legend of Zelda: Phantom Hourglass, as the owner of this project reported from a Thor. [Update 1](docs/MILESTONE-5.md#update-1) fixes the faults that showed up with that game in the simulator. The owner has confirmed them on a Thor, on land in this game. **No other commercial game has been tested.**
 
 ![Prism Isle at 4:3 and with Wide 3D](docs/avd/isle-compare.jpg)
 

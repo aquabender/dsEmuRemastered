@@ -433,7 +433,14 @@ Wide 3D stays at about 60 frames per second in every run, and the update is not 
 
 ### Thor verification
 
-Not done yet. Requested checks:
+On 2026-12-26 the owner played Phantom Hourglass on their AYN Thor with the pre-release of [Milestone 6, part 1](#milestone-6-part-1--one-menu-with-tabs), which has these fixes too. With Wide 3D and the touch picture on the upper screen they walked around on land and reported that all of this passed:
+
+- Bushes and trees at the sides are whole.
+- Text boxes appear only once.
+- Film scenes fill the screen.
+- At doors the sides go dark together with the picture.
+
+They supplied no captures or measurements. These were the requested checks. The Temple of the Ocean King, other islands, the sea, the speed and other games have not been reported:
 
 1. The update installs over Milestone 5, and profiles and saves are still there.
 2. Phantom Hourglass with Wide 3D and the touch picture on the upper screen: bushes at the sides are whole, and nothing is smeared or cut at the old border.
@@ -500,7 +507,19 @@ The builds of Milestone 5 and its update 1 have a fault that was found on the wa
 
 ### Thor verification
 
-Not done yet. Requested checks:
+On 2026-12-26 the owner ran the pre-release on their AYN Thor and reported that every check they were asked for passed:
+
+| Check | Owner's result |
+| --- | --- |
+| **L3** opens the menu on the lower panel, the game stays visible on the upper one, the text is big enough and nothing is cut off | Passed |
+| L1, R1, A and B do what the line at the bottom says, and one press of the cross moves one step | Passed |
+| Touch: tabs, switches, the volume slider and the X | Passed |
+| A state brings the game back to the same spot | Passed |
+| The game still has sound after a new volume | Passed |
+| A new 3D resolution and Widescreen show on the upper panel while the menu is open | Passed |
+| Sleep and wake with the menu open | Passed |
+
+They supplied no captures or measurements. The sides in Phantom Hourglass were part of the same run, see [update 1](#thor-verification-4). This was the longer list from before. The picture for the stylus stick and old profiles after the update were not asked about one by one:
 
 1. The update installs over the previous build, and profiles, states and saves are still there.
 2. **L3** opens the menu on the lower panel, and the game stays visible on the upper one. The text has a good size.

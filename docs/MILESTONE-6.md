@@ -1,6 +1,6 @@
 # Milestone 6 · One menu for everything
 
-**Status: steps 1 to 3 are done, tested in the simulator and published as a [pre-release](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m6-part-1-debug). They wait for the owner's check on the Thor. Steps 4 to 6 are open.** On 2026-12-26 the owner asked for the look and the features of [this video](https://www.youtube.com/watch?v=MwtOv53ZTH8), which introduces another DS emulator. It is the guide for this milestone and the ones after it.
+**Status: steps 1 to 3 are done, tested in the simulator and published as a [pre-release](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m6-part-1-debug). The owner confirmed them on their Thor. Step 4 is in work, steps 5 and 6 are open.** On 2026-12-26 the owner asked for the look and the features of [this video](https://www.youtube.com/watch?v=MwtOv53ZTH8), which introduces another DS emulator. It is the guide for this milestone and the ones after it.
 
 ## What the video shows
 
@@ -78,4 +78,4 @@ The order can change if the owner wants something sooner.
 | A changed setting is visible at once and still there after a restart | Done in the simulator |
 | Nothing is cut off at 400 dp, on the simulated Thor panels and at 16:9 | Done. At 400 dp a long maker name is shortened, and pages scroll |
 | Old profiles load, and the older test scenes look the same as before | Done, ten pictures are identical |
-| The owner tries it on the Thor | Open |
+| The owner tries it on the Thor | Steps 1 to 3: [passed](TESTS.md#thor-verification-5) |

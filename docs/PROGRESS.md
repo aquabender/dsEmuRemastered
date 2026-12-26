@@ -1,6 +1,6 @@
 # Twinleaf DS · development log
 
-Branch `thor-dual-screen`. Milestones 1 to 3 part 3 are confirmed on the Thor. Milestone 4 and [Milestone 5](MILESTONE-5.md) are published. The owner found wrong sides in Phantom Hourglass with Milestone 5. [Update 1](MILESTONE-5.md#update-1) fixes them. It is published and waits for the owner's check, and so do Milestone 4 and part 1 of [Milestone 6](MILESTONE-6.md), one menu with tabs. See the latest entries below. Origin is https://github.com/aquabender/dsEmuRemastered.git and upstream is https://github.com/rafaelvcaetano/melonDS-android.git.
+Branch `thor-dual-screen`. Milestones 1 to 3 part 3 are confirmed on the Thor. Milestone 4 and [Milestone 5](MILESTONE-5.md) are published. The owner found wrong sides in Phantom Hourglass with Milestone 5. [Update 1](MILESTONE-5.md#update-1) fixes them. That and part 1 of [Milestone 6](MILESTONE-6.md), one menu with tabs, are published and confirmed on the Thor. Milestone 4 has no report from the Thor yet. See the latest entries below. Origin is https://github.com/aquabender/dsEmuRemastered.git and upstream is https://github.com/rafaelvcaetano/melonDS-android.git.
 
 ## Starting point
 
@@ -258,7 +258,7 @@ On 2026-12-26 the owner reported from their Thor that Wide 3D is quite buggy in 
 - 25,682 native checks, 53 JVM tests and eight instrumentation tests pass. Of 39 copies with a deliberate mistake all fail. Older scenes, filters, states, rewind and the speed are as before. See the [test report](TESTS.md#milestone-5-update-1--phantom-hourglass).
 - No numbers for this one game were needed, so other games gain from the fixes too.
 - The debug APK for all three processor types is built from abe10a44. The local package is `../Milestone-5-update-1/`. The owner approved it, and it was published on 2026-12-26 as [twinleaf-m5-update-1-debug](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m5-update-1-debug). The public files are byte-identical to the tested ones.
-- Open: the owner's check on the Thor. The Temple of the Ocean King, the sea and everything later in the game have not been seen here.
+- On 2026-12-26 the owner reported from their Thor that the sides are right on land. See [the report](TESTS.md#thor-verification-4). The Temple of the Ocean King, other islands and the sea are still open.
 - **When the report comes:** if something is wrong in a later place, ask for a copy of the save file. If a game leaves out too much at the sides, look for the camera number in the owner's own copy, as in the patches of Milestone 4.
 
 ## Milestone 6 · one menu for everything
@@ -274,5 +274,5 @@ On 2026-12-26 the owner asked for the look and the features of a [video](https:/
 - `tools/menu/menu_test.py` uses the menu with keys, touch and a virtual gamepad and checks files, picture and sound, 46 checks in all. While it was written, it found five faults: the picture for the stick was never shown, a button that asked a question moved over the next one, the first press of the cross after a touch was lost, an empty rewind list was only a dark picture, and the second panel did not come back after playing on one. All are fixed.
 - Older tests pass as before. See the [test report](TESTS.md#milestone-6-part-1--one-menu-with-tabs).
 - The debug APK for all three processor types is built from 224dc764 with the unchanged signing key and installs over update 1. The local package is `../Milestone-6-part-1/`. The owner approved it, and it was published on 2026-12-26 as [twinleaf-m6-part-1-debug](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m6-part-1-debug). The public files are byte-identical to the tested ones.
-- Open: the owner's check on the Thor.
+- On 2026-12-26 the owner reported that every check they were asked for passed on their Thor: text size, buttons, touch, states, sound after a new volume, changes at once, and sleep with the menu open. See [the report](TESTS.md#thor-verification-5). No measurements were supplied. They asked for step 4 next.
 - **Next task:** step 4, a state on exit. Leave a game and find it again at the same place, unless its save file is newer. Then step 5, the library with the same tabs.

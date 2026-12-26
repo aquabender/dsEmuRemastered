@@ -9,7 +9,7 @@ The owner wants the look and the features of a [video](https://www.youtube.com/w
 - States are saved, loaded and deleted inside the menu. The last played games start from there. The stylus stick has a live picture.
 - **Sound fix.** In Milestone 5 and its update 1, a new volume or sound delay during a game leaves the game silent until the next pause. The core opened a new sound stream, and nothing started it.
 
-The new menu is published as [twinleaf-m6-part-1-debug](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m6-part-1-debug). It waits for the owner's check on the Thor, and so does [update 1 of Milestone 5](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m5-update-1-debug).
+The new menu is published as [twinleaf-m6-part-1-debug](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m6-part-1-debug). The owner confirmed it on their Thor on 2026-12-26, together with the sides in Phantom Hourglass from [update 1 of Milestone 5](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m5-update-1-debug). They asked for step 4 of the plan next.
 
 ## 2. Files
 
@@ -34,11 +34,10 @@ Passed on this source: 59 JVM tests, 8 instrumentation tests, 139 and 25,682 nat
 
 ## 4. Known bugs and open points
 
-- **The new menu has not been seen on a Thor.** Open are the text size on its lower panel, its own pad and its touch.
 - Not tested at all: the menu over the DS's own firmware menu, RetroAchievements and hardcore mode in the menu, the microphone choice "This device".
 - The profile page is still there for games that are not running. It goes away in step 5.
 - The screens for all settings, buttons and the cheat list are still Android's.
-- Update 1 has not been confirmed on the Thor. In Phantom Hourglass only the part from the beginning to the mountain cave has been seen. The Temple of the Ocean King, the sea and everything later are open. No other commercial game has been run, and Milestone 4 has no report yet.
+- In Phantom Hourglass the sides are confirmed on the Thor on land. In the simulator the part from the beginning to the mountain cave has been seen. The Temple of the Ocean King, the sea and everything later are open. No other commercial game has been run, and Milestone 4 has no report yet.
 - For one game frame a closing circle can be cut straight at the old border by up to six pixels.
 - A game that draws the mask of its circle as a 2D layer would keep bright sides. No such game has been seen.
 - A game that leaves out what lies beside the LCD has gaps there, or things appear late. The app cannot see that from the outside.

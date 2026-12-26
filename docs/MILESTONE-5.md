@@ -1,6 +1,6 @@
 # Milestone 5 · Widescreen without a patch
 
-**Status: approved by the owner on 2026-12-25, built, tested in the simulator and published. On 2026-12-26 the owner reported wrong sides in Phantom Hourglass on their Thor. [Update 1](#update-1) fixes them. It was published the same day as a [pre-release](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m5-update-1-debug) and waits for the owner's check.** The results are in the test reports of the [first version](TESTS.md#milestone-5--widescreen-without-a-patch) and of [update 1](TESTS.md#milestone-5-update-1--phantom-hourglass).
+**Status: approved by the owner on 2026-12-25, built, tested in the simulator and published. On 2026-12-26 the owner reported wrong sides in Phantom Hourglass on their Thor. [Update 1](#update-1) fixes them. It was published the same day as a [pre-release](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m5-update-1-debug) and the owner confirmed the fixes on their Thor, on land.** The results are in the test reports of the [first version](TESTS.md#milestone-5--widescreen-without-a-patch) and of [update 1](TESTS.md#milestone-5-update-1--phantom-hourglass).
 
 The goal is a wider 3D view in games that have no widescreen patch, on the touch LCD as well as on the upper one. The owner asked for it with The Legend of Zelda: Phantom Hourglass, which shows its 3D world on the touch LCD.
 
@@ -45,7 +45,7 @@ The Thor's upper panel is 16:9 and has room for it. The lower panel is almost sq
 | No flicker with 3D on both LCDs, in fades and in menus | Yes |
 | Save states, rewind, reset, sleep and wake, HD packs and R3 work with it | Yes |
 | The other test games are pixel-identical to before with the feature off, and frame pacing does not change | Yes. The pacing was compared while other programs used the PC |
-| The owner tries it on the Thor, with Phantom Hourglass if they have it | First version: the sides are wrong on land, and the game is fine with widescreen off. Update 1: open |
+| The owner tries it on the Thor, with Phantom Hourglass if they have it | First version: the sides are wrong on land, and the game is fine with widescreen off. Update 1: [passed on land](TESTS.md#thor-verification-4). The Temple of the Ocean King, other islands and the sea are open |
 
 ## Update 1
 
