@@ -1,6 +1,6 @@
 # Milestone 6 · One menu for everything
 
-**Status: steps 1 to 3 are done, tested in the simulator and published as a [pre-release](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m6-part-1-debug). The owner confirmed them on their Thor. Step 4 is in work, steps 5 and 6 are open.** On 2026-12-26 the owner asked for the look and the features of [this video](https://www.youtube.com/watch?v=MwtOv53ZTH8), which introduces another DS emulator. It is the guide for this milestone and the ones after it.
+**Status: steps 1 to 3 are done and published as a [pre-release](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m6-part-1-debug), and the owner confirmed them on their Thor. Step 4 is done and tested in the simulator, but neither published nor tried on a Thor. Steps 5 and 6 are open.** On 2026-12-26 the owner asked for the look and the features of [this video](https://www.youtube.com/watch?v=MwtOv53ZTH8), which introduces another DS emulator. It is the guide for this milestone and the ones after it.
 
 ## What the video shows
 
@@ -10,7 +10,7 @@
 | A bar on top with the icon, name, maker, region, size, revision and code of the game | Only the name | This milestone |
 | Shoulder buttons switch tabs, the D-pad moves | Yes, in the quick menu | This milestone keeps it |
 | Settings change while the game is visible | Done. They applied after Save & play before | This milestone |
-| Save slots with pictures, named states, a state saved on exit | Slots with pictures in a dialog | This milestone |
+| Save slots with pictures, named states, a state saved on exit | Slots with pictures, and a game goes on where it was left. States have no names | This milestone, names are open |
 | Games as cards with region, size and maker | A plain list and a detail panel | This milestone |
 | One or both screens, stacked or side by side, gap, rotation, large top screen on a stick click | Both panels of the Thor, R3 swaps the pictures. Other devices use the layout editor | Later part of this milestone |
 | Left stick as stylus, right stick aims, a trigger presses | Yes | Moves into the Controls tab |
@@ -51,23 +51,35 @@ The order can change if the owner wants something sooner.
 | Tab | Content |
 | --- | --- |
 | Games | The running game and the last played ones as cards. Resume, Reset, Stop |
-| States | Quick slot and slots 1 to 8 with picture, date, Save, Load and Delete. Rewind. Later the state saved on exit |
+| States | Quick slot and slots 1 to 8 with picture, date, Save, Load and Delete. Rewind. The place where the game was left |
 | Display | Which LCD is on the upper panel, widescreen, whole pixels, panel sizes, assignment of the panels |
 | Graphics | Original or enhanced, 3D resolution, one filter per LCD, speed and renderer. Milestone 7 adds lighting and textures |
 | Sound | On or off, volume, interpolation, delay, microphone |
 | Controls | Sticks, stylus, circle and dead zone, stylus pad, button mapping |
 | Cheats | The cheats of this game with switches |
 | Packs | HD packs of this game, import, remove |
-| System | Fast forward, rewind, counter, achievements, dark look, all settings |
+| System | Fast forward, continue where you left off, rewind, counter, achievements, dark look, all settings |
 
 ## Steps
 
 1. **Parts: done.** Colors, icons, bar, tabs, rows and controls, with pad and touch.
 2. **Menu in the game: done.** All tabs above. It replaces the quick menu.
 3. **Changes at once: done.** A paused game draws a few frames after a change.
-4. **State on exit.** Resume where the game was left, unless the save file is newer.
+4. **State on exit: done.** A game goes on [where it was left](#continue-where-you-left-off). If its save file is another one now, the app asks.
 5. **Library.** Game cards and the same tabs for a game that is not running. The profile page goes away.
 6. **One panel.** Screen layouts and the menu over the game.
+
+## Continue where you left off
+
+- **What it is.** A save state of its own with a picture, `<game>.ml9` beside the other states.
+- **When it is saved.** When a game is stopped, and whenever the app leaves the screen: Home, sleep, another app or another game. After that Android can end the app at any time.
+- **Swiping the app away.** Android ends the app about a tenth of a second later, which is too soon. `SavingReceiver` keeps it alive until everything is saved. It needs no permission and no notification.
+- **The save file.** By itself the emulator core writes it one or two seconds after the game has saved. Now it is also written as soon as the app leaves the screen, before the state. The two always agree then.
+- **At the next start.** The app checks that the state is complete, has the right format and belongs to this ROM and this GBA slot. If not, the game starts from the beginning, and a short message says so.
+- **Another save file.** A state brings its own copy of the save memory along, and loading it replaces the save file. If the two differ, the app asks which one to use. It compares the content and not the date, so a copied or restored file is only a reason to ask if it has something else in it.
+- **A safeguard.** If the app ends within three seconds after going on, the next start does without the state. So a broken one cannot lock anybody out of a game.
+- **A game that switches the DS off** starts from the beginning the next time.
+- **Not in hardcore mode,** which allows no states. **Not in DSi mode,** because a state does not hold the internal storage of a DSi.
 
 ## Done when
 
@@ -78,4 +90,5 @@ The order can change if the owner wants something sooner.
 | A changed setting is visible at once and still there after a restart | Done in the simulator |
 | Nothing is cut off at 400 dp, on the simulated Thor panels and at 16:9 | Done. At 400 dp a long maker name is shortened, and pages scroll |
 | Old profiles load, and the older test scenes look the same as before | Done, ten pictures are identical |
-| The owner tries it on the Thor | Steps 1 to 3: [passed](TESTS.md#thor-verification-5) |
+| A game goes on where it was left, however it was left, and no save is lost | Done in the simulator, see the [test report](TESTS.md#milestone-6-part-2--a-game-goes-on-where-it-was-left) |
+| The owner tries it on the Thor | Steps 1 to 3: [passed](TESTS.md#thor-verification-5). Step 4: open |

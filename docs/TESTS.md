@@ -530,3 +530,77 @@ They supplied no captures or measurements. The sides in Phantom Hourglass were p
 7. States: save to a slot, load it, delete it.
 8. Controls: with Left stick on Stylus, the dot in the small picture follows the stick.
 9. Sleep and wake with the menu open.
+
+## Milestone 6, part 2 · a game goes on where it was left
+
+App code [65cf159e](https://github.com/aquabender/dsEmuRemastered/commit/65cf159e), step 4 of [Milestone 6](MILESTONE-6.md#continue-where-you-left-off). APK SHA-256 `de384631897563a58315c4e7ce120a7da09015eea8128e1a7a3e9884fc4f8541`, same signer as before. **Everything here comes from the simulator. Nothing of this part has run on a Thor yet.**
+
+### Automated checks
+
+- The app builds for arm64-v8a, armeabi-v7a and x86_64. All 59 JVM tests and all eight instrumentation tests passed.
+- The older checks passed again: 139 and 25,682 native ones for widescreen, ten of `tools/widescreen/scene_test.py` and 46 of `tools/menu/menu_test.py`.
+- `tools/states/test_states.py` is new. It gives the code that compares a state with the loaded game made-up files: other games, other save memory, other versions of the format, a GBA slot, cut and damaged files. All 86 checks passed. Of 20,000 files with random damage, none made it hang or read past the end.
+- `tools/states/resume_test.py` is new. It leaves a test scene in every way there is, starts it again and looks at the picture, the sound, the files and Android's crash log. All 58 checks passed, once with the saves in the app's own folder and once with the saves next to the games.
+
+| Part | Checks | What it does |
+| --- | ---: | --- |
+| leave | 14 | Stop, Home, sleep, swiping the app away, another game, Android closing the app in the background |
+| save | 9 | A save file with a new date, a save file with other content, both answers to the question, and Back |
+| write | 6 | A save right before the app is gone, an empty save file, the question with a pad |
+| broken | 12 | A cut file, an empty one, one of another game, an app that ended right after the start, the switch |
+| timing | 9 | Home right after Stop, a game that loads in the background, the menu button during the start, a game that switches the DS off nine times |
+| launcher | 8 | A launcher that clears the app before it starts a game, the same game again, several starts in a row |
+
+To see whether the test notices a mistake, it also ran against builds that each lacked one safeguard. It noticed seven of eight. The other one, closing the activity while a place is still being saved, only shows with slow storage. That was made slower by hand, and then the difference was visible.
+
+### Tried by hand
+
+| Check | Result |
+| --- | --- |
+| Update over the published part 1 | No file of the app changes. A state from before is there and loads. The first start is a new one, without a question |
+| The panel sizes of the Thor, 1920×1080 above and 1240×1080 below | Stop, Home and back, sleep, swiping away, going on, the question and the card in the States tab all work. The game keeps its sound |
+| Library with two panels | The second panel shows when the game was left |
+| Phantom Hourglass, the owner's copy | Left in the intro, it goes on in the same scene. With a save file that is newer than the place the app asks, and after that it does not ask again |
+| Slow storage, saving made 1.5 seconds longer | leave, timing and launcher passed |
+
+### Time
+
+Six runs each on this PC. They say nothing about the Thor.
+
+| | With the feature | Switched off |
+| --- | ---: | ---: |
+| Stop, until the game is closed | 245 to 458 ms | 179 to 324 ms |
+| Start, while the app is still open, until the game runs | 641 to 773 ms | 368 to 437 ms |
+
+A place takes 19 to 20 MB for each game.
+
+The checks with Phantom Hourglass and with slow storage used earlier builds of this part. Everything else in this section comes from the APK above.
+
+### Faults of the published builds that are fixed
+
+| Fault | Part 1 | This build |
+| --- | --- | --- |
+| Save, then swipe the app away within a second | **The save is lost,** 2 of 2 | It is there, 2 of 2 |
+| Another launcher clears the app and starts a second game | **Crash** | The first game is saved and closed, then the second one runs |
+| A game switches the DS off | **Black screen** in 6 of 34 tries | The game closes in 77 of 77 tries |
+
+The last fault is older than this project. The emulator sent the type and the data of a message one after the other, and the app dropped the message if it looked in between. Vibration and achievements use the same way.
+
+### Not tested
+
+- Hardcore mode and DSi mode, where the feature stays off. They need an account and a dump of the system.
+- A save folder on a real memory card or with a cloud service.
+- A place from another version of the emulator core. There is only one so far.
+
+### Thor verification
+
+Open. These are the checks to ask for:
+
+1. The update installs over the previous build, and saves, states and settings are still there.
+2. Play one of your own games, press **L3** and **Stop**, and open it again. It goes on at the same spot, with sound.
+3. Leave a game with Home and come back. Then swipe the app away and open the game again.
+4. Let the Thor sleep during a game and wake it.
+5. Save inside a game and swipe the app away right after that. The next start asks nothing, and the save is there.
+6. **Reset** in the Games tab starts from the beginning.
+7. If you start games from another launcher, start a second game from there while the first one is still open.
+8. Does stopping or starting a game feel slow?

@@ -27,6 +27,19 @@ The steps for older builds below use the names of the old menu. This is where th
 | Profile → stick steering, cursor, stylus pad | Controls |
 | Profile → Import profile, Export, Reset | System → Game profile |
 
+### Continue where you left off
+
+The next time you open a game, it goes on at the same spot. It does not matter how you left it: **Games → Stop**, Home, sleep, another game, or swiping the app away. **This is tested in the simulator and not on a Thor yet.** It is not in a pre-release yet either, so you have to [build it](#build-and-install) for now.
+
+![A game that goes on, the question about a changed save file, the card in the States tab and the switch in the System tab](docs/avd/continue.jpg)
+
+- To start a game from its beginning, press **Reset** in the Games tab.
+- If the save file has changed since then, the app asks. **Use save file** starts the game from the beginning with this save file. **Continue** goes on where you left off and brings back the save file from back then.
+- The last card in the **States** tab shows the place. On two panels the library shows its date.
+- **System → Continue where you left off** turns it off.
+- Keep saving inside your games. A later build may not be able to read a place from this one.
+- Each game needs about 20 MB for it. It does not work in hardcore mode and in DSi mode.
+
 ## Milestone 5 · widescreen without a patch
 
 **Wide 3D** shows more of the 3D world on the left and right of any DS game that has one, also if the game is played on the touch screen. The app draws the extra part itself. Health bars, maps and text keep their shape, touch stays exact, and the ROM is not changed. The [widescreen guide](docs/WIDESCREEN.md) explains the limits.
@@ -121,7 +134,7 @@ On Linux or macOS use your SDK and JDK paths and `./gradlew`. For an offline ins
 2. On Thor the physical upper LCD should show the DS top, regardless of launch panel. For unknown displays choose which symbol is above the other. The triangle identifies the host. Only the LCD with touch content accepts the stylus.
 3. **R3** swaps the images. **L3**, Mode or Android Back opens the menu. In the **Display** tab, **Which panel is which** corrects the panel order, and **Panels → One** stacks both LCDs on one panel. **Whole pixels** is there too. **Average fingers** is in the **Controls** tab.
 4. D-pad and left stick move. The east, south, north and west buttons map to DS A, B, X and Y with Android standard button positions. L1/R1, Start and Select map directly. Remap keys under controller settings if the system swaps labels or intercepts Mode. Thor Dual keeps both images clear of virtual buttons.
-5. Save in the game and leave it with **Games → Stop** in the menu. Default save RAM and states use the package's external files directory under `Android/data/io.github.aquabender.twinleaf.dev/files/saves`. Back up before uninstalling. Avoid sharing folders with upstream or importing states from different builds. Equal ROM filenames can collide in the same save folder. Select a separate directory in save settings if needed.
+5. Save in the game and leave it with **Games → Stop** in the menu. The next start [goes on from there](#continue-where-you-left-off). Default save RAM and states use the package's external files directory under `Android/data/io.github.aquabender.twinleaf.dev/files/saves`. Back up before uninstalling. Avoid sharing folders with upstream or importing states from different builds. Equal ROM filenames can collide in the same save folder. Select a separate directory in save settings if needed.
 
 ## Troubleshooting
 

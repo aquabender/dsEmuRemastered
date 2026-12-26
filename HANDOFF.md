@@ -1,43 +1,38 @@
-# Twinleaf DS · Milestone 6, part 1
+# Twinleaf DS · Milestone 6, part 2
 
 ## 1. What changed and why
 
-The owner wants the look and the features of a [video](https://www.youtube.com/watch?v=MwtOv53ZTH8) about another DS emulator. [docs/MILESTONE-6.md](docs/MILESTONE-6.md) has the plan. Its steps 1 to 3 are done and tested in the simulator:
+The owner wants the look and the features of a [video](https://www.youtube.com/watch?v=MwtOv53ZTH8) about another DS emulator. [docs/MILESTONE-6.md](docs/MILESTONE-6.md) has the plan. Steps 1 to 3, the menu with tabs, are [published](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m6-part-1-debug) and confirmed on the owner's Thor. Step 4 is new and tested in the simulator only:
 
-- One menu with nine tabs replaces the quick menu and its lists. It opens on the lower panel with L3, and the game stays visible on the upper one. It works with the pad and by touch.
-- Every change counts at once. A paused game draws a few frames, so that the change is visible.
-- States are saved, loaded and deleted inside the menu. The last played games start from there. The stylus stick has a live picture.
-- **Sound fix.** In Milestone 5 and its update 1, a new volume or sound delay during a game leaves the game silent until the next pause. The core opened a new sound stream, and nothing started it.
-
-The new menu is published as [twinleaf-m6-part-1-debug](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m6-part-1-debug). The owner confirmed it on their Thor on 2026-12-26, together with the sides in Phantom Hourglass from [update 1 of Milestone 5](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m5-update-1-debug). They asked for step 4 of the plan next.
+- **A game goes on where it was left,** however it was left: Stop, Home, sleep, another game, or swiping the app away. If the save file is another one now, the app asks. [How it works](docs/MILESTONE-6.md#continue-where-you-left-off).
+- **Three faults of the published builds are fixed.** A save was lost if the app was swiped away right after it. The app crashed if another launcher cleared it and started a second game. A game that switched the DS off sometimes left a black screen.
 
 ## 2. Files
 
-Sources are at 224dc764 on `thor-dual-screen`. Later commits only change documents and the test tool.
+The app code is at 65cf159e on `thor-dual-screen`. Later commits only change documents.
 
-- **C++ and JNI:** `app/src/main/cpp/MelonDSAndroidJNI.cpp`. `drawWhilePaused`, a lock between frames and states, a lock for the sound stream, `startAudio` after new settings.
-- **Kotlin, parts of the menu:** `ui/menu/MenuControls.kt`, `MenuCursor.kt`, `MenuFrame.kt`, `PageBuilder.kt`, `TabbedMenu.kt`.
-- **Kotlin, what is on the tabs:** `ui/emulator/EmulatorMenu.kt`, wired in `EmulatorActivity.kt` and `EmulatorViewModel.kt`. Also `model/ToastEvent.kt`, `model/EmulatorOverlay.kt`, `model/EmulatorUiEvent.kt`, `render/ExternalPresentation.kt`.
-- **Kotlin, profiles and look:** `profiles/TwinUi.kt`, `CartInfo.kt`, `StickPreview.kt`, `GameProfile.kt`, `ProfileStore.kt`, `ProfileActivity.kt`, `Widescreen.kt`, `ui/romlist/RomListFragment.kt`.
-- **Kotlin, bridge:** `MelonEmulator.kt`, `domain/services/EmulatorManager.kt`, `impl/emulator/AndroidEmulatorManager.kt`.
-- **Kotlin, panels:** `impl/layout/ThorSettings.kt`. Panels → Both keeps the assignment of the panels.
-- **Resources:** `drawable/menu_*.xml`, one new string.
-- **Removed:** `ui/emulator/QuickMenu.kt`, `PauseMenuOption.kt`, `model/PauseMenu.kt`, `firmware/FirmwarePauseMenuOption.kt`, `rom/RomPauseMenuOption.kt`, `rom/SaveStateAdapter.kt`, `layout/item_save_state_slot.xml`.
-- **Tests:** `app/src/test/java/me/magnum/melonds/MenuTest.kt`, `tools/menu/menu_test.py`.
-- **Gradle and CMake:** no change.
+- **C++ and JNI:** `app/src/main/cpp/StateFit.cpp` and `StateFit.h` compare a state with the loaded game. `MelonDSAndroidJNI.cpp` starts a game from a state, writes the save files at once and guards the shutdown. `EmulatorMessageQueueJNI.cpp` sends each message in one piece.
+- **Kotlin, the feature:** `ui/emulator/EmulatorViewModel.kt` (`startRom`, `save`, `endGame`, `launchAlone`), `EmulatorActivity.kt`, `EmulatorMenu.kt`, `SavingReceiver.kt`, `model/EmulatorState.kt`, `model/EmulatorOverlay.kt`, `model/LaunchArgs.kt`, `model/ToastEvent.kt`, `ui/romlist/LibraryPanels.kt`.
+- **Kotlin, storage and bridge:** `MelonEmulator.kt`, `domain/model/SaveStateSlot.kt`, `domain/repositories/SaveStatesRepository.kt`, `domain/repositories/SettingsRepository.kt`, `domain/services/EmulatorManager.kt`, `impl/FileSystemSaveStatesRepository.kt`, `impl/SharedPreferencesSettingsRepository.kt`, `impl/emulator/AndroidEmulatorManager.kt`, `impl/emulator/EmulatorMessageQueue.kt`, `impl/emulator/SramProvider.kt`.
+- **Manifest and resources:** `AndroidManifest.xml` (the receiver, not exported), `values/strings.xml`, `xml/pref_general.xml`.
+- **CMake:** `app/CMakeLists.txt` lists `StateFit.cpp`. **Gradle:** no change.
+- **Tests:** `tools/states/` is new. `tools/menu/menu_test.py`, `tools/widescreen/scene_test.py` and `test_widescreen.py` have small changes. `tools/panel-test/build.py --off` builds a scene that switches the DS off.
 
 ## 3. Build status
 
-Passing for arm64-v8a, armeabi-v7a and x86_64. APK SHA-256 `292c2982302a6e27916c940f5c1df5218629a50f12742cbd3c95045162090913`, same signer as before, versionCode 40. The local package is `../Milestone-6-part-1/`, and the published files are byte-identical to it.
+Passing for arm64-v8a, armeabi-v7a and x86_64. APK SHA-256 `de384631897563a58315c4e7ce120a7da09015eea8128e1a7a3e9884fc4f8541`, same signer as before, versionCode 40. The local package is `../Milestone-6-part-2/`. **It is not published.**
 
-Passed on this source: 59 JVM tests, 8 instrumentation tests, 139 and 25,682 native checks, 10 checks of `scene_test.py`, 46 checks of `menu_test.py`. Ten pictures of the older scenes are identical to Milestone 4. See the [test report](docs/TESTS.md#milestone-6-part-1--one-menu-with-tabs).
+Passed with this APK: 59 JVM tests, 8 instrumentation tests, 139, 25,682 and 86 native checks, 10 checks of `scene_test.py`, 46 of `menu_test.py`, and 58 of `resume_test.py` for each of two save folders. See the [test report](docs/TESTS.md#milestone-6-part-2--a-game-goes-on-where-it-was-left).
 
 ## 4. Known bugs and open points
 
-- Not tested at all: the menu over the DS's own firmware menu, RetroAchievements and hardcore mode in the menu, the microphone choice "This device".
-- The profile page is still there for games that are not running. It goes away in step 5.
-- The screens for all settings, buttons and the cheat list are still Android's.
-- In Phantom Hourglass the sides are confirmed on the Thor on land. In the simulator the part from the beginning to the mountain cave has been seen. The Temple of the Ocean King, the sea and everything later are open. No other commercial game has been run, and Milestone 4 has no report yet.
+- Part 2 has not run on a Thor. The checks to ask for are [here](docs/TESTS.md#thor-verification-6).
+- Going on is off in hardcore mode and in DSi mode. A state from a version of the core with another format is not used, and then the game starts from the beginning.
+- When the app closes, it waits at most five seconds for the storage. A place that takes longer can be lost, and then the game starts from the beginning.
+- Not tested at all: the menu over the DS's own firmware menu, RetroAchievements and hardcore mode, the microphone choice "This device", a save folder on a real memory card.
+- States have no names yet, unlike in the video.
+- The profile page is still there for games that are not running. It goes away in step 5. The screens for all settings, buttons and the cheat list are still Android's.
+- In Phantom Hourglass the sides are confirmed on the Thor on land. The Temple of the Ocean King, the sea and everything later are open. No other commercial game has been run, and Milestone 4 has no report yet.
 - For one game frame a closing circle can be cut straight at the old border by up to six pixels.
 - A game that draws the mask of its circle as a 2D layer would keep bright sides. No such game has been seen.
 - A game that leaves out what lies beside the LCD has gaps there, or things appear late. The app cannot see that from the outside.
@@ -50,9 +45,9 @@ Passed on this source: 59 JVM tests, 8 instrumentation tests, 139 and 25,682 nat
 
 ## 5. Exact next step
 
-1. If the owner reports from the Thor, act on that first. For the menu start with `ui/menu/TabbedMenu.kt` (pad, touch, panels) and `EmulatorMenu.kt` (content).
-2. Else start step 4 of [the plan](docs/MILESTONE-6.md#steps), a state on exit: save a state when a game is left, offer it at the next start, and warn if the save file is newer. Then step 5, the library with the same tabs.
-3. Ask the owner before every release. Their yes counts for one build only.
+1. If the owner reports from the Thor, act on that first. For going on after a game was left, start with `EmulatorViewModel.kt`. For the menu, start with `ui/menu/TabbedMenu.kt` (pad, touch, panels) and `EmulatorMenu.kt` (content).
+2. If the owner wants part 2 on GitHub, publish `../Milestone-6-part-2/` as a new pre-release, see below. Ask before every release. A yes counts for one build only.
+3. Else start step 5 of [the plan](docs/MILESTONE-6.md#steps): the library with cards, and the same tabs for a game that is not running. The parts in `ui/menu/` are made for that. Start with `ui/romlist/RomListFragment.kt` and `LibraryPanels.kt`. `profiles/ProfileActivity.kt` goes away at the end.
 
 For reports on Phantom Hourglass:
 - **Still wrong somewhere:** ask for the place, a photo and, if possible, a copy of the save file. The owner's copy of the game is in `../my-games/`. It is for the simulator only and must never go into Git, a release or any service.
@@ -68,11 +63,14 @@ $env:ANDROID_HOME = (Get-Item ../sdk).FullName
 $env:GRADLE_USER_HOME = (Resolve-Path ../gradle-cache).Path
 .\gradlew.bat --max-workers=4 :app:assembleGitHubProdDebug :app:testGitHubProdDebugUnitTest :app:assembleGitHubProdDebugAndroidTest
 python -B tools/widescreen/test_widescreen.py
+python -B tools/states/test_states.py
 python -B tools/widescreen/scene_test.py emulator-5584
 python -B tools/menu/menu_test.py emulator-5584
+python -B tools/states/resume_test.py emulator-5584
+python -B tools/states/resume_test.py emulator-5584 --beside
 ```
 
-The last three lines need the simulator. The last two also need the installed app and `adb shell wm size 1920x1080`, and they refuse to run on a real device.
+The Python lines need the simulator. The last four also need the installed app and `adb shell wm size 1920x1080`, and they refuse to run on a real device. Run them one after the other, because they share the one display.
 
 ## Notes
 
@@ -82,7 +80,7 @@ The last three lines need the simulator. The last two also need the installed ap
 - A build for one ABI (`-Pandroid.injected.build.abi=x86_64`) lands in `app/build/intermediates/apk/`, not in `outputs`, and needs `adb install -t`. Never ship that APK.
 - `settings put global overlay_display_devices 800x600/180` adds a second display. Delete the setting afterwards. The app remembers its lower display by name and size, so assign a display of another size again with **Assign displays**. Use 1240x1080/320 and `wm size 1920x1080` for the panels of the Thor.
 - Debug builds have two launcher entries. Start the library with `am start -n io.github.aquabender.twinleaf.dev/me.magnum.melonds.ui.romlist.RomListActivity`.
-- `input keyevent` is too short for the test scenes. Use `input keyevent --longpress`.
+- `input keyevent` is too short for the test scenes most of the time, but not always. Use `input keyevent --longpress`, and press nothing that the scene should not see.
 - `connectedAndroidTest` needs files that are not in the offline Gradle cache. Install both APKs and run `adb shell am instrument -w io.github.aquabender.twinleaf.dev.test/androidx.test.runner.AndroidJUnitRunner` instead.
 
 ### Publishing a release
