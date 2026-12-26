@@ -371,3 +371,73 @@ Not done yet. Requested checks:
 6. At least one of the owner's own games, if possible Phantom Hourglass with the touch picture on the upper screen. Is the world wider? Do things pop in or go missing at the sides? Does the picture ever flicker, or stay wide in a menu?
 7. The same game at the 3D resolution the owner likes. Does it still run at full speed?
 8. One game with widescreen off plays as before.
+
+
+## Milestone 5, update 1 · Phantom Hourglass
+
+Source [abe10a44](https://github.com/aquabender/dsEmuRemastered/commit/abe10a44). After installing Milestone 5 the owner reported from their Thor that the sides are wrong on land in Phantom Hourglass, and that the game is fine with widescreen off. That is the first result for a commercial game in this project.
+
+The owner supplied their own copy of the USA version, code AZEE, revision 0, header checksum 4D56, for tests in the simulator. The game, its save states and all pictures from it stay outside of the repository. APK SHA-256 `3cda65e0220181287f120c139a9ec2d8239d3158a37b50ac0a586fde1b589eba`, same signer as before. [Milestone 5](MILESTONE-5.md#update-1) lists the faults and the fixes.
+
+### Automated checks
+
+- The app builds for arm64-v8a, armeabi-v7a and x86_64. All 53 JVM tests and all eight instrumentation tests passed. No Kotlin code has changed since Milestone 5.
+- `tools/widescreen/test_widescreen.py` now runs 25,682 checks of the wide view. New are flat sprites, black strips, masks with a hole, where the view ends, holes in all seven texture formats of the DS, trimmed borders, torn edges and text boxes. All passed, and so did the 139 checks of the patch runner. Of 39 copies with a deliberate mistake all failed, as they should.
+- `tools/widescreen/scene_test.py` is new. It plays six situations from Phantom Hourglass and a painted sky in [Prism Isle](../tools/panel-test/README.md#prism-isle) and checks the sides. All ten checks passed. The published build fails eight of them.
+- The changed shader compiles as OpenGL ES 3.1 and 3.2. The simulator only has 3.1.
+- Isle.nds has SHA-256 `54ed72116db84e67817410626bd1015ac196ea838ccd1d13b4f9c2d61d98f75c`. The other five test scenes have not changed.
+
+### Phantom Hourglass in the simulator
+
+Twinleaf33 (x86_64) with `-gpu host`, OpenGL ES 3.1, 3D at 4×. Both LCDs were on one display of 1920×1080 pixels, with the touch LCD on top. The game was played from its beginning to the second room of the mountain cave. For these tests only, a recorder saved every finished picture of a scene, and a script searched the pictures for edges at the old border. It is not in the app.
+
+| Place | Result |
+| --- | --- |
+| Beach, village, river, waterfall and broken bridge | The world goes on at both sides. No cut bushes or other objects |
+| Houses and doors | The circle closes and opens evenly. For one game frame, a thirtieth of a second, it can be cut straight at the old border by up to six pixels |
+| Film scenes: ship, houses, monsters, doors, chests and keys | They go on at both sides, with black bars only above and below |
+| Storage cave, bridge room, mountain cave, fights | Right, also with light beams, smoke and fades |
+| Text boxes, signs, writing on a sign, sword lesson | They end on the LCD. The world goes on beside them |
+| Pages of the story, Collection, Game over | 4:3 with black sides |
+| Menu and the map that slides over the world | They end on the LCD. The world goes on beside the map until it covers the picture. Then the sides are black |
+
+Black areas beyond the walls of caves and houses are the game's own. It leaves them black inside of the 4:3 picture too. Not seen: the Temple of the Ocean King, the sea and everything later in the game.
+
+### Older features
+
+| Check | Result |
+| --- | --- |
+| Prism Isle, the four older views and five effects, with Wide 3D and at 4:3 | Identical to the published build in 18 captures |
+| Prism Isle with all nine filters, and with 3D at 1×, 2× and 8× | Identical to the published build |
+| The five older scenes with widescreen off, in software and at 4× | Identical to Milestone 4 |
+| Rewind, reset, sleep and wake | Identical to before |
+| Save states with Wide 3D and at 4:3, in both directions | Identical, apart from Android's own "Loaded" message on top |
+| Touch in Prism Isle with Wide 3D | Five gems were tapped, and each turned white. A tap beside the picture acts at its edge |
+| 3D on both LCDs, then the menu | Steady in six captures. The menu is 4:3, and the world is wide again after it |
+| Hardcore mode | Stays 4:3 and says so |
+| Crashes | None in any run |
+
+### Pacing
+
+At 4×, eight seconds per run, both builds in turn. These are presentation intervals on the main display in milliseconds.
+
+| Run | Mean | p95 | CPU ms per second |
+| --- | ---: | ---: | ---: |
+| Prism Isle, published build, Wide 3D | 16.66, 16.67, 16.66 | 18.75, 18.77, 19.53 | 779, 761, 689 |
+| Prism Isle, update 1, Wide 3D | 16.70, 16.81, 16.66 | 19.92, 19.71, 19.60 | 695, 782, 686 |
+| Phantom Hourglass, village, published build, Wide 3D | 16.67, 16.67, 16.67 | 19.17, 19.12, 18.72 | 965, 963, 810 |
+| Phantom Hourglass, village, update 1, Wide 3D | 16.70, 16.67, 16.73 | 20.32, 20.48, 19.24 | 902, 938, 816 |
+| Phantom Hourglass, village, update 1, 4:3 | 16.67, 17.20, 16.67 | 18.84, 19.54, 18.90 | 927, 873, 742 |
+
+Wide 3D stays at about 60 frames per second in every run, and the update is not slower. One run at 4:3 lost some frames, and the next one did not. This PC's GPU does the drawing here, so the numbers do not predict the Thor.
+
+### Thor verification
+
+Not done yet. Requested checks:
+
+1. The update installs over Milestone 5, and profiles and saves are still there.
+2. Phantom Hourglass with Wide 3D and the touch picture on the upper screen: bushes at the sides are whole, and nothing is smeared or cut at the old border.
+3. Doors, story pages, text boxes and the map: the sides look like in the table above.
+4. Places that were not seen here: the Temple of the Ocean King, other islands and the sea. If something is wrong there, a photo and the place help. A copy of the save file helps even more.
+5. The game at the 3D resolution the owner likes. Does it still run at full speed?
+6. If possible one more of the owner's games, with Wide 3D and with widescreen off.

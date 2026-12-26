@@ -1,6 +1,6 @@
 # Twinleaf DS · development log
 
-Branch `thor-dual-screen`. Milestones 1 to 3 part 3 are confirmed on the Thor. Milestone 4 and [Milestone 5](MILESTONE-5.md) are published and wait for the owner's check. See the latest entries below. Origin is https://github.com/aquabender/dsEmuRemastered.git and upstream is https://github.com/rafaelvcaetano/melonDS-android.git.
+Branch `thor-dual-screen`. Milestones 1 to 3 part 3 are confirmed on the Thor. Milestone 4 and [Milestone 5](MILESTONE-5.md) are published. The owner found wrong sides in Phantom Hourglass with Milestone 5. [Update 1](MILESTONE-5.md#update-1) fixes them and waits for the owner's check, and so does Milestone 4. See the latest entries below. Origin is https://github.com/aquabender/dsEmuRemastered.git and upstream is https://github.com/rafaelvcaetano/melonDS-android.git.
 
 ## Starting point
 
@@ -245,5 +245,18 @@ The owner asked for widescreen in games without a published patch, such as Phant
   - The Graphics tab has its own text for a single display without room at the sides.
 - Limits: a game can leave out what lies beside the LCD, and then it is missing there. A sky made of several flat pieces is not stretched to the new edges. A game that only shows a stored copy of its 3D picture stays 4:3. Fully 2D games gain nothing.
 - At the owner's request the build was published on 2026-12-25 as the pre-release [twinleaf-m5-debug](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m5-debug), tagged at b21ecab7.
-- Open: the owner's check on the Thor, with Prism Isle and at least one of their own games. Until then every commercial game counts as unverified.
-- **Next task:** act on that report. If a game leaves out too much at the sides, look for the camera number in the owner's own copy, as in the patches of Milestone 4. After that, the remaining Milestone 3 topics are texture capture for HD packs, model smoothing, lighting and frame interpolation.
+
+### Update 1 · Phantom Hourglass
+
+On 2026-12-26 the owner reported from their Thor that Wide 3D is quite buggy in Phantom Hourglass: the sides are wrong on land, and the game is fine with widescreen off. They put their own copy of the USA version into a folder outside of the repository, for tests in the simulator only.
+
+- **Faults found:** cut or missing bushes, film scenes at 4:3, text boxes repeated at the sides, bright sides while the picture closes in a circle, smeared story pages, and black stripes beside the map. [MILESTONE-5.md](MILESTONE-5.md#update-1) has the reasons.
+- **65e669a1** fixes most of them. `WideGeometry.cpp` looks at the projection of a scene to tell sprites from the display, and works out where the view ends if flat pictures hide a border. `WideView.cpp` finds out whether a flat picture is a sky behind the world. `SideLines.cpp` looks past up to four hidden pixels and ends text boxes.
+- **216c84a3** handles a circle that touches only one border. A recorder for tests went into this commit by mistake, and the commit does not build. **c67606f5** takes it out again.
+- **1cd3baee** keeps the world beside the map.
+- **8a7058aa** puts all of this into Prism Isle as six effects and a view, and adds `tools/widescreen/scene_test.py`, which plays them in the simulator and checks the sides. The published build fails eight of its ten checks. The new build passes all of them.
+- 25,682 native checks, 53 JVM tests and eight instrumentation tests pass. Of 39 copies with a deliberate mistake all fail. Older scenes, filters, states, rewind and the speed are as before. See the [test report](TESTS.md#milestone-5-update-1--phantom-hourglass).
+- No numbers for this one game were needed, so other games gain from the fixes too.
+- The debug APK for all three processor types is built from abe10a44. The local package is `../Milestone-5-update-1/`. It is not published.
+- Open: the owner's check on the Thor. The Temple of the Ocean King, the sea and everything later in the game have not been seen here.
+- **Next task:** act on that report. If something is wrong in a later place, ask for a copy of the save file. If a game leaves out too much at the sides, look for the camera number in the owner's own copy, as in the patches of Milestone 4. After that, the remaining Milestone 3 topics are texture capture for HD packs, model smoothing, lighting and frame interpolation.

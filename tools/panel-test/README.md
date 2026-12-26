@@ -109,7 +109,7 @@ What a wider view has to get right:
 - The backpack is a flat 2D page. It stays 4:3.
 - With its own 4:3 test the game leaves out most of what stands in the sides. The emulator cannot bring that back.
 
-The last six effects and the last view are what went wrong in a real game with the first version of Wide 3D:
+The last six effects are what went wrong in a real game with the first version of Wide 3D. The last view belongs to the same rules:
 
 - **Sprites.** Two of the four balls stand on the borders of a 4:3 view and two outside of it. All are whole. Their matrix makes them flat, so it has no perspective of its own.
 - **Film.** A window hides the first and the last column of the LCD, as games do in film scenes. The world goes on at both sides.
