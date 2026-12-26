@@ -1,6 +1,6 @@
 # Milestone 5 · Widescreen without a patch
 
-**Status: approved by the owner on 2026-12-25, built and tested in the simulator. Not tested on the Thor or with a commercial game yet.** The results are in the [test report](TESTS.md#milestone-5--widescreen-without-a-patch).
+**Status: approved by the owner on 2026-12-25, built, tested in the simulator and published. On 2026-12-26 the owner reported wrong sides in Phantom Hourglass on their Thor. [Update 1](#update-1) fixes them and waits for the owner's check.** The results are in the test reports of the [first version](TESTS.md#milestone-5--widescreen-without-a-patch) and of [update 1](TESTS.md#milestone-5-update-1--phantom-hourglass).
 
 The goal is a wider 3D view in games that have no widescreen patch, on the touch LCD as well as on the upper one. The owner asked for it with The Legend of Zelda: Phantom Hourglass, which shows its 3D world on the touch LCD.
 
@@ -22,7 +22,7 @@ The Thor's upper panel is 16:9 and has room for it. The lower panel is almost sq
 
 - Off by default. It is a profile setting, like the patches of Milestone 4, and Original shows the untouched picture.
 - The middle of the picture must show the same as with the feature off. The plan said pixel by pixel. That holds for the other LCD and for everything in 2D. 3D surfaces that cross the old border are now cut further out, which changes their shading a little.
-- The sides stay black when there is nothing to show, for example in 2D menus and films. They must not flicker.
+- The sides stay black when there is nothing to show, for example in 2D menus and videos. They must not flicker.
 - It needs the OpenGL renderer. The software renderer stays 4:3 and the app says so.
 - Off in RetroAchievements hardcore mode, like the patches.
 - The core submodule stays unmodified, and no commercial games or captures from them go into Git.
@@ -45,10 +45,28 @@ The Thor's upper panel is 16:9 and has room for it. The lower panel is almost sq
 | No flicker with 3D on both LCDs, in fades and in menus | Yes |
 | Save states, rewind, reset, sleep and wake, HD packs and R3 work with it | Yes |
 | The other test games are pixel-identical to before with the feature off, and frame pacing does not change | Yes. The pacing was compared while other programs used the PC |
-| The owner tries it on the Thor, with Phantom Hourglass if they have it | Open |
+| The owner tries it on the Thor, with Phantom Hourglass if they have it | First version: the sides are wrong on land, and the game is fine with widescreen off. Update 1: open |
+
+## Update 1
+
+The owner supplied their own copy of the USA version for tests in the simulator. It stays outside of the repository. The first version had these faults there, and [Prism Isle](../tools/panel-test/README.md#prism-isle) now shows each of them without the game:
+
+| On land in Phantom Hourglass | Reason | Now |
+| --- | --- | --- |
+| Bushes were cut at the old border, or missing beside it | They are flat sprites. The app took them for a part of the display, like a health bar | The app also looks at the projection of the scene, so they are a part of the world |
+| Film scenes had black sides | The game hides one pixel at each border there, and the app took that for a closed window | Up to four hidden pixels do not count |
+| Text boxes showed up a second time at the sides | The app took them for clouds, which go on beside the LCD | A layer that ends before the border on most of its lines ends there |
+| The sides stayed bright when the picture closes in a circle at a door | The black mask around the hole was mirrored, or cut at the old border | The sides go dark together with the picture |
+| Pages of a story were smeared over the sides | A flat picture as wide as the LCD was always stretched | It ends on the LCD if it hides the world |
+| Black stripes beside the map that slides over the world, and smeared colors when it covers all of it | A few empty pixels at its torn edge counted as a closed window | The world goes on beside the map, and the sides are black once it covers the picture |
+
+![Prism Isle in the first version and with update 1](avd/isle-sides.jpg)
+
+None of this needs numbers for one game, so other games gain from it too.
 
 ## Limits to expect
 
+- When a circle closes, it can be cut straight at the old border by up to six pixels for one game frame, a thirtieth of a second.
 - A game decides which objects it sends. If it leaves out what lies outside 4:3, the sides are partly empty there, or things pop in late. The app cannot see that from the outside.
 - The DS draws at most 2,048 polygons per frame. The sides only get what the middle leaves over, so a full scene loses objects at the sides first.
 - Only 3D gets wider. Fully 2D games gain nothing.

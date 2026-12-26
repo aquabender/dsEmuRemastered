@@ -271,7 +271,7 @@ static void paint(void) {
     disc(ART,176,58,24,RGB(31,29,20));
     for (int i=0; i<5; i++) disc(ART,56+i*18,40+(i*5)%9,9,RGB(28,29,31));
     for (int i=0; i<12; i++) fill(ART,0,24+i*14,22-i/3,14,i&1?ROSE:FOAM);
-    for (int i=0; i<9; i++) fill(ART,250-i*7,192-(9-i)*9,7,(9-i)*9,GRASS);
+    for (int i=0; i<9; i++) fill(ART,249-i*7,192-(9-i)*9,7,(9-i)*9,GRASS);
     for (int y=0; y<64; y++) for (int x=0; x<256; x++) {
         const int down=(y-32)*4+2;
         ART[(192+y)*256+x]=(x-128)*(x-128)+down*down<112*112?0:0x8000;

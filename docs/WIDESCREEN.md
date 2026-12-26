@@ -13,7 +13,14 @@ Twinleaf DS can show more of a game's 3D world on the left and right of a 16:9 s
 
 **Which one?** Try Wide 3D first. If things are missing at the sides and your game is on the list, try 16:9.
 
-**Not tested with commercial games yet.** This project has only tested its own scenes, Prism Isle and Prism Road. The patches come from [TWiLight Menu++](https://github.com/DS-Homebrew/TWiLightMenu), where their authors made them for the 16:10 screen of the 3DS. Every commercial game counts as unverified in this app until someone reports a result.
+**What has been tested.** Every commercial game counts as unverified in this app until someone reports a result from a real device.
+
+| Game | Result |
+| --- | --- |
+| The Legend of Zelda: Phantom Hourglass (USA), Wide 3D | The first version had wrong sides on land. The owner of this project reported it from a Thor. [Update 1](MILESTONE-5.md#update-1) fixes the faults that showed up in the simulator between the start of the game and the mountain cave. It has not been confirmed on a Thor yet |
+| All others | Not tested |
+
+The patches come from [TWiLight Menu++](https://github.com/DS-Homebrew/TWiLightMenu), where their authors made them for the 16:10 screen of the 3DS. The project's own scenes for both ways are Prism Isle and Prism Road.
 
 ![Prism Isle at 4:3 and with Wide 3D](avd/isle-compare.jpg)
 
@@ -30,7 +37,7 @@ The line above the buttons says what is happening:
 | Text | Meaning |
 | --- | --- |
 | Wide 3D | The app is drawing the sides |
-| Wide 3D is ready. This scene is 4:3 | This menu, film or 2D scene has nothing to show at the sides |
+| Wide 3D is ready. This scene is 4:3 | This menu, video or 2D scene has nothing to show at the sides |
 | Wide 3D needs the upper screen. R3 swaps the pictures | The 3D world is on the lower panel, which has no room for sides |
 | Wide 3D has no room beside the picture | One display shows both LCDs and is not wide enough |
 | Wide 3D needs OpenGL | The device or the driver cannot draw it |
@@ -50,8 +57,10 @@ The Legend of Zelda: Phantom Hourglass and Spirit Tracks are played on the touch
 
 - The middle is the picture that the game asked for. It gets 43 more DS pixels on each side, which makes 342×192 or 16:9.
 - A game decides what it sends to the screen. If it leaves out what a DS would not show, things are missing at the sides or appear late there. The app cannot bring them back. How often this happens depends on the game.
-- Menus, films and 2D scenes stay 4:3 with black sides. The sides open again by themselves.
-- Fades, tints and brightness go on at the sides. A flat sky that is one 3D picture as wide as the LCD is stretched to the new edges, and a 2D background behind the 3D world goes on like in a mirror.
+- Film scenes that are made of 3D get wider like the rest of the game. Menus, videos and 2D scenes stay 4:3 with black sides. The sides open again by themselves.
+- Fades, tints and brightness go on at the sides. A background that is one flat picture goes on like in a mirror, in 2D and in 3D.
+- A picture that hides the whole world, such as a page of a story, has nothing beside it, so the sides are black. When the picture closes in a circle, the sides go dark with it.
+- Hearts, text boxes, maps and buttons only exist on the LCD. They end at the border of the 4:3 picture, and one that slides in appears there. The world goes on beside them.
 - Games with 3D on both LCDs get sides on both of them. A game that only shows a stored copy of its 3D picture stays 4:3.
 - Save states work with and without it, and their small pictures show the DS picture.
 - The app draws a third more. If a game gets slower, choose a lower 3D resolution.
@@ -215,6 +224,8 @@ A DS game sends the hardware more of its world than fits on the LCD, and the har
 - The 2D layers stay on the LCD. Their fades, tints and windows go on beside it.
 - If the game keeps a copy of the picture, it gets the middle.
 - What lies only at the sides uses the memory for polygons that the LCD leaves over, and it costs the game no time.
+- A flat 3D picture at a border of the LCD ends there, and the game has nothing more to show of it. So the app looks at the rest of the scene. If the picture is behind the world, or one can see through it, it goes on beside the LCD. If such pictures hide at least two thirds of a border, that side is black. One can look past anything smaller, like a button.
+- A 2D layer that covers most of a line goes on beside it, like clouds or a tint, unless it ends before the border on most of its lines, like a text box. Up to four empty pixels at a border count as a trimmed or torn edge, and the world goes on there.
 
 [WideView.h](../app/src/main/cpp/renderer/WideView.h), [WideGeometry.h](../app/src/main/cpp/renderer/WideGeometry.h) and [SideCompositor.h](../app/src/main/cpp/renderer/SideCompositor.h) explain the parts, and [Prism Isle](../tools/panel-test/README.md#prism-isle) is the test scene. The idea of making the world narrower before the cut and drawing it wider again comes from [WideMelon](https://github.com/pruefsumme/widemelon).
 
