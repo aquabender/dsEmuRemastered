@@ -3,7 +3,6 @@
 #include <algorithm>
 #include <array>
 #include <atomic>
-#include <bitset>
 #include <mutex>
 #include <unordered_map>
 
@@ -28,13 +27,12 @@ bool Broken = false;
 constexpr int MaxPolygons = 2048, MaxCorners = 6144;
 int UsedPolygons = 0, UsedCorners = 0;
 
-/// A flat picture with a texture that is as wide as the LCD. There is nothing more to see of it
-/// beside the LCD, so what happens there depends on the rest of the scene.
+/// A flat picture at a border of the LCD. There is nothing more to see of it beside the LCD, so what
+/// happens there depends on the rest of the scene.
 struct Flat
 {
     int Polygon = 0;
-    WideGeometry::Reach Reach;
-    bool Solid = false; // at its edges
+    int Left = -1, Right = -1; // how far it hides the sides, see WideGeometry::ReachBeyond
     u32 MirrorFlags = 0;
 };
 
@@ -43,24 +41,24 @@ struct Picture
     int Polygons = 0, Corners = 0;         // on the LCD
     int SidePolygons = 0, SideCorners = 0; // only beside it
     u64 Bands = 0;                         // of the 3D world
-    std::bitset<MaxPolygons> World;        // the polygons with a part in these
-    std::array<Flat, 16> Flats;
+    std::array<Flat, 32> Flats;
     int FlatCount = 0;
-    std::array<WideGeometry::Reach, 192> Reach; // for each line
+    std::array<WideGeometry::Reach, 192> Reaches; // for each line
 };
 Picture Building; // what the game sends now
 Picture Finished; // what the renderer draws next
+std::array<u64, MaxPolygons> WorldBands; // of every polygon that the game sent for the picture so far
 
 struct
 {
     WideGeometry::Kind Kind = WideGeometry::Kind::Overlay;
-    bool Beside = false, HasFlat = false;
+    bool Beside = false;
     Twinleaf::WideView::Flat Flat;
 } Submitted; // the polygon that the game sends right now
 
 bool TextureIsWide = false; // the picture that the renderer has drawn
 int TextureBands = 0;
-std::array<WideGeometry::Reach, 192> TextureReach;
+std::array<WideGeometry::Reach, 192> TextureReaches;
 FrameInfo Info;
 int ShownSides = 0; // as in SidesOf
 constexpr int Settled = 30;
@@ -105,42 +103,35 @@ bool isSolid(const GPU& memory, u32 texture, int s, int t)
     }
 }
 
-/// Which parts of the sides show something of the world that this polygon hides on the LCD.
-u64 hiddenBy(const GPU3D& gpu, const Polygon& front)
+/// Whether a good part of the world beside the LCD is in front of this picture.
+bool isBehindWorld(const GPU3D& gpu, const Polygon& picture)
 {
-    const s32 depth = *std::max_element(front.FinalZ, front.FinalZ + front.NumVertices);
+    constexpr int Enough = 4;
+    const s32 depth = *std::min_element(picture.FinalZ, picture.FinalZ + picture.NumVertices);
     u64 bands = 0;
     for (u32 i = 0; i < gpu.NumPolygons; i++)
     {
         const Polygon& polygon = gpu.CurPolygonRAM[i];
-        if (!Building.World[i] || *std::min_element(polygon.FinalZ, polygon.FinalZ + polygon.NumVertices) <= depth) continue;
-        Vertex corners[10];
-        for (u32 j = 0; j < polygon.NumVertices; j++) corners[j] = *polygon.Vertices[j];
-        bands |= WideGeometry::Bands(corners, int(polygon.NumVertices));
+        if (WorldBands[i] && *std::max_element(polygon.FinalZ, polygon.FinalZ + polygon.NumVertices) < depth) bands |= WorldBands[i];
     }
-    return bands;
+    return __builtin_popcountll(bands) >= Enough;
 }
 
-/// A picture in front of the world, like a page of a story, ends the view at its own edges. One
-/// behind the world is a sky and goes on like in a mirror.
+/// A picture behind the world is a sky. It goes on like in a mirror, and so does a veil in front of
+/// the world. All others may end the view.
 void placeFlats(const GPU3D& gpu)
 {
+    std::array<WideGeometry::Cover, 32> covers;
+    int count = 0;
     for (int i = 0; i < Building.FlatCount; i++)
     {
         const Flat& flat = Building.Flats[i];
         Polygon& polygon = gpu.CurPolygonRAM[flat.Polygon];
-        constexpr int Enough = 4;
-        if (!flat.Solid || __builtin_popcountll(hiddenBy(gpu, polygon)) < Enough)
-        {
-            polygon.TexParam |= flat.MirrorFlags;
-            continue;
-        }
-        for (int y = std::max<int>(polygon.YTop, 0); y < std::min<int>(polygon.YBottom, 192); y++)
-        {
-            WideGeometry::Reach& reach = Building.Reach[y];
-            reach = {std::min(reach.Left, flat.Reach.Left), std::min(reach.Right, flat.Reach.Right)};
-        }
+        const bool veil = (polygon.Attr >> 16 & 31) < 31;
+        if (veil || isBehindWorld(gpu, polygon)) polygon.TexParam |= flat.MirrorFlags;
+        else covers[count++] = {polygon.YTop, polygon.YBottom, flat.Left, flat.Right};
     }
+    Building.Reaches = WideGeometry::EndsOf(covers.data(), count);
 }
 }
 
@@ -154,7 +145,7 @@ void Reset()
     Submitted = {};
     TextureIsWide = false;
     TextureBands = 0;
-    TextureReach = {};
+    TextureReaches = {};
     Info = {};
     ShownSides = 0;
     Hidden = Settled;
@@ -177,7 +168,7 @@ int SidesOf(const void* frame)
 
 int OnFrameStart(int width)
 {
-    Info = {TextureIsWide, TextureBands, TextureReach.data(), false};
+    Info = {TextureIsWide, TextureBands, TextureReaches.data(), false};
     ShownSides = Info.Wide ? 1 : 0;
     return Info.Wide ? width * WideGeometry::Width / WideGeometry::Lcd : width;
 }
@@ -198,7 +189,7 @@ void OnVBlank(GPU3D& gpu, bool finished)
 
     if (finished)
     {
-        if (Active) placeFlats(gpu);
+        if (Active && !Replaced) placeFlats(gpu);
         // Games that draw both LCDs send two kinds of pictures in turn, so remember the larger one.
         UsedPolygons = std::max(Building.Polygons, UsedPolygons * 15 / 16);
         UsedCorners = std::max(Building.Corners, UsedCorners * 15 / 16);
@@ -229,13 +220,18 @@ void OnCorners(const GPU3D& gpu, const GPU& memory, Vertex* corners, int count, 
     u32 moved;
     Submitted.Kind = WideGeometry::Prepare(corners, count, perspective, texture, moved);
     if (moved & 3) first = 0;
-    if (Submitted.Kind != WideGeometry::Kind::Backdrop || !WideGeometry::HasTexture(texture) || !moved) return;
+    if (Submitted.Kind == WideGeometry::Kind::World) return;
 
-    Submitted.HasFlat = true;
-    Submitted.Flat.Reach = WideGeometry::GetReach(before, count);
-    Submitted.Flat.MirrorFlags = WideGeometry::MirrorFlags(before, count, texture);
-    Submitted.Flat.Solid = (gpu.CurPolygonAttr >> 16 & 31) == 31 &&
-        WideGeometry::HasSolidEdges(before, count, [&](int s, int t) { return isSolid(memory, texture, s, t); });
+    // An overlay is cut at the border of the LCD. A plain area goes on to the new one.
+    const bool backdrop = Submitted.Kind == WideGeometry::Kind::Backdrop, plain = backdrop && WideGeometry::IsPlain(before, count, texture);
+    const auto reach = [&](bool right)
+    {
+        const int pixels = WideGeometry::ReachBeyond(before, count, right, [&](int s, int t) { return isSolid(memory, texture, s, t); });
+        return pixels < 0 ? -1 : !backdrop ? 0 : plain ? WideGeometry::Side : pixels;
+    };
+    Submitted.Flat.Left = reach(false);
+    Submitted.Flat.Right = reach(true);
+    if (backdrop && !plain) Submitted.Flat.MirrorFlags = WideGeometry::MirrorFlags(before, count, texture);
 }
 
 Cut::Cut(Vertex* corners, const int& count, bool polygon, const u32* viewport) :
@@ -272,16 +268,13 @@ void Place(Vertex& corner, const u32* viewport)
 bool OnPolygon(int index, const Vertex* corners, int count, int first)
 {
     if (!Active) return false;
-    if (Submitted.Kind == WideGeometry::Kind::World)
+    WorldBands[index] = Submitted.Kind == WideGeometry::Kind::World ? WideGeometry::Bands(corners, count) : 0;
+    Building.Bands |= WorldBands[index];
+    Flat& flat = Submitted.Flat;
+    if ((flat.Left >= 0 || flat.Right >= 0 || flat.MirrorFlags) && Building.FlatCount < int(Building.Flats.size()))
     {
-        const u64 bands = WideGeometry::Bands(corners, count);
-        Building.Bands |= bands;
-        Building.World[index] = bands != 0;
-    }
-    else if (Submitted.HasFlat && Building.FlatCount < int(Building.Flats.size()))
-    {
-        Submitted.Flat.Polygon = index;
-        Building.Flats[Building.FlatCount++] = Submitted.Flat;
+        flat.Polygon = index;
+        Building.Flats[Building.FlatCount++] = flat;
     }
     if (!Submitted.Beside)
     {
@@ -300,7 +293,7 @@ void OnDraw()
 {
     TextureIsWide = Active;
     TextureBands = Active ? __builtin_popcountll(Finished.Bands) : 0;
-    TextureReach = Finished.Reach;
+    TextureReaches = Finished.Reaches;
 }
 
 void OnRendererGone()

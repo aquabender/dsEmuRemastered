@@ -5,6 +5,7 @@
 #include <string>
 #include <unordered_map>
 
+#include "Recorder.h" // RECORDER
 #include "GlCompat.h"
 #include "OpenGLSupport.h"
 #include "Platform.h"
@@ -286,7 +287,7 @@ void SideCompositor::Use(const u32* const screens[2], int scale, bool fullColor)
         for (int y = 0; y < Height; y++)
         {
             const SideEnd &left = read[y].Left, &right = read[y].Right;
-            const WideGeometry::Reach reach = WideView::Frame().Reach[y];
+            const WideGeometry::Reach reach = WideView::Frame().Reaches[y];
             lines[i * Height + y] = {left.Pixel, right.Pixel, left.Hidden, right.Hidden, u8(reach.Left), u8(reach.Right)};
             Screens[i].HiddenLeft = std::max<int>(Screens[i].HiddenLeft, left.Hidden);
             Screens[i].HiddenRight = std::max<int>(Screens[i].HiddenRight, right.Hidden);
@@ -296,6 +297,7 @@ void SideCompositor::Use(const u32* const screens[2], int scale, bool fullColor)
         }
         Screens[i].Live = live > 0;
         Screens[i].Shown = live > 0 && Screens[i].Switch.Update(open, WideView::Frame().Bands, painted > Height / 2);
+        Recorder::Lines(screens, i, open, painted, Screens[i].Shown); // RECORDER
     }
 
     glActiveTexture(GL_TEXTURE0 + LineUnit);
@@ -352,6 +354,7 @@ void SideCompositor::Finish(GLuint output, int scale)
         }
         else screen.Age = 0;
     }
+    { GLint now; glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &now); glBindFramebuffer(GL_READ_FRAMEBUFFER, output); Recorder::Picture((Lcd + 2 * Side) * scale, (Height * 2 + Gap) * scale); glBindFramebuffer(GL_READ_FRAMEBUFFER, now); } // RECORDER
     glBindFramebuffer(GL_READ_FRAMEBUFFER, 0);
     glActiveTexture(GL_TEXTURE1);
     WideView::OnSides(Screens[0].Shown, Screens[1].Shown);

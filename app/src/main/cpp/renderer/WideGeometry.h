@@ -8,6 +8,7 @@
 // (GPL-3.0-or-later).
 #pragma once
 
+#include <array>
 #include <functional>
 
 #include "GPU3D.h"
@@ -43,14 +44,22 @@ inline bool HasTexture(u32 texture) { return texture >> 26 & 7; }
 /// Flags for a texture that ends, so that it goes on like in a mirror.
 u32 MirrorFlags(const Vertex* corners, int count, u32 texture);
 
-/// How many DS pixels something fills beside the LCD.
-struct Reach { int Left = Side, Right = Side; };
-/// For a backdrop before it was stretched.
-Reach GetReach(const Vertex* corners, int count);
+/// Whether a flat polygon looks the same from left to right.
+bool IsPlain(const Vertex* corners, int count, u32 texture);
 
-/// Whether the left and right edge of a backdrop hide what is behind them. A mask does, even if most
-/// of it is a hole. Solid tells it for a place in the texture, in sixteenths of a texel.
-bool HasSolidEdges(const Vertex* corners, int count, const std::function<bool(int s, int t)>& solid);
+/// How many DS pixels a flat polygon reaches beyond the left or right border of the LCD. It has to
+/// hide what is behind its edge there. A mask does, even if most of it is a hole. Otherwise it is -1.
+/// Solid tells whether nothing shines through at a place in the texture, in sixteenths of a texel.
+int ReachBeyond(const Vertex* corners, int count, bool right, const std::function<bool(int s, int t)>& solid);
+
+/// A flat picture in front of the world, from one line to another, with its reach at both borders.
+struct Cover { int Top, Bottom, Left, Right; };
+/// How many DS pixels of the sides belong to the view.
+struct Reach { int Left = Side, Right = Side; };
+/// Where the view ends in every line. Pictures may hide a border of the LCD together, like the page
+/// of a story or the black around a hole that closes. Then there is nothing to see beyond them. One
+/// can look past anything smaller, like a button or a bar.
+std::array<Reach, 192> EndsOf(const Cover* covers, int count);
 
 /// Surround the cut at the left and right border, which then happens at the borders of the wide view.
 void Squeeze(Vertex* corners, int count);

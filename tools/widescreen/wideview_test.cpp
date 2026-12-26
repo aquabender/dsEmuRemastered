@@ -300,15 +300,27 @@ void flats()
         CHECK(std::abs(column(right[2]) - 299) < .1 && std::abs(column(right[3]) - 299) < .1 && column(right[0]) == 148);
         CHECK(WideGeometry::Prepare(above.data(), 4, false, texture, moved) == Kind::Overlay && moved == 0);
     }
+    // Its last pixel at a border goes on too. Only the outer corners move, or nothing would be left.
+    for (const double width : {1., .5, 3.})
+    {
+        auto left = quad(0, 0, width, 192), right = quad(256 - width, 0, 256, 192);
+        CHECK(WideGeometry::Prepare(left.data(), 4, false, 0, moved) == Kind::Backdrop && moved == 3 && column(left[2]) == width);
+        CHECK(WideGeometry::Prepare(right.data(), 4, false, 0, moved) == Kind::Backdrop && moved == 12 && column(right[0]) == 256 - width);
+    }
     // The bush in Phantom Hourglass faces the camera: its matrix has no perspective, the projection has.
     CHECK(!WideGeometry::HasPerspective(Flat) && WideGeometry::HasPerspective(Perspective));
     auto bush = quad(-52, 115, -31, 136, 69608);
     CHECK(WideGeometry::Prepare(bush.data(), 4, true, Textured, moved) == Kind::World && moved == 0);
 
-    // How far a picture reaches beside the LCD.
-    const auto reach = [](double from, double to) { const auto corners = quad(from, 0, to, 192, One * 16); return WideGeometry::GetReach(corners.data(), 4); };
-    const auto is = [](WideGeometry::Reach reach, int left, int right) { return reach.Left == left && reach.Right == right; };
-    CHECK(is(reach(0, 256), 0, 0) && is(reach(.5, 255.5), 0, 0) && is(reach(-22.5, 278.5), 22, 22) && is(reach(-100, 270.2), 43, 14));
+    // How far a picture reaches beside the LCD, or -1 if it ends on it.
+    const auto reaches = [](double from, double to, int left, int right)
+    {
+        const auto corners = quad(from, 0, to, 192, One * 16);
+        const auto solid = [](int, int) { return true; };
+        return WideGeometry::ReachBeyond(corners.data(), 4, false, solid) == left && WideGeometry::ReachBeyond(corners.data(), 4, true, solid) == right;
+    };
+    CHECK(reaches(0, 256, 0, 0) && reaches(.5, 255.5, 0, 0) && reaches(-22.5, 278.5, 22, 22) && reaches(-100, 270.2, 43, 14));
+    CHECK(reaches(2.5, 262, -1, 6) && reaches(-6, 250, 6, -1) && reaches(20, 200, -1, -1) && reaches(0, 1, 0, -1) && reaches(255, 256, -1, 0));
 
     // A texture that ends goes on like in a mirror. One that repeats does so already.
     auto picture = quad(0, 0, 256, 192);
@@ -331,7 +343,12 @@ void flats()
     CHECK(WideGeometry::MirrorFlags(picture.data(), 4, Textured) == 0);
 
     // A page is solid. So is a mask with a round hole that touches its edges. Clouds are not.
-    const auto solid = [&](auto&& test) { return WideGeometry::HasSolidEdges(picture.data(), 4, test); };
+    const auto solid = [&](auto&& test)
+    {
+        const int left = WideGeometry::ReachBeyond(picture.data(), 4, false, test), right = WideGeometry::ReachBeyond(picture.data(), 4, true, test);
+        CHECK(left == right && (left == 0 || left == -1));
+        return left == 0;
+    };
     map(0, 128, 0, 128);
     int low = 1 << 20, high = -low;
     const auto hole = [&](int s, int t)
@@ -344,9 +361,41 @@ void flats()
     CHECK(low >= 0 && low < 32 && high < 128 * 16 && high > 126 * 16); // just inside the edges
     // Solid in the middle only, so one can see past its edges.
     CHECK(!solid([](int s, int) { return s > 30 * 16 && s < 98 * 16; }));
-    // Half of a square has one of the two edges, and that one counts.
+    // One side may be solid and the other one not. Half of a square only has one of the two edges.
+    const auto leftHalf = [](int s, int) { return s < 64 * 16; };
+    CHECK(WideGeometry::ReachBeyond(picture.data(), 4, false, leftHalf) == 0 && WideGeometry::ReachBeyond(picture.data(), 4, true, leftHalf) == -1);
     Vertex half[] = {picture[0], picture[1], picture[2]};
-    CHECK(WideGeometry::HasSolidEdges(half, 3, hole));
+    CHECK(WideGeometry::ReachBeyond(half, 3, false, hole) == 0 && WideGeometry::ReachBeyond(half, 3, true, hole) == -1);
+}
+
+/// Which pictures end the view beside the LCD.
+void covers()
+{
+    using WideGeometry::Cover;
+    constexpr int No = -1, All = 43;
+    const auto ends = [](std::vector<Cover> covers, int from, int to, int left, int right)
+    {
+        const auto lines = WideGeometry::EndsOf(covers.data(), int(covers.size()));
+        return std::all_of(lines.begin() + from, lines.begin() + to, [&](const WideGeometry::Reach& line) { return line.Left == left && line.Right == right; });
+    };
+    CHECK(ends({}, 0, 192, All, All));
+    // The page of a story, alone, in front of a black area, and not as high as the LCD.
+    CHECK(ends({{0, 192, 0, 0}}, 0, 192, 0, 0));
+    CHECK(ends({{0, 192, 0, 0}, {0, 192, All, All}}, 0, 192, All, All) && ends({{0, 192, All, All}, {0, 192, 0, 0}}, 0, 192, All, All));
+    const std::vector<Cover> film = {{24, 168, 0, 0}};
+    CHECK(ends(film, 24, 168, 0, 0) && ends(film, 0, 24, All, All) && ends(film, 168, 192, All, All));
+    // The same page in pieces, and one that only covers half of the LCD.
+    std::vector<Cover> pieces;
+    for (int y = 0; y < 192; y += 32) pieces.insert(pieces.end(), {{y, y + 32, 0, No}, {y, y + 32, No, 0}});
+    CHECK(ends(pieces, 0, 192, 0, 0) && ends({{0, 192, 5, No}}, 0, 192, 5, All) && ends({{0, 192, No, 5}}, 0, 192, All, 5));
+    // The circle at a door in Phantom Hourglass while it still touches one border: a black strip on the left, and the hole.
+    CHECK(ends({{0, 192, All, No}, {-36, 224, No, 0}}, 0, 192, All, 0));
+    // Lower down there is black below it too.
+    const std::vector<Cover> low = {{-67, 187, 6, 3}, {187, 192, All, All}};
+    CHECK(ends(low, 0, 187, 6, 3) && ends(low, 187, 192, All, All));
+    // One can look past a button, a bar, and both.
+    CHECK(ends({{160, 192, 0, No}}, 0, 192, All, All) && ends({{0, 40, 0, 0}}, 0, 192, All, All));
+    CHECK(ends({{0, 40, 0, 0}, {160, 192, 0, No}}, 0, 192, All, All));
 }
 
 struct Line
@@ -519,6 +568,7 @@ int main()
     bands();
     formats();
     flats();
+    covers();
     lines();
     boxes();
     switches();

@@ -73,8 +73,8 @@ struct FrameInfo
 {
     bool Wide = false;     ///< the frame and the 3D picture have sides
     int Bands = 0;         ///< see WideGeometry::Bands, counted
-    /// For each of the 192 lines, where the 3D picture ends. Beyond it the sides stay black.
-    const WideGeometry::Reach* Reach = nullptr;
+    /// For each of the 192 lines, how much of the sides shows the 3D picture. The rest is black.
+    const WideGeometry::Reach* Reaches = nullptr;
     bool Captured = false;
 };
 const FrameInfo& Frame();

@@ -36,15 +36,14 @@ template <typename Value> double slope(const Vertex* corners, int count, int at,
     }
     return 0;
 }
+}
 
-/// Whether a flat polygon looks the same from left to right.
-bool isPlain(const Vertex* corners, int count, u32 texture)
+bool IsPlain(const Vertex* corners, int count, u32 texture)
 {
     if (!HasTexture(texture)) return true;
     for (int i = 0; i < count; i++) for (int axis = 0; axis < 2; axis++)
         if (std::abs(slope(corners, count, i, [&](int j) { return double(corners[j].TexCoords[axis]); })) * corners[i].Position[3] >= 1) return false;
     return true;
-}
 }
 
 Kind Prepare(Vertex* corners, int count, bool perspective, u32 texture, u32& moved)
@@ -71,7 +70,7 @@ Kind Prepare(Vertex* corners, int count, bool perspective, u32 texture, u32& mov
     if (perspective && (!left || !right || low < -w - slack || high > w + slack)) return Kind::World;
     // A plain area is enough to reach one border. Many games surround a hole with four of them, for
     // a picture that closes in a circle.
-    if (!(left && right) && !((left || right) && isPlain(corners, count, texture))) return Kind::Overlay;
+    if (!(left && right) && !((left || right) && IsPlain(corners, count, texture))) return Kind::Overlay;
 
     Vertex before[10];
     std::copy(corners, corners + count, before);
@@ -80,7 +79,9 @@ Kind Prepare(Vertex* corners, int count, bool perspective, u32 texture, u32& mov
     {
         Vertex& corner = corners[i];
         const s64 x = corner.Position[0];
-        const s64 target = x <= -w + slack ? std::min(x, -edge) : x >= w - slack ? std::max(x, edge) : x;
+        // Something narrow has all corners at one border, and only the outer ones move.
+        const bool outerLeft = x <= -w + slack && x - low <= high - x, outerRight = x >= w - slack && high - x <= x - low;
+        const s64 target = outerLeft ? std::min(x, -edge) : outerRight ? std::max(x, edge) : x;
         if (target == x) continue;
 
         const double distance = double(target - x);
@@ -115,46 +116,57 @@ u32 MirrorFlags(const Vertex* corners, int count, u32 texture)
     return flags;
 }
 
-Reach GetReach(const Vertex* corners, int count)
+int ReachBeyond(const Vertex* corners, int count, bool right, const std::function<bool(int s, int t)>& solid)
 {
     const s64 w = corners[0].Position[3];
-    s64 low = 0, high = 0;
+    // Counted from the middle of the LCD towards this border.
+    const auto outwards = [&](const Vertex& corner) { return right ? s64(corner.Position[0]) : -s64(corner.Position[0]); };
+    s64 edge = outwards(corners[0]);
+    double middle[2] = {};
     for (int i = 0; i < count; i++)
     {
-        low = std::min<s64>(low, corners[i].Position[0]);
-        high = std::max<s64>(high, corners[i].Position[0]);
+        edge = std::max(edge, outwards(corners[i]));
+        for (int axis = 0; axis < 2; axis++) middle[axis] += double(corners[i].TexCoords[axis]) / count;
     }
-    const auto pixels = [&](s64 beyond) { return int(std::clamp<s64>(beyond * Lcd / 2 / w, 0, Side)); };
-    return {pixels(-low - w), pixels(high - w)};
-}
-
-bool HasSolidEdges(const Vertex* corners, int count, const std::function<bool(int s, int t)>& solid)
-{
-    double middle[2] = {};
-    for (int i = 0; i < count; i++) for (int axis = 0; axis < 2; axis++) middle[axis] += double(corners[i].TexCoords[axis]) / count;
+    if (edge < w - w / 64) return -1;
 
     constexpr int Steps = 16;
     int points = 0, found = 0;
-    const s32 w = corners[0].Position[3];
     for (int i = 0; i < count; i++)
     {
         const Vertex &a = corners[i], &b = corners[(i + 1) % count];
-        // Only the edges that go up or down at a border of the LCD or beyond.
-        const bool left = a.Position[0] < 0 && b.Position[0] < 0, right = a.Position[0] > 0 && b.Position[0] > 0;
-        if (!(left || right) || std::abs(a.Position[0] - b.Position[0]) > w / 64) continue;
+        if (std::min(outwards(a), outwards(b)) < edge - w / 64) continue; // not the outer edge
         for (int step = 0; step < Steps; step++)
         {
             int at[2];
             for (int axis = 0; axis < 2; axis++)
             {
-                const double edge = a.TexCoords[axis] + (b.TexCoords[axis] - a.TexCoords[axis]) * (step + .5) / Steps;
-                at[axis] = int(std::floor(edge + (middle[axis] - edge) / 64)); // a little inside
+                const double place = a.TexCoords[axis] + (b.TexCoords[axis] - a.TexCoords[axis]) * (step + .5) / Steps;
+                at[axis] = int(std::floor(place + (middle[axis] - place) / 64)); // a little inside
             }
             points++;
             found += solid(at[0], at[1]);
         }
     }
-    return points > 0 && found * 2 >= points;
+    if (points == 0 || found * 2 < points) return -1;
+    return int(std::clamp<s64>((edge - w) * Lcd / 2 / w, 0, Side));
+}
+
+std::array<Reach, 192> EndsOf(const Cover* covers, int count)
+{
+    std::array<Reach, 192> hidden, ends;
+    hidden.fill({-1, -1});
+    for (int i = 0; i < count; i++) for (int y = std::max(covers[i].Top, 0); y < std::min(covers[i].Bottom, 192); y++)
+        hidden[y] = {std::max(hidden[y].Left, covers[i].Left), std::max(hidden[y].Right, covers[i].Right)};
+
+    constexpr int Enough = 128; // lines
+    for (int Reach::* side : {&Reach::Left, &Reach::Right})
+    {
+        if (std::count_if(hidden.begin(), hidden.end(), [&](const Reach& line) { return line.*side >= 0; }) < Enough) continue;
+        for (int y = 0; y < 192; y++)
+            if (hidden[y].*side >= 0) ends[y].*side = hidden[y].*side;
+    }
+    return ends;
 }
 
 // FinalColor has no meaning before a polygon is finished, so it can carry the exact X over the cut.
