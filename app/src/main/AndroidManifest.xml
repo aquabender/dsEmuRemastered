@@ -72,7 +72,7 @@
             </intent-filter>
         </activity>
         <receiver
-            android:name=".ui.emulator.PlaceReceiver"
+            android:name=".ui.emulator.SavingReceiver"
             android:exported="false" />
         <activity
             android:name=".ui.dsiwaremanager.DSiWareManagerActivity"

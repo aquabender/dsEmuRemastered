@@ -59,6 +59,9 @@ interface EmulatorManager {
 
     suspend fun saveState(saveStateFileUri: Uri): Boolean
 
+    /** Writes the save files now. Android can end the app before the emulator does it by itself. */
+    suspend fun writeSaveFiles()
+
     suspend fun loadState(saveStateFileUri: Uri): Boolean
 
     suspend fun takeScreenshot(): Boolean

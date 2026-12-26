@@ -231,6 +231,10 @@ class AndroidEmulatorManager(
         MelonEmulator.saveState(saveStateFileUri)
     }
 
+    override suspend fun writeSaveFiles() = withContext(Dispatchers.IO) {
+        MelonEmulator.writeSaveFiles()
+    }
+
     override suspend fun loadState(saveStateFileUri: Uri): Boolean = withContext(Dispatchers.IO) {
         MelonEmulator.loadState(saveStateFileUri)
     }

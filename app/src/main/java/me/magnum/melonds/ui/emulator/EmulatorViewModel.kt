@@ -261,11 +261,11 @@ class EmulatorViewModel @Inject constructor(
         private val launchLock = Mutex()
         private var launched: EmulatorViewModel? = null
 
-        /** The last change of a place. It can still be going on. */
-        private var placeChange: Job? = null
+        /** What was saved last. That can still be going on. */
+        private var saving: Job? = null
 
         /** Not forever, because the storage could hang. */
-        suspend fun waitForPlace() = withTimeoutOrNull(5.seconds) { placeChange?.join() }
+        suspend fun waitForSaving() = withTimeoutOrNull(5.seconds) { saving?.join() }
     }
 
     /** Waits until the activity before has saved and stopped its game. */
@@ -373,22 +373,35 @@ class EmulatorViewModel @Inject constructor(
         return answer.await().also { _emulatorState.value = EmulatorState.LoadingRom }
     }
 
-    /** From now on Android can end the app at any time. True if a place is being saved. */
-    fun onLeftScreen(): Boolean = runningRom?.let(::keepPlace) != null
+    /** From now on Android can end the app at any time. True if something is being saved. */
+    fun onLeftScreen(): Boolean {
+        if (!_emulatorState.value.isRunning()) return false
+        save(runningRom)
+        return true
+    }
 
     /** Saves the place and stops the game. From the first line on nothing can open the menu any more. */
     private suspend fun endGame() {
         val state = _emulatorState.value
         _emulatorState.value = EmulatorState.Stopping
         if (state.isRunning()) emulatorManager.pauseEmulator()
-        if (state is EmulatorState.RunningRom) keepPlace(state.rom)
-        placeChange?.join()
+        if (state is EmulatorState.RunningRom) save(state.rom)
+        saving?.join()
         emulatorManager.stopEmulator()
     }
 
-    private fun keepPlace(rom: Rom): Job? = if (!canContinue(rom)) null else changePlace {
-        // The picture takes one more frame. The state comes after it, so that it agrees with the save file.
-        val picture = takePicture()
+    /** Saves the place in [rom], and before that what the game itself has saved. */
+    private fun save(rom: Rom?) {
+        val place = rom?.takeIf(::canContinue)
+        saveInOrder {
+            // The picture takes one more frame. The files come after it, so that they agree with each other.
+            val picture = if (place != null) takePicture() else null
+            onDisk { emulatorManager.writeSaveFiles() }
+            if (place != null) savePlace(place, picture)
+        }
+    }
+
+    private suspend fun savePlace(rom: Rom, picture: Bitmap?) {
         val slot = SaveStateSlot(SaveStateSlot.LEFT_OFF_SLOT, true, null, null)
         val saved = onDisk { emulatorManager.saveState(saveStatesRepository.getRomSaveStateUri(rom, slot)) }
         if (saved == true) {
@@ -404,22 +417,24 @@ class EmulatorViewModel @Inject constructor(
         }
     }
 
-    private fun forgetPlace(rom: Rom): Job? = if (!canContinue(rom)) null else changePlace {
-        onDisk { saveStatesRepository.deleteRomSaveState(rom, saveStatesRepository.getRomLeftOffSlot(rom)) }
+    private fun forgetPlace(rom: Rom) {
+        if (canContinue(rom)) saveInOrder {
+            onDisk { saveStatesRepository.deleteRomSaveState(rom, saveStatesRepository.getRomLeftOffSlot(rom)) }
+        }
     }
 
-    private val placeScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val savingScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     /**
-     * One change follows the other, and each runs to its end, even if Android closes the activity in the meantime.
+     * One [work] follows the other, and each runs to its end, even if Android closes the activity in the meantime.
      * None may need the main thread, because that waits for them in [onCleared].
      */
-    private fun changePlace(change: suspend () -> Unit): Job {
-        val before = placeChange
-        return placeScope.launch {
+    private fun saveInOrder(work: suspend () -> Unit) {
+        val before = saving
+        saving = savingScope.launch {
             before?.join()
-            change()
-        }.also { placeChange = it }
+            work()
+        }
     }
 
     /** The user chooses the folder of the states, so much can go wrong there. A game has to start and end all the same. */
@@ -1282,7 +1297,7 @@ class EmulatorViewModel @Inject constructor(
         super.onCleared()
         sessionCoroutineScope.cancel()
         // Android can also close an activity whose game has only been paused.
-        runBlocking { waitForPlace() }
+        runBlocking { waitForSaving() }
         emulatorManager.stopEmulator()
         emulatorManager.cleanEmulator()
         if (launched === this) launched = null

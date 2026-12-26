@@ -1,8 +1,9 @@
 """Leaves a game in every way there is and checks how it goes on at the next start.
 
-Usage: python -B tools/states/resume_test.py <adb serial of a simulator> [leave] [save] [broken] [timing] [launcher]
+Usage: python -B tools/states/resume_test.py <adb serial of a simulator> [leave] [save] [write] [broken] [timing] [launcher]
 Needs ANDROID_HOME, the debug app and one display of 1920x1080 (adb shell wm size 1920x1080).
-It plays Prism Gallery and Prism Isle and replaces their states and save files, so it refuses to run on a real device.
+It plays three scenes, which `python tools/panel-test/build.py` builds with --gallery, --isle and --off. It replaces their
+states and save files, so it refuses to run on a real device.
 Every part takes about a minute.
 """
 import re
@@ -210,8 +211,25 @@ def save_file():
     palette()
     check('and the game is not frozen', shows('gold'))
     check('the save file is the one from back then', until(lambda: save() == 'B'), save())
+
+
+def write():
+    fresh()
+    write_save('B')
+    start()
+    shows('teal')
     palette()
-    palette()
+    stop()
+
+    # By itself, the core writes a save file one or two seconds after a change. Here the app is gone by then.
+    write_save('C')
+    start()
+    until(lambda: Screen().has('CONTINUE'))
+    left, top, right, bottom = Screen().place('CONTINUE')
+    shell(f'input tap {(left + right) // 2} {(top + bottom) // 2}; sleep .5; input keyevent {HOME}; sleep .4; am force-stop {APP}')
+    check('leaving the app writes the save file, too', save() == 'B', save())
+    start()
+    check('so the next start has no reason to ask', shows('crimson'))
     stop()
 
     write_save('')
@@ -367,7 +385,7 @@ def main():
         adb('push', str(ROOT / f'tools/panel-test/{game}.nds'), f'{FOLDER}/{game}.nds')
     shell(f"am force-stop {APP}; run-as {APP} sh -c 'echo \"<map></map>\" > shared_prefs/game_profiles.xml'")
     menu_test.write('thor_dual', '<boolean name="enabled" value="true" /><boolean name="oled" value="false" />')
-    parts = {'leave': leave, 'save': save_file, 'broken': broken, 'timing': timing, 'launcher': launcher}
+    parts = {'leave': leave, 'save': save_file, 'write': write, 'broken': broken, 'timing': timing, 'launcher': launcher}
     for name in sys.argv[2:] or parts:
         shell('logcat -c')
         parts[name]()

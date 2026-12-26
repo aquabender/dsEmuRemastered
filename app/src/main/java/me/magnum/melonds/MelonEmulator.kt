@@ -121,6 +121,9 @@ object MelonEmulator {
 
     private external fun saveStateInternal(path: String): Boolean
 
+    /** Writes the save files of a paused game now. They usually follow two seconds after the game has saved. */
+    external fun writeSaveFiles()
+
     fun loadState(path: Uri): Boolean {
         return loadStateInternal(path.toString())
     }

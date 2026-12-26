@@ -1226,7 +1226,7 @@ class EmulatorActivity : AppCompatActivity() {
         enableScreenTimeOut()
         choreographerFrameRenderer.stopRendering()
         viewModel.pauseEmulator(false)
-        if (viewModel.onLeftScreen()) PlaceReceiver.keepAppAlive(this)
+        if (viewModel.onLeftScreen()) SavingReceiver.keepAppAlive(this)
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {

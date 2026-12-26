@@ -5,6 +5,7 @@
 #include <sstream>
 #include <stdlib.h>
 #include <pthread.h>
+#include <array>
 #include <atomic>
 #include <future>
 #include <memory>
@@ -38,6 +39,16 @@ static_assert(SAVESTATE_MAJOR == 13 && SAVESTATE_MINOR == 0, "StateFit.cpp reads
 
 // The core's own, without a declaration in its headers.
 namespace MelonDSAndroid { extern std::shared_ptr<MelonInstance> instance; }
+
+// The instance keeps the managers of its save files private. An explicit instantiation may name them all the same.
+std::array<SaveManager*, 3> saveFilesOf(MelonDSAndroid::MelonInstance& instance);
+template <auto Nds, auto Gba, auto Firmware> struct SaveFiles {
+    friend std::array<SaveManager*, 3> saveFilesOf(MelonDSAndroid::MelonInstance& instance) {
+        return { (instance.*Nds).get(), (instance.*Gba).get(), (instance.*Firmware).get() };
+    }
+};
+template struct SaveFiles<&MelonDSAndroid::MelonInstance::ndsSave, &MelonDSAndroid::MelonInstance::gbaSave,
+        &MelonDSAndroid::MelonInstance::firmwareSave>;
 
 enum GbaSlotType {
     NONE = 0,
@@ -555,6 +566,20 @@ Java_me_magnum_melonds_MelonEmulator_loadStateInternal(JNIEnv* env, jobject thiz
     const std::string file = toString(env, path);
     awaitPause();
     return loadState(file);
+}
+
+/// The core writes a save file two seconds after the game has saved. This writes it now.
+JNIEXPORT void JNICALL
+Java_me_magnum_melonds_MelonEmulator_writeSaveFiles(JNIEnv* env, jobject thiz)
+{
+    awaitPause();
+    std::lock_guard<std::mutex> lock(frameMutex);
+    if (MelonDSAndroid::instance == nullptr) return;
+    for (SaveManager* file : saveFilesOf(*MelonDSAndroid::instance)) {
+        if (file == nullptr || file->GetPath().empty()) continue;
+        file->CheckFlush();
+        file->FlushSecondaryBuffer();
+    }
 }
 
 /// Compares a state with the game that is loaded and has not started yet. See StateFit.h for the results.
