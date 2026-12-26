@@ -2,6 +2,7 @@ package me.magnum.melonds.domain.services
 
 import android.net.Uri
 import kotlinx.coroutines.flow.Flow
+import me.magnum.melonds.MelonEmulator
 import me.magnum.melonds.domain.model.Cheat
 import me.magnum.melonds.domain.model.ConsoleType
 import me.magnum.melonds.domain.model.emulator.EmulatorEvent
@@ -13,12 +14,23 @@ import me.magnum.melonds.domain.model.rom.Rom
 import me.magnum.melonds.profiles.GraphicsChoice
 import me.magnum.melonds.ui.emulator.rewind.model.RewindSaveState
 import me.magnum.melonds.ui.emulator.rewind.model.RewindWindow
+import java.util.Date
 
 interface EmulatorManager {
 
     val emulatorEvents: Flow<EmulatorEvent>
 
+    /** Puts the game and its save file into the emulator. [startRom] has to follow. */
     suspend fun loadRom(rom: Rom, cheats: List<Cheat>): RomLaunchResult
+
+    /** What a state has to do with the game that [loadRom] has just loaded. */
+    suspend fun compareState(saveStateFileUri: Uri): MelonEmulator.StateFit
+
+    /** When the save file of [rom] was last written, or null if there is nothing in it. */
+    suspend fun getSaveFileDate(rom: Rom): Date?
+
+    /** With a state the game goes on from there. False if that failed, and it starts from the beginning. */
+    suspend fun startRom(saveStateFileUri: Uri?): Boolean
 
     suspend fun loadFirmware(consoleType: ConsoleType): FirmwareLaunchResult
 
@@ -51,6 +63,7 @@ interface EmulatorManager {
 
     suspend fun takeScreenshot(): Boolean
 
+    /** Does nothing if there is no game. */
     fun stopEmulator()
 
     fun cleanEmulator()

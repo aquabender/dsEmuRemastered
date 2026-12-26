@@ -22,6 +22,7 @@ DIGEST = hashlib.sha256(ROM.read_bytes()).hexdigest()
 ADB = str(Path(os.environ['ANDROID_HOME'], 'platform-tools/adb'))
 APP = 'io.github.aquabender.twinleaf.dev'
 FOLDER = '/storage/emulated/0/Download/DS'
+SAVES = f'/storage/emulated/0/Android/data/{APP}/files/saves'
 TABS = ['Games', 'States', 'Display', 'Graphics', 'Sound', 'Controls', 'Cheats', 'Packs', 'System']
 UP, DOWN, LEFT, RIGHT, A, B, L1, R1, L3, VIEW = 19, 20, 21, 22, 96, 97, 102, 103, 106, 100
 passed = failed = 0
@@ -127,7 +128,8 @@ def until(done, seconds=8):
 
 
 def play(panels, values=None):
-    shell(f'am force-stop {APP}')
+    # Without the place where the scene was left, it starts from the beginning.
+    shell(f'am force-stop {APP}; rm -f {SAVES}/Isle.ml9')
     write('thor_dual', '<boolean name="enabled" value="true" /><boolean name="oled" value="false" />' + panels)
     text = json.dumps({'version': 2, 'game': {'code': 'TLIE', 'region': 'E', 'revision': 0, 'sha256': DIGEST}, 'values': values or {}})
     write('game_profiles', f'<string name="{DIGEST}">{html.escape(text)}</string>' if values else '')
@@ -142,7 +144,7 @@ def has_sound():
 
 
 def games_and_states():
-    shell(f'rm -f /storage/emulated/0/Android/data/{APP}/files/saves/Isle.ml*')
+    shell(f'rm -f {SAVES}/Isle.ml*')
     play('')
     title = range(960, 1320, 3), range(200, 270, 3)  # names the view of the scene, on the top screen
     before = Capture().area(*title)

@@ -22,10 +22,10 @@ class FileSystemSaveStatesRepository(
         val saveStateDirectoryDocument = getSaveStateDirectoryDocument(rom) ?: return emptyList()
         val romFileName = getRomFileNameWithoutExtension(rom) ?: return emptyList()
 
-        val saveStateSlots = Array(9) {
+        val saveStateSlots = Array(SaveStateSlot.LEFT_OFF_SLOT + 1) {
             SaveStateSlot(it, false, null, null)
         }
-        val fileNameRegex = "${Regex.escape(romFileName)}\\.ml[0-8]".toRegex()
+        val fileNameRegex = "${Regex.escape(romFileName)}\\.ml[0-9]".toRegex()
         saveStateDirectoryDocument.listFiles().forEach {
             val fileName = it.name
             if (fileName?.matches(fileNameRegex) == true) {
@@ -39,11 +39,13 @@ class FileSystemSaveStatesRepository(
         return saveStateSlots.toList()
     }
 
-    override fun getRomQuickSaveStateSlot(rom: Rom): SaveStateSlot {
-        val quickSaveStateDocument = getRomQuickSaveStateDocument(rom)
-        val saveStateExists = quickSaveStateDocument != null
-        val lastModified = quickSaveStateDocument?.let { Date(it.lastModified()) }
-        val slot = SaveStateSlot(SaveStateSlot.QUICK_SAVE_SLOT, saveStateExists, lastModified, null)
+    override fun getRomQuickSaveStateSlot(rom: Rom) = getRomSlot(rom, SaveStateSlot.QUICK_SAVE_SLOT)
+
+    override fun getRomLeftOffSlot(rom: Rom) = getRomSlot(rom, SaveStateSlot.LEFT_OFF_SLOT)
+
+    private fun getRomSlot(rom: Rom, number: Int): SaveStateSlot {
+        val document = getRomSaveStateDocument(rom, number)
+        val slot = SaveStateSlot(number, document != null, document?.let { Date(it.lastModified()) }, null)
         val screenshotUri = saveStateScreenshotProvider.getRomSaveStateScreenshotUri(rom, slot)
         return slot.copy(screenshot = screenshotUri)
     }
@@ -87,12 +89,11 @@ class FileSystemSaveStatesRepository(
         saveStateScreenshotProvider.deleteRomSaveStateScreenshot(rom, saveState)
     }
 
-    private fun getRomQuickSaveStateDocument(rom: Rom): DocumentFile? {
+    private fun getRomSaveStateDocument(rom: Rom, slot: Int): DocumentFile? {
         val saveStateDirectoryDocument = getSaveStateDirectoryDocument(rom) ?: return null
         val romFileName = getRomFileNameWithoutExtension(rom) ?: return null
 
-        val quickSaveStateFileName = "$romFileName.ml0"
-        return saveStateDirectoryDocument.findFile(quickSaveStateFileName)
+        return saveStateDirectoryDocument.findFile("$romFileName.ml$slot")
     }
 
     private fun getSaveStateDirectoryDocument(rom: Rom): DocumentFile? {

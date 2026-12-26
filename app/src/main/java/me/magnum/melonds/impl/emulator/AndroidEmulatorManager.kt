@@ -32,6 +32,8 @@ import me.magnum.melonds.domain.services.EmulatorManager
 import me.magnum.melonds.impl.camera.DSiCameraSourceMultiplexer
 import me.magnum.melonds.ui.emulator.rewind.model.RewindSaveState
 import me.magnum.melonds.ui.emulator.rewind.model.RewindWindow
+import java.util.Date
+import java.util.concurrent.atomic.AtomicBoolean
 
 class AndroidEmulatorManager(
     private val context: Context,
@@ -47,6 +49,9 @@ class AndroidEmulatorManager(
     override val emulatorEvents: Flow<EmulatorEvent> = _emulatorEvents.asSharedFlow()
 
     private val achievementsSharedFlow = MutableSharedFlow<RAEvent>(replay = 0, extraBufferCapacity = Int.MAX_VALUE)
+
+    /** Whether the emulator holds a game or the system menu, which has to be stopped exactly once. */
+    private val isLoaded = AtomicBoolean()
 
     private val messageQueue = EmulatorMessageQueue { type, data ->
         when (type) {
@@ -119,13 +124,27 @@ class AndroidEmulatorManager(
                 MelonEmulator.stopEmulation()
                 RomLaunchResult.LaunchFailed(loadResult)
             } else {
+                isLoaded.set(true)
                 messageQueue.start()
                 MelonEmulator.setupCheats(cheats.toTypedArray())
-                MelonEmulator.startEmulation()
+                // The app can have been closed in the meantime. Then nobody else would stop the game.
+                if (!isActive) stopEmulator()
 
                 RomLaunchResult.LaunchSuccessful(loadResult != MelonEmulator.LoadResult.SUCCESS_GBA_FAILED)
             }
         }
+    }
+
+    override suspend fun compareState(saveStateFileUri: Uri) = withContext(Dispatchers.IO) {
+        MelonEmulator.compareState(saveStateFileUri)
+    }
+
+    override suspend fun getSaveFileDate(rom: Rom): Date? = withContext(Dispatchers.IO) {
+        runCatching { sramProvider.getSramDate(rom) }.getOrNull()
+    }
+
+    override suspend fun startRom(saveStateFileUri: Uri?): Boolean = withContext(Dispatchers.IO) {
+        MelonEmulator.startEmulation(saveStateFileUri)
     }
 
     override suspend fun loadFirmware(consoleType: ConsoleType): FirmwareLaunchResult {
@@ -137,8 +156,10 @@ class AndroidEmulatorManager(
                 MelonEmulator.stopEmulation()
                 FirmwareLaunchResult.LaunchFailed(result)
             } else {
+                isLoaded.set(true)
                 messageQueue.start()
-                MelonEmulator.startEmulation()
+                MelonEmulator.startEmulation(null)
+                if (!isActive) stopEmulator()
                 FirmwareLaunchResult.LaunchSuccessful
             }
         }
@@ -219,6 +240,7 @@ class AndroidEmulatorManager(
     }
 
     override fun stopEmulator() {
+        if (!isLoaded.getAndSet(false)) return
         MelonEmulator.stopEmulation()
         cameraManager.stopCurrentCameraSource()
         messageQueue.stop()

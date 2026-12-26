@@ -5,6 +5,7 @@ import android.content.Intent
 import android.content.res.Configuration
 import android.hardware.display.DisplayManager
 import android.hardware.input.InputManager
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.view.Display
@@ -105,6 +106,7 @@ import me.magnum.melonds.ui.emulator.ui.AchievementUpdatesUi
 import me.magnum.melonds.ui.emulator.ui.PendingSubmissionsDialog
 import me.magnum.melonds.ui.layouteditor.model.LayoutTarget
 import me.magnum.melonds.ui.theme.MelonTheme
+import java.text.DateFormat
 import javax.inject.Inject
 
 @AndroidEntryPoint
@@ -491,6 +493,8 @@ class EmulatorActivity : AppCompatActivity() {
                     val (message, duration) = when (it) {
                         ToastEvent.GbaLoadFailed -> R.string.error_load_gba_rom to Toast.LENGTH_SHORT
                         ToastEvent.PackNotInstalled -> R.string.hd_pack_not_installed to Toast.LENGTH_LONG
+                        ToastEvent.Continued -> R.string.continued_where_left_off to Toast.LENGTH_SHORT
+                        ToastEvent.CouldNotContinue -> R.string.could_not_continue to Toast.LENGTH_LONG
                         ToastEvent.QuickSaveSuccessful -> R.string.saved to Toast.LENGTH_SHORT
                         ToastEvent.QuickLoadSuccessful -> R.string.loaded to Toast.LENGTH_SHORT
                         ToastEvent.RewindNotEnabled -> R.string.rewind_not_enabled to Toast.LENGTH_SHORT
@@ -567,6 +571,11 @@ class EmulatorActivity : AppCompatActivity() {
                         }
                         EmulatorState.LoadingFirmware,
                         EmulatorState.LoadingRom -> showLoadingState()
+                        is EmulatorState.SaveFileChanged -> {
+                            showLoadingState()
+                            showSaveFileChangedDialog(it)
+                        }
+                        EmulatorState.Stopping -> { /* The last picture stays until the activity closes */ }
                         is EmulatorState.RunningRom,
                         is EmulatorState.RunningFirmware -> {
                             setupSustainedPerformanceMode()
@@ -632,6 +641,7 @@ class EmulatorActivity : AppCompatActivity() {
             lifecycle.repeatOnLifecycle(Lifecycle.State.CREATED) {
                 appForegroundStateObserver.onAppMovedToBackgroundEvent.collect {
                     detachPeer()
+                    viewModel.onAppLeftScreen()
                 }
             }
         }
@@ -1123,6 +1133,31 @@ class EmulatorActivity : AppCompatActivity() {
                 finish()
             }
             .show()
+    }
+
+    private fun showSaveFileChangedDialog(question: EmulatorState.SaveFileChanged) {
+        val format = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT)
+        val left = question.left?.let(format::format) ?: "?"
+        val message = if (question.saved == null) {
+            getString(R.string.save_file_missing_message, left)
+        } else {
+            getString(R.string.save_file_changed_message, left, format.format(question.saved))
+        }
+        activeOverlays.addActiveOverlay(EmulatorOverlay.SAVE_FILE_CHANGED_DIALOG)
+        AlertDialog.Builder(this)
+            .setTitle(R.string.save_file_changed)
+            .setMessage(message)
+            .setPositiveButton(R.string.use_save_file) { _, _ -> question.answer(false) }
+            .setNegativeButton(R.string.continue_game) { _, _ -> question.answer(true) }
+            .setOnCancelListener { question.answer(null) }
+            .setOnDismissListener { activeOverlays.removeActiveOverlay(EmulatorOverlay.SAVE_FILE_CHANGED_DIALOG) }
+            .show()
+            .apply { setCanceledOnTouchOutside(false) }
+            .getButton(AlertDialog.BUTTON_POSITIVE).apply {
+                // A pad starts on the answer that replaces nothing.
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) isFocusedByDefault = true
+                requestFocus()
+            }
     }
 
     private fun showRomNotFoundDialog(romPath: String) {

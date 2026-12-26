@@ -21,6 +21,13 @@
             android:entryValues="@array/fast_forward_speed_multiplier_values"
             android:defaultValue="-1" />
 
+    <SwitchPreference
+            android:key="continue_where_left_off"
+            android:title="@string/continue_where_left_off"
+            android:summary="@string/continue_where_left_off_summary"
+            app:iconSpaceReserved="false"
+            android:defaultValue="true" />
+
     <com.smp.masterswitchpreference.MasterSwitchPreference
             android:key="enable_rewind"
             android:title="@string/rewind"

@@ -16,6 +16,27 @@ sealed class LaunchArgs {
     data class RomPath(val path: String) : LaunchArgs()
     data class Firmware(val consoleType: ConsoleType) : LaunchArgs()
 
+    /** Android can end the app while it is in the background. What comes back later is what [fromSavedStateHandle] finds. */
+    fun store(savedStateHandle: SavedStateHandle) {
+        listOf(
+            EmulatorActivity.KEY_BOOT_FIRMWARE_ONLY,
+            EmulatorActivity.KEY_BOOT_FIRMWARE_CONSOLE,
+            EmulatorActivity.KEY_ROM,
+            EmulatorActivity.KEY_URI,
+            EmulatorActivity.KEY_PATH,
+        ).forEach { savedStateHandle.remove<Any>(it) }
+
+        when (this) {
+            is RomObject -> savedStateHandle[EmulatorActivity.KEY_ROM] = RomParcelable(rom)
+            is RomUri -> savedStateHandle[EmulatorActivity.KEY_URI] = uri
+            is RomPath -> savedStateHandle[EmulatorActivity.KEY_PATH] = path
+            is Firmware -> {
+                savedStateHandle[EmulatorActivity.KEY_BOOT_FIRMWARE_ONLY] = true
+                savedStateHandle[EmulatorActivity.KEY_BOOT_FIRMWARE_CONSOLE] = consoleType.ordinal
+            }
+        }
+    }
+
     companion object {
         fun fromSavedStateHandle(savedStateHandle: SavedStateHandle): LaunchArgs? {
             return if (savedStateHandle.get<Boolean>(EmulatorActivity.KEY_BOOT_FIRMWARE_ONLY) == true) {

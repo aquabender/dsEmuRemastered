@@ -127,6 +127,7 @@ add_library(
         src/main/cpp/MelonDSAndroidCameraHandler.cpp
         src/main/cpp/RetroAchievementsMapper.cpp
         src/main/cpp/RomIconBuilder.cpp
+        src/main/cpp/StateFit.cpp
         src/main/cpp/performancehint/NdkPerformanceHintManager.cpp
         src/main/cpp/performancehint/JniPerformanceHintManager.cpp
         src/main/cpp/performancehint/PerformanceHintManagerFactory.cpp

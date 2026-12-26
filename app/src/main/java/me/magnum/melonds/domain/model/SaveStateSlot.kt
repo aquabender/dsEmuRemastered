@@ -7,5 +7,8 @@ data class SaveStateSlot(val slot: Int, val exists: Boolean, val lastUsedDate: D
 
     companion object {
         const val QUICK_SAVE_SLOT = 0
+
+        /** Where the game was left the last time. The app fills this one by itself. */
+        const val LEFT_OFF_SLOT = 9
     }
 }

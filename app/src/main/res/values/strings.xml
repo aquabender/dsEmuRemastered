@@ -620,5 +620,14 @@
         <item>Fit right</item>
     </string-array>
     <string name="hd_pack_not_installed">This game\'s HD pack is not installed</string>
+    <string name="continue_where_left_off">Continue where you left off</string>
+    <string name="continue_where_left_off_summary">At the next start of a game. To start over, press Reset in the game\'s menu.</string>
+    <string name="continued_where_left_off">Continued where you left off</string>
+    <string name="could_not_continue">This game could not continue where you left off</string>
+    <string name="save_file_changed">The save file has changed</string>
+    <string name="save_file_changed_message">You left this game on %1$s. Since then its save file has changed. It is from %2$s now.\n\nUse save file: The game starts from the beginning with this save file.\n\nContinue: The game goes on where you left off. The save file is replaced with the one from back then.</string>
+    <string name="save_file_missing_message">You left this game on %1$s. Now its save file is missing or empty.\n\nUse save file: The game starts from the beginning, without a save.\n\nContinue: The game goes on where you left off. That brings back the save file from back then.</string>
+    <string name="use_save_file">Use save file</string>
+    <string name="continue_game">Continue</string>
     <string name="nothing_to_rewind">There is no moment to go back to yet</string>
 </resources>

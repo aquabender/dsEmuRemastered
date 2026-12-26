@@ -185,6 +185,15 @@ class SharedPreferencesSettingsRepository(
         return preferences.getBoolean("enable_rewind", false)
     }
 
+    override fun isContinueWhereLeftOffEnabled(): Boolean {
+        return preferences.getBoolean("continue_where_left_off", true)
+    }
+
+    override var continuingRom: Uri?
+        get() = preferences.getString("continuing_rom", null)?.toUri()
+        // This has to be on the disk before the game starts.
+        set(value) = preferences.edit(commit = true) { putString("continuing_rom", value?.toString()) }
+
     override fun isSustainedPerformanceModeEnabled(): Boolean {
         return preferences.getBoolean("enable_sustained_performance", false)
     }

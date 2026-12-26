@@ -79,7 +79,8 @@ def main():
     profile = json.dumps({'version': 2, 'game': {'code': 'TLIE', 'region': 'E', 'revision': 0, 'sha256': digest},
                           'values': {'scale3d': 4, 'widescreen': 3, 'layout': 1}})
     adb('push', str(ROM), f'{FOLDER}/Isle.nds')
-    shell(f'am force-stop {APP}')
+    # Without the place where the scene was left, it starts from the beginning.
+    shell(f'am force-stop {APP}; rm -f /storage/emulated/0/Android/data/{APP}/files/saves/Isle.ml9')
     shell(f"run-as {APP} sh -c 'cat > shared_prefs/game_profiles.xml'",
           input=f'<map><string name="{digest}">{profile.replace(chr(34), "&quot;")}</string></map>')
     shell(f'am start -W -a {APP}.LAUNCH_ROM -n {APP}/me.magnum.melonds.ui.emulator.EmulatorActivity --es PATH {FOLDER}/Isle.nds')

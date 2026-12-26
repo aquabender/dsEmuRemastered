@@ -93,7 +93,12 @@ object MelonEmulator {
 
     private external fun bootFirmwareInternal(): Int
 
-	external fun startEmulation()
+    /** With a [state] the game goes on from there. False if that failed, and it starts from the beginning. */
+    fun startEmulation(state: Uri?): Boolean {
+        return startEmulationInternal(state?.toString())
+    }
+
+    private external fun startEmulationInternal(state: String?): Boolean
 
     external fun presentFrame(deadlineNs: Long, frameRenderCallback: FrameRenderCallback)
 
@@ -121,6 +126,21 @@ object MelonEmulator {
     }
 
     private external fun loadStateInternal(path: String): Boolean
+
+    enum class StateFit {
+        /** Damaged, or from another game, console, GBA slot or version of the core. */
+        NONE,
+        SAME_SAVE,
+        /** Loading it would replace what is in the save file. */
+        OTHER_SAVE,
+    }
+
+    /** Compares a state with a game that is loaded and has not started yet. */
+    fun compareState(path: Uri): StateFit {
+        return StateFit.entries[compareStateInternal(path.toString())]
+    }
+
+    private external fun compareStateInternal(path: String): Int
 
     external fun loadRewindState(rewindSaveState: RewindSaveState): Boolean
 

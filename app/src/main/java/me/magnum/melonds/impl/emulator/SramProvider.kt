@@ -4,11 +4,19 @@ import android.net.Uri
 import me.magnum.melonds.common.uridelegates.UriHandler
 import me.magnum.melonds.domain.model.rom.Rom
 import me.magnum.melonds.domain.repositories.SettingsRepository
+import java.util.Date
 
 class SramProvider(
     private val settingsRepository: SettingsRepository,
     private val uriHandler: UriHandler,
 ) {
+
+    /** When the save file was last written, or null if there is nothing in it. */
+    @Throws(SramLoadException::class)
+    fun getSramDate(rom: Rom): Date? {
+        val document = uriHandler.getUriDocument(getSramForRom(rom))
+        return document?.takeIf { it.length() > 0 }?.let { Date(it.lastModified()) }
+    }
 
     @Throws(SramLoadException::class)
     fun getSramForRom(rom: Rom): Uri {

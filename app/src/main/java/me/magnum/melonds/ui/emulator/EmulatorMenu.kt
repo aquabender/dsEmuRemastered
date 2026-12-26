@@ -246,7 +246,8 @@ internal class EmulatorMenu(private val activity: EmulatorActivity) {
             action("Rewind", "Pick a moment from the last ${rewindSeconds()} seconds",
                 Press("Open") { activity.closeMenu(model::onOpenRewind) })
         }
-        for (group in slots.chunked(if (wide) 2 else 1)) {
+        // The place where the game was left comes last, if there is one.
+        for (group in slots.filter { it.exists || it.slot != SaveStateSlot.LEFT_OFF_SLOT }.chunked(if (wide) 2 else 1)) {
             val line = ui.row()
             val stops = group.flatMap { slot ->
                 val (view, stops) = stateCard(slot)
@@ -263,13 +264,13 @@ internal class EmulatorMenu(private val activity: EmulatorActivity) {
             if (slot.exists && model.canLoadStates) Press("Load", primary = true) {
                 activity.closeMenu { model.loadStateFromSlot(slot) }
             } else null,
-            Press("Save", question = if (slot.exists) "Replace this state?" else null) {
+            if (slot.slot != SaveStateSlot.LEFT_OFF_SLOT) Press("Save", question = if (slot.exists) "Replace this state?" else null) {
                 scope.launch {
                     model.saveStateToSlot(slot)
                     pictures.remove(slot.slot)
                     loadSlots()
                 }
-            },
+            } else null,
             if (slot.exists) Press("", R.drawable.menu_delete, question = "Delete this state?") {
                 scope.launch {
                     runCatching { model.deleteSaveState(slot) }
@@ -277,7 +278,11 @@ internal class EmulatorMenu(private val activity: EmulatorActivity) {
                 }
             } else null,
         )
-        val name = if (slot.slot == SaveStateSlot.QUICK_SAVE_SLOT) "Quick save" else "Slot ${slot.slot}"
+        val name = when (slot.slot) {
+            SaveStateSlot.QUICK_SAVE_SLOT -> "Quick save"
+            SaveStateSlot.LEFT_OFF_SLOT -> "Where you left off"
+            else -> "Slot ${slot.slot}"
+        }
         val date = slot.lastUsedDate?.let { DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(it) }
         val words = words(name, date ?: "Empty")
         val buttons = presses.map { press ->
@@ -558,6 +563,8 @@ internal class EmulatorMenu(private val activity: EmulatorActivity) {
     private fun PageBuilder.system() {
         setting("Fast forward", null, "fast_forward_speed_multiplier", "-1",
             "1.5" to "1.5×", "2" to "2×", "3" to "3×", "4" to "4×", "8" to "8×", "-1" to "Max")
+        switch("Continue where you left off", "At the next start of a game. To start over, press Reset in the Games tab",
+            "continue_where_left_off", true)
         switch("Rewind", "Remembers the last ${rewindSeconds()} seconds", "enable_rewind", false)
         setting("Speed display", "In a corner of the picture", "fps_counter_position", "hidden", "hidden" to "Off",
             "top_left" to "↖", "top_center" to "↑", "top_right" to "↗",

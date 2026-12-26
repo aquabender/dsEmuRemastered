@@ -6,7 +6,10 @@
 #include <stdlib.h>
 #include <pthread.h>
 #include <atomic>
+#include <future>
+#include <memory>
 #include <mutex>
+#include <vector>
 #include <unistd.h>
 #include <cstdlib>
 #include <time.h>
@@ -25,8 +28,16 @@
 #include "performancehint/PerformanceHintManagerFactory.h"
 #include "renderer/Widescreen.h"
 #include "renderer/WideView.h"
+#include "MelonInstance.h"
+#include "StateFit.h"
 
 #include "Platform.h"
+#include "Savestate.h"
+
+static_assert(SAVESTATE_MAJOR == 13 && SAVESTATE_MINOR == 0, "StateFit.cpp reads this version of the format");
+
+// The core's own, without a declaration in its headers.
+namespace MelonDSAndroid { extern std::shared_ptr<MelonInstance> instance; }
 
 enum GbaSlotType {
     NONE = 0,
@@ -39,8 +50,8 @@ void* emulate(void*);
 MelonDSAndroid::RomGbaSlotConfig* buildGbaSlotConfig(GbaSlotType slotType, const char* romPath, const char* savePath);
 
 pthread_t emuThread;
-pthread_mutex_t emuThreadMutex;
-pthread_cond_t emuThreadCond;
+pthread_mutex_t emuThreadMutex = PTHREAD_MUTEX_INITIALIZER;
+pthread_cond_t emuThreadCond = PTHREAD_COND_INITIALIZER;
 
 bool started = false;
 bool stop;
@@ -122,9 +133,35 @@ void awaitPause() {
     while (started && paused && !isThreadReallyPaused);
 }
 
-/// Held while a frame runs and while a state is saved or loaded. A paused game can still draw a frame
-/// at any time, so waiting for the pause is not enough to keep the two apart.
+/// Held while a frame runs, while a state is saved or loaded, and while the core shuts down. A paused game
+/// can still draw a frame at any time, so waiting for the pause is not enough to keep them apart.
 std::mutex frameMutex;
+
+bool loadState(const std::string& path) {
+    std::lock_guard<std::mutex> lock(frameMutex);
+    if (MelonDSAndroid::instance == nullptr) return false;
+    const bool loaded = MelonDSAndroid::loadState(path.c_str());
+    Twinleaf::Widescreen::MemoryReplaced();
+    Twinleaf::WideView::MemoryReplaced();
+    return loaded;
+}
+
+/// Held while the emulator starts or stops. The app can be closed during a start.
+std::mutex lifeMutex;
+
+/// How a game starts. The emulator thread gets this and loads the state before the first frame.
+struct Start {
+    std::string state;
+    std::promise<bool> loaded;
+};
+
+std::string toString(JNIEnv* env, jstring text) {
+    if (text == nullptr) return {};
+    const char* characters = env->GetStringUTFChars(text, nullptr);
+    std::string result = characters;
+    env->ReleaseStringUTFChars(text, characters);
+    return result;
+}
 }
 
 extern "C"
@@ -366,9 +403,17 @@ Java_me_magnum_melonds_MelonEmulator_bootFirmwareInternal(JNIEnv* env, jobject t
     return MelonDSAndroid::bootFirmware();
 }
 
-JNIEXPORT void JNICALL
-Java_me_magnum_melonds_MelonEmulator_startEmulation(JNIEnv* env, jobject thiz)
+/// Returns false if there is a state and it could not be loaded. The game starts from the beginning then.
+JNIEXPORT jboolean JNICALL
+Java_me_magnum_melonds_MelonEmulator_startEmulationInternal(JNIEnv* env, jobject thiz, jstring state)
 {
+    std::lock_guard<std::mutex> lock(lifeMutex);
+    if (MelonDSAndroid::instance == nullptr) return false;
+
+    auto start = std::make_unique<Start>();
+    start->state = toString(env, state);
+    auto loaded = start->loaded.get_future();
+
     stop = false;
     isThreadReallyPaused = false;
     framesWhilePaused = 0;
@@ -376,12 +421,11 @@ Java_me_magnum_melonds_MelonEmulator_startEmulation(JNIEnv* env, jobject thiz)
     targetFps = 60;
     isFastForwardEnabled = false;
 
-    pthread_mutex_init(&emuThreadMutex, NULL);
-    pthread_cond_init(&emuThreadCond, NULL);
-    pthread_create(&emuThread, NULL, emulate, NULL);
+    pthread_create(&emuThread, NULL, emulate, start.release());
     pthread_setname_np(emuThread, "EmulatorThread");
 
     started = true;
+    return loaded.get();
 }
 
 JNIEXPORT void JNICALL
@@ -434,17 +478,10 @@ Java_me_magnum_melonds_MelonEmulator_getFPS(JNIEnv* env, jobject thiz)
 JNIEXPORT void JNICALL
 Java_me_magnum_melonds_MelonEmulator_pauseEmulation(JNIEnv* env, jobject thiz)
 {
-    if (started) {
-        pthread_mutex_lock(&emuThreadMutex);
-    }
-
-    if (!stop) {
-        paused = true;
-    }
-
-    if (started) {
-        pthread_mutex_unlock(&emuThreadMutex);
-    }
+    pthread_mutex_lock(&emuThreadMutex);
+    // Also before a start. A game that finishes loading in the background has to wait there.
+    paused = true;
+    pthread_mutex_unlock(&emuThreadMutex);
 
     std::lock_guard<std::mutex> lock(soundMutex);
     MelonDSAndroid::pause();
@@ -453,20 +490,10 @@ Java_me_magnum_melonds_MelonEmulator_pauseEmulation(JNIEnv* env, jobject thiz)
 JNIEXPORT void JNICALL
 Java_me_magnum_melonds_MelonEmulator_resumeEmulation(JNIEnv* env, jobject thiz)
 {
-    if (started) {
-        pthread_mutex_lock(&emuThreadMutex);
-    }
-
-    if (!stop) {
-        paused = false;
-        if (started) {
-            pthread_cond_broadcast(&emuThreadCond);
-        }
-    }
-
-    if (started) {
-        pthread_mutex_unlock(&emuThreadMutex);
-    }
+    pthread_mutex_lock(&emuThreadMutex);
+    paused = false;
+    pthread_cond_broadcast(&emuThreadCond);
+    pthread_mutex_unlock(&emuThreadMutex);
 
     std::lock_guard<std::mutex> lock(soundMutex);
     MelonDSAndroid::resume();
@@ -513,24 +540,39 @@ Java_me_magnum_melonds_MelonEmulator_drawWhilePaused(JNIEnv* env, jobject thiz, 
 JNIEXPORT jboolean JNICALL
 Java_me_magnum_melonds_MelonEmulator_saveStateInternal(JNIEnv* env, jobject thiz, jstring path)
 {
-    const char* saveStatePath = path == nullptr ? nullptr : env->GetStringUTFChars(path, JNI_FALSE);
+    const std::string file = toString(env, path);
     awaitPause();
     std::lock_guard<std::mutex> lock(frameMutex);
+    if (MelonDSAndroid::instance == nullptr) return false;
     // A state always holds the game's own numbers, so it also loads with widescreen off.
     Twinleaf::Widescreen::Originals originals;
-    return MelonDSAndroid::saveState(saveStatePath);
+    return MelonDSAndroid::saveState(file.c_str());
 }
 
 JNIEXPORT jboolean JNICALL
 Java_me_magnum_melonds_MelonEmulator_loadStateInternal(JNIEnv* env, jobject thiz, jstring path)
 {
-    const char* saveStatePath = path == nullptr ? nullptr : env->GetStringUTFChars(path, JNI_FALSE);
+    const std::string file = toString(env, path);
     awaitPause();
+    return loadState(file);
+}
+
+/// Compares a state with the game that is loaded and has not started yet. See StateFit.h for the results.
+JNIEXPORT jint JNICALL
+Java_me_magnum_melonds_MelonEmulator_compareStateInternal(JNIEnv* env, jobject thiz, jstring path)
+{
+    std::vector<u8> state;
+    if (auto file = melonDS::Platform::OpenFile(toString(env, path), melonDS::Platform::FileMode::Read)) {
+        state.resize(melonDS::Platform::FileLength(file));
+        if (!state.empty() && melonDS::Platform::FileRead(state.data(), state.size(), 1, file) == 0) state.clear();
+        melonDS::Platform::CloseFile(file);
+    }
+
     std::lock_guard<std::mutex> lock(frameMutex);
-    const bool loaded = MelonDSAndroid::loadState(saveStatePath);
-    Twinleaf::Widescreen::MemoryReplaced();
-    Twinleaf::WideView::MemoryReplaced();
-    return loaded;
+    melonDS::Savestate game;
+    if (state.empty() || MelonDSAndroid::instance == nullptr || !MelonDSAndroid::instance->saveState(&game) || game.Error)
+        return Twinleaf::StateFit::None;
+    return Twinleaf::StateFit::Compare(state.data(), state.size(), static_cast<const u8*>(game.Buffer()), game.Length());
 }
 
 JNIEXPORT jboolean JNICALL
@@ -617,6 +659,7 @@ Java_me_magnum_melonds_MelonEmulator_getRewindWindow(JNIEnv* env, jobject thiz) 
 JNIEXPORT void JNICALL
 Java_me_magnum_melonds_MelonEmulator_stopEmulation(JNIEnv* env, jobject thiz)
 {
+    std::lock_guard<std::mutex> life(lifeMutex);
     if (started)
     {
         pthread_mutex_lock(&emuThreadMutex);
@@ -627,11 +670,13 @@ Java_me_magnum_melonds_MelonEmulator_stopEmulation(JNIEnv* env, jobject thiz)
         pthread_mutex_unlock(&emuThreadMutex);
 
         pthread_join(emuThread, NULL);
-        pthread_mutex_destroy(&emuThreadMutex);
-        pthread_cond_destroy(&emuThreadCond);
     }
 
-    MelonDSAndroid::cleanup();
+    {
+        // A state may still be on the way to its file.
+        std::lock_guard<std::mutex> lock(frameMutex);
+        MelonDSAndroid::cleanup();
+    }
 
     env->DeleteGlobalRef(globalCameraManager);
 
@@ -760,7 +805,7 @@ double getCurrentMillis() {
     return (now.tv_sec * 1000.0) + now.tv_nsec / 1000000.0;
 }
 
-void* emulate(void*)
+void* emulate(void* argument)
 {
     double startTick = getCurrentMillis();
     double lastTick = startTick;
@@ -768,6 +813,14 @@ void* emulate(void*)
     double frameLimitError = 0.0;
 
     MelonDSAndroid::start();
+    {
+        std::lock_guard<std::mutex> lock(soundMutex);
+        if (paused) MelonDSAndroid::pause();
+    }
+    {
+        const std::unique_ptr<Start> start(static_cast<Start*>(argument));
+        start->loaded.set_value(start->state.empty() || loadState(start->state));
+    }
 
     auto manager = PerformanceHintManagerFactory::create(jniEnvHandler);
     performanceHintSession = new ThreadSafePerformanceHintSession(std::move(manager));

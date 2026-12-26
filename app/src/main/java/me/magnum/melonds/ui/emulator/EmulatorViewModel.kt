@@ -6,6 +6,8 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -37,6 +39,7 @@ import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import me.magnum.melonds.MelonEmulator
 import me.magnum.melonds.common.romprocessors.RomFileProcessorFactory
@@ -91,6 +94,7 @@ import me.magnum.melonds.profiles.WideView
 import me.magnum.melonds.ui.emulator.model.ToastEvent
 import me.magnum.melonds.ui.emulator.rewind.model.RewindSaveState
 import me.magnum.melonds.utils.EventSharedFlow
+import java.util.Date
 import java.util.UUID
 import javax.inject.Inject
 import kotlin.coroutines.CoroutineContext
@@ -117,7 +121,7 @@ class EmulatorViewModel @Inject constructor(
     private val emulatorSession: EmulatorSession,
     private val packs: PackStore,
     private val retroAchievementsSubmissionHandler: RetroAchievementsSubmissionHandler,
-    savedStateHandle: SavedStateHandle,
+    private val savedStateHandle: SavedStateHandle,
 ) : ViewModel() {
 
     private val sessionCoroutineScope = EmulatorSessionCoroutineScope()
@@ -180,10 +184,15 @@ class EmulatorViewModel @Inject constructor(
     }
 
     fun relaunchWithNewArgs(args: LaunchArgs) {
-        if (_emulatorState.value.isRunning()) {
-            stopEmulator()
+        args.store(savedStateHandle)
+        viewModelScope.launch {
+            if (_emulatorState.value.isRunning()) {
+                endGame()
+                _achievementsEvent.tryEmit(RAEventUi.Reset)
+                screenshotFrameBufferProvider.clearBuffer()
+            }
+            launchEmulator(args)
         }
-        launchEmulator(args)
     }
 
     fun onRomLaunchValidated(rom: Rom) {
@@ -255,6 +264,8 @@ class EmulatorViewModel @Inject constructor(
         startObservingLayoutForRom(rom)
         startRetroAchievementsSession(rom)
 
+        // In a folder with many files the search takes a moment, so it runs while the game loads.
+        val place = async { findPlace(rom) }
         val cheats = getRomInfo(rom)?.let { getRomEnabledCheats(it) } ?: emptyList()
         val result = emulatorManager.loadRom(rom, cheats)
         when (result) {
@@ -268,10 +279,131 @@ class EmulatorViewModel @Inject constructor(
                 if (!result.isGbaLoadSuccessful) {
                     _toastEvent.tryEmit(ToastEvent.GbaLoadFailed)
                 }
-                _emulatorState.value = EmulatorState.RunningRom(rom)
-                startTrackingFps()
-                startTrackingPlayTime(rom)
+                if (startRom(rom, place.await())) {
+                    _emulatorState.value = EmulatorState.RunningRom(rom)
+                    startTrackingFps()
+                    startTrackingPlayTime(rom)
+                } else {
+                    stopEmulatorAndExit()
+                }
             }
+        }
+    }
+
+    // The place where a game was left is a state of its own. It is saved when the game ends or the app leaves the
+    // screen, and the next start goes on from there.
+
+    private class Place(val state: Uri, val date: Date?)
+
+    /** Hardcore mode allows no states. A DSi game also changes the internal storage, which a state does not hold. */
+    private fun canContinue(rom: Rom) = settingsRepository.isContinueWhereLeftOffEnabled() && canLoadStates &&
+        (rom.config.runtimeConsoleType.targetConsoleType ?: settingsRepository.getDefaultConsoleType()) == ConsoleType.DS
+
+    private suspend fun findPlace(rom: Rom): Place? = if (!canContinue(rom)) null else onDisk {
+        val slot = saveStatesRepository.getRomLeftOffSlot(rom)
+        if (slot.exists) Place(saveStatesRepository.getRomSaveStateUri(rom, slot), slot.lastUsedDate) else null
+    }
+
+    /** Starts the loaded game, at [place] if that still belongs to it. False if the user wants to leave it as it is. */
+    private suspend fun startRom(rom: Rom, place: Place?): Boolean {
+        if (place == null) {
+            emulatorManager.startRom(null)
+            return true
+        }
+
+        val survived = settingsRepository.continuingRom != rom.uri
+        val fit = if (survived) emulatorManager.compareState(place.state) else MelonEmulator.StateFit.NONE
+        val continues = when (fit) {
+            MelonEmulator.StateFit.NONE -> false
+            MelonEmulator.StateFit.SAME_SAVE -> true
+            MelonEmulator.StateFit.OTHER_SAVE -> mayReplaceSaveFile(rom, place) ?: return false
+        }
+        onDisk { settingsRepository.continuingRom = if (continues) rom.uri else null }
+        val started = emulatorManager.startRom(if (continues) place.state else null)
+
+        if (fit == MelonEmulator.StateFit.NONE || !started) {
+            _toastEvent.tryEmit(ToastEvent.CouldNotContinue)
+        } else if (continues) {
+            _toastEvent.tryEmit(ToastEvent.Continued)
+        }
+        if (continues) sessionCoroutineScope.launch {
+            delay(3.seconds)
+            onDisk { settingsRepository.continuingRom = null }
+        }
+        return true
+    }
+
+    /** A state brings its own copy of the save file along. If that is another one, the user has to choose. Null is neither. */
+    private suspend fun mayReplaceSaveFile(rom: Rom, place: Place): Boolean? {
+        val answer = CompletableDeferred<Boolean?>()
+        val saved = emulatorManager.getSaveFileDate(rom)
+        _emulatorState.value = EmulatorState.SaveFileChanged(place.date, saved) { answer.complete(it) }
+        val replace = answer.await()
+        _emulatorState.value = EmulatorState.LoadingRom
+        // If the app has left the screen since the question, the game is paused before its start.
+        emulatorManager.resumeEmulator()
+        return replace
+    }
+
+    /** From now on Android can end the app at any time. */
+    fun onAppLeftScreen() {
+        runningRom?.let(::keepPlace)
+    }
+
+    /** With this state nothing can open the menu any more or end the game a second time. */
+    private suspend fun endGame() {
+        val rom = runningRom
+        _emulatorState.value = EmulatorState.Stopping
+        emulatorManager.pauseEmulator()
+        if (rom != null) keepPlace(rom)?.join()
+        emulatorManager.stopEmulator()
+    }
+
+    private fun keepPlace(rom: Rom): Job? = if (!canContinue(rom)) null else changePlace {
+        // The picture takes one more frame. The state comes after it, so that it agrees with the save file.
+        val picture = takePicture()
+        val slot = SaveStateSlot(SaveStateSlot.LEFT_OFF_SLOT, true, null, null)
+        val saved = onDisk { emulatorManager.saveState(saveStatesRepository.getRomSaveStateUri(rom, slot)) }
+        if (saved == true) {
+            onDisk {
+                settingsRepository.continuingRom = null
+                saveStatesRepository.deleteRomSaveStateScreenshot(rom, slot)
+                if (picture != null) saveStatesRepository.setRomSaveStateScreenshot(rom, slot, picture)
+            }
+        } else {
+            // Half a state is of no use.
+            onDisk { saveStatesRepository.deleteRomSaveState(rom, slot) }
+            _toastEvent.tryEmit(ToastEvent.StateSaveFailed)
+        }
+    }
+
+    private fun forgetPlace(rom: Rom): Job? = if (!canContinue(rom)) null else changePlace {
+        onDisk { saveStatesRepository.deleteRomSaveState(rom, saveStatesRepository.getRomLeftOffSlot(rom)) }
+    }
+
+    private val placeScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private var placeChange: Job? = null
+
+    /**
+     * One change follows the other, and each runs to its end, even if Android closes the activity in the meantime.
+     * None may need the main thread, because that waits for them in [onCleared].
+     */
+    private fun changePlace(change: suspend () -> Unit): Job {
+        val before = placeChange
+        return placeScope.launch {
+            before?.join()
+            change()
+        }.also { placeChange = it }
+    }
+
+    /** The user chooses the folder of the states, so much can go wrong there. A game has to start and end all the same. */
+    private suspend fun <T> onDisk(work: suspend () -> T): T? = withContext(Dispatchers.IO) {
+        try {
+            work()
+        } catch (cancel: CancellationException) {
+            throw cancel
+        } catch (_: Exception) {
+            null
         }
     }
 
@@ -358,6 +490,8 @@ class EmulatorViewModel @Inject constructor(
     }
 
     fun pauseEmulator(showPauseMenu: Boolean) {
+        // Without the menu nobody would let a game go on that is still loading.
+        if (showPauseMenu && !_emulatorState.value.isRunning()) return
         sessionCoroutineScope.launch {
             emulatorManager.pauseEmulator()
             if (showPauseMenu && _emulatorState.value.isRunning()) {
@@ -382,23 +516,20 @@ class EmulatorViewModel @Inject constructor(
     }
 
     fun exitEmulator(force: Boolean = false) {
+        if (_emulatorState.value == EmulatorState.Stopping) return
         if (!force && retroAchievementsSubmissionHandler.hasPendingSubmissions()) {
             _uiEvent.tryEmit(EmulatorUiEvent.ShowPendingSubmissionsDialog)
             retroAchievementsSubmissionHandler.retrySubmissionsImmediately()
         } else {
-            stopEmulatorAndExit()
+            viewModelScope.launch {
+                endGame()
+                _uiEvent.tryEmit(EmulatorUiEvent.CloseEmulator)
+            }
         }
-    }
-
-    private fun stopEmulator() {
-        viewModelScope.launch {
-            _achievementsEvent.emit(RAEventUi.Reset)
-        }
-        emulatorManager.stopEmulator()
-        screenshotFrameBufferProvider.clearBuffer()
     }
 
     private fun stopEmulatorAndExit() {
+        _emulatorState.value = EmulatorState.Stopping
         emulatorManager.stopEmulator()
         _uiEvent.tryEmit(EmulatorUiEvent.CloseEmulator)
     }
@@ -432,6 +563,7 @@ class EmulatorViewModel @Inject constructor(
     }
 
     fun onOpenRewind() {
+        if (!_emulatorState.value.isRunning()) return
         if (!settingsRepository.isRewindEnabled()) {
             _toastEvent.tryEmit(ToastEvent.RewindNotEnabled)
             return
@@ -653,9 +785,11 @@ class EmulatorViewModel @Inject constructor(
                         when (it.reason) {
                             EmulatorEvent.Stop.Reason.GBAModeNotSupported -> _toastEvent.tryEmit(ToastEvent.GbaModeNotSupported)
                             EmulatorEvent.Stop.Reason.BadExceptionRegion -> _toastEvent.tryEmit(ToastEvent.InternalError)
-                            EmulatorEvent.Stop.Reason.PowerOff -> { /* no-op */ }
+                            // The game has switched the console off, so there is no place to go back to.
+                            EmulatorEvent.Stop.Reason.PowerOff -> runningRom?.let(::forgetPlace)
                         }
-                        stopEmulatorAndExit()
+                        // The user can have stopped it at the same moment. Then it closes anyway.
+                        if (_emulatorState.value != EmulatorState.Stopping) stopEmulatorAndExit()
                     }
                 }
             }
@@ -1118,6 +1252,9 @@ class EmulatorViewModel @Inject constructor(
     override fun onCleared() {
         super.onCleared()
         sessionCoroutineScope.cancel()
+        // Android can also close an activity whose game has only been paused.
+        runBlocking { placeChange?.join() }
+        emulatorManager.stopEmulator()
         emulatorManager.cleanEmulator()
     }
 

@@ -24,6 +24,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import me.magnum.melonds.R
+import me.magnum.melonds.domain.model.SaveStateSlot
 import me.magnum.melonds.domain.model.rom.Rom
 import me.magnum.melonds.domain.repositories.SaveStatesRepository
 import me.magnum.melonds.impl.layout.SecondaryDisplaySelector
@@ -247,9 +248,14 @@ internal class LibraryPanels(
                 launch {
                     slots.text = withContext(Dispatchers.IO) {
                         runCatching {
-                            val names = states.getRomSaveStates(game).filter { it.exists }.map { it.slot.toString() }.toMutableList()
-                            if (states.getRomQuickSaveStateSlot(game).exists) names.add("Quick")
-                            if (names.isEmpty()) "No save states" else "Save slots   " + names.joinToString("  ·  ")
+                            val saved = states.getRomSaveStates(game).filter { it.exists }.associateBy { it.slot }
+                            val names = (1..8).filter(saved::containsKey).map(Int::toString).toMutableList()
+                            if (SaveStateSlot.QUICK_SAVE_SLOT in saved) names.add("Quick")
+                            val left = saved[SaveStateSlot.LEFT_OFF_SLOT]?.lastUsedDate?.let {
+                                "Left off   " + DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(it)
+                            }
+                            listOfNotNull(left, if (names.isEmpty()) "No save states" else "Save slots   " + names.joinToString("  ·  "))
+                                .joinToString("\n")
                         }.getOrDefault("Save states unavailable")
                     }
                 }

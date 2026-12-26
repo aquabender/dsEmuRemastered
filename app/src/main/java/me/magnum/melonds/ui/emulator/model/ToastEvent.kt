@@ -17,4 +17,6 @@ sealed class ToastEvent {
     data object GbaModeNotSupported : ToastEvent()
     data object InternalError : ToastEvent()
     data object PackNotInstalled : ToastEvent()
+    data object Continued : ToastEvent()
+    data object CouldNotContinue : ToastEvent()
 }
