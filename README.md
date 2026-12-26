@@ -2,6 +2,29 @@
 
 An Android 13 handheld fork of [melonDS Android 2.0.1](UPSTREAM.md). It keeps the upstream native core, JNI namespace, emulator clock, audio, library and storage picker. The Thor Dual preset adds independent physical display assignment, shared-frame rendering on two panels, configurable scaling and stylus handling. See [progress](docs/PROGRESS.md) and the [test report](docs/TESTS.md).
 
+## Milestone 6 · one menu with tabs
+
+Press **L3** in a game. One menu with nine tabs opens on the lower panel, and the game stays visible on the upper one. Every change counts at once. The [plan](docs/MILESTONE-6.md) shows what comes next. **This menu has been tested in the simulator and not on a Thor yet. It is not in a release yet.**
+
+![Games, states, graphics and controls in the new menu](docs/avd/menu.jpg)
+
+- **L1** and **R1** change the tab. The cross or the left stick moves, and left and right change a value. **A** chooses. **B**, L3 or the X goes back to the game. Everything works by touch too.
+- **Games** has the running game and the last played ones. **States** has eight slots and the quick save, with pictures.
+- What cannot be undone asks first. Press the red button again to do it.
+
+The steps for older builds below use the names of the old menu. This is where things are now:
+
+| Old menu | New menu |
+| --- | --- |
+| Graphics → Widescreen, Save & play | Display → Widescreen |
+| Graphics → Original, Use profile | Graphics → Picture |
+| Graphics → HD pack, Profile → Import zip | Packs |
+| Tools → Display → Classic, Touch Focus | Display → Upper screen |
+| Tools → Display → Match physical widths | Display → Same size on both panels |
+| Tools → Display → Assign displays, Single screen | Display → Which panel is which, Panels |
+| Profile → stick steering, cursor, stylus pad | Controls |
+| Profile → Import profile, Export, Reset | System → Game profile |
+
 ## Milestone 5 · widescreen without a patch
 
 **Wide 3D** shows more of the 3D world on the left and right of any DS game that has one, also if the game is played on the touch screen. The app draws the extra part itself. Health bars, maps and text keep their shape, touch stays exact, and the ROM is not changed. The [widescreen guide](docs/WIDESCREEN.md) explains the limits.
@@ -69,10 +92,10 @@ Install the debug APK over Milestone 2 with the same signing key. The original T
 Keep your game directory and saves. The Panel Test JSON example is optional and opens from Profile → Import profile.
 
 - Move between cards with the D-pad and start the selected game with A. The second panel shows its local save slots, last-played date and active profile. Press L1 or R1 to switch to those actions, use Left and Right, then A. Press B to return. On a single panel, hold a card or use a shoulder. The gear opens game settings. Use the overflow menu to toggle OLED dark mode.
-- Open pause with L3, Mode or Android Back. Game has Resume and the available core actions, including save and load state where supported. Press R1 from Game to reach Tools. Open Display, Profile, Global video, Sound, Controls or Settings. B resumes from the quick menu. Detailed settings still use Android screens. The full emulator settings retain their upstream theme.
-- Under Tools → Display, **Classic** restores the original order now. **Touch Focus** puts the touch LCD above. R3 swaps at any time during play. **Match physical widths** shows two rulers. Reduce the physically wider LCD until the marks align, then Save. Reset and Save to remove trim. Trimming uses fractional scaling on that LCD.
-- For a persistent layout, open Profile on the selected game. Use **Touch Focus + stick steering**, check the movement preview and Save. Steering starts a stroke outside the dead zone. Lift the stick to neutral after direct touch. The optional right stick moves a cursor. Hold its configured press button to draw. In Touch Focus, set the lower stylus pad to L2 or R2 and hold it while dragging across the map. Pick different buttons for pad and cursor.
-- Reset a field to its profile value, reset overrides together or remove the game profile to restore defaults on the next launch. See the [profile format, schema and Panel Test example](docs/profiles/README.md). A file hash check can take time on large games. Unverified files use global defaults. The widescreen settings 16:10 and 16:9 need a [patch for the exact version](docs/WIDESCREEN.md) of the game. Wide 3D does not.
+- Open the menu with L3, Mode or Android Back. The [table above](#milestone-6--one-menu-with-tabs) shows where everything is. The settings for all games, the button mapping and the cheat list still open as Android screens and come back to the menu.
+- **Display → Upper screen** puts the touch LCD on the upper panel for this game. R3 swaps at any time during play. **Same size on both panels** shows two rulers. Reduce the physically wider LCD until the marks align, then Save. Reset and Save to remove trim. Trimming uses fractional scaling on that LCD.
+- **Controls → Left stick → Stylus** steers with the left stick. The small picture shows the circle and the stylus. Try the stick right there, or tap the picture to move the center. In the game a stroke starts outside the dead zone. Lift the stick to neutral after direct touch. The right stick can move a cursor, and its button draws. With the touch LCD above, hold L2 or R2 and drag across the lower panel to use it as a pad. Pad and cursor never share a button.
+- **System → Game profile** exports, imports or resets all choices for a game. For a game that is not running, hold its card and choose **Profile**. See the [profile format, schema and Panel Test example](docs/profiles/README.md). A file hash check can take time on large games. Unverified files use global defaults. The widescreen settings 16:10 and 16:9 need a [patch for the exact version](docs/WIDESCREEN.md) of the game. Wide 3D does not.
 
 ## Build and install
 

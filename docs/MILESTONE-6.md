@@ -1,6 +1,6 @@
 # Milestone 6 · One menu for everything
 
-**Status: in progress.** On 2026-12-26 the owner asked for the look and the features of [this video](https://www.youtube.com/watch?v=MwtOv53ZTH8), which introduces another DS emulator. It is the guide for this milestone and the ones after it.
+**Status: steps 1 to 3 are done and tested in the simulator. Steps 4 to 6 are open.** On 2026-12-26 the owner asked for the look and the features of [this video](https://www.youtube.com/watch?v=MwtOv53ZTH8), which introduces another DS emulator. It is the guide for this milestone and the ones after it.
 
 ## What the video shows
 
@@ -9,7 +9,7 @@
 | One menu with tabs for games, states, clips, display, graphics, sound, controls, cheats, packs, assets and system | The same settings are spread over a quick menu, a profile page, Android settings and dialogs | This milestone |
 | A bar on top with the icon, name, maker, region, size, revision and code of the game | Only the name | This milestone |
 | Shoulder buttons switch tabs, the D-pad moves | Yes, in the quick menu | This milestone keeps it |
-| Settings change while the game is visible | They apply after Save & play | This milestone |
+| Settings change while the game is visible | Done. They applied after Save & play before | This milestone |
 | Save slots with pictures, named states, a state saved on exit | Slots with pictures in a dialog | This milestone |
 | Games as cards with region, size and maker | A plain list and a detail panel | This milestone |
 | One or both screens, stacked or side by side, gap, rotation, large top screen on a stick click | Both panels of the Thor, R3 swaps the pictures. Other devices use the layout editor | Later part of this milestone |
@@ -33,7 +33,8 @@ The order can change if the owner wants something sooner.
 - A tab, switch or slider appears only when its function works. There are no empty tabs for later.
 - Everything in the menu works with touch and with the pad.
 - On two panels the menu is on the lower one, and the game stays visible on the upper one. On one panel the menu covers the game.
-- Settings apply at once. The paused game shows two more frames so that the change is visible.
+- Settings apply at once. The paused game draws a few more frames, about a tenth of a second, so that the change is visible.
+- What cannot be undone asks first. No button moves or grows for that, so a quick second press does not hit another one.
 - Original stays one press away, and it never changes the saved profile.
 - Old profiles, save states and settings stay valid.
 
@@ -61,9 +62,9 @@ The order can change if the owner wants something sooner.
 
 ## Steps
 
-1. **Parts.** Colors, icons, bar, tabs, rows and controls, with pad and touch.
-2. **Menu in the game.** All tabs above. It replaces the quick menu.
-3. **Changes at once.** A paused game draws two frames after a change.
+1. **Parts: done.** Colors, icons, bar, tabs, rows and controls, with pad and touch.
+2. **Menu in the game: done.** All tabs above. It replaces the quick menu.
+3. **Changes at once: done.** A paused game draws a few frames after a change.
 4. **State on exit.** Resume where the game was left, unless the save file is newer.
 5. **Library.** Game cards and the same tabs for a game that is not running. The profile page goes away.
 6. **One panel.** Screen layouts and the menu over the game.
@@ -72,9 +73,9 @@ The order can change if the owner wants something sooner.
 
 | Check | State |
 | --- | --- |
-| Every function of the old quick menu, profile page and display dialog is in a tab | Open |
-| Every control works with touch and with the pad, on both panels and on one | Open |
-| A changed setting is visible at once and still there after a restart | Open |
-| Nothing is cut off at 400 dp, on the simulated Thor panels and at 16:9 | Open |
-| Old profiles load, and the older test scenes look the same as before | Open |
+| Every function of the old quick menu, profile page and display dialog is in a tab | Done for a running game. The profile page stays until step 5, for games that are not running |
+| Every control works with touch and with the pad, on both panels and on one | Done in the simulator, see the [test report](TESTS.md#milestone-6-part-1--one-menu-with-tabs) |
+| A changed setting is visible at once and still there after a restart | Done in the simulator |
+| Nothing is cut off at 400 dp, on the simulated Thor panels and at 16:9 | Done. At 400 dp a long maker name is shortened, and pages scroll |
+| Old profiles load, and the older test scenes look the same as before | Done, ten pictures are identical |
 | The owner tries it on the Thor | Open |

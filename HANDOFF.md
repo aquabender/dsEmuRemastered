@@ -1,43 +1,43 @@
-# Twinleaf DS · Milestone 5, update 1
+# Twinleaf DS · Milestone 6, part 1
 
 ## 1. What changed and why
 
-Milestone 5 shows more of the 3D world on the left and right in any DS game, without a patch. After installing it, the owner reported on 2026-12-26 that the sides are wrong on land in Phantom Hourglass, and that the game is fine with widescreen off. Update 1 fixes the faults that showed up with the owner's own copy in the simulator. All work is on `thor-dual-screen`. The app's code is complete at 8a7058aa. Later commits only touch the test scene and documents.
+The owner wants the look and the features of a [video](https://www.youtube.com/watch?v=MwtOv53ZTH8) about another DS emulator. [docs/MILESTONE-6.md](docs/MILESTONE-6.md) has the plan. Its steps 1 to 3 are done and tested in the simulator:
 
-| Commit | What it does |
-| --- | --- |
-| 65e669a1 | Sprites, film scenes, text boxes, circles and story pages |
-| 216c84a3, c67606f5 | A circle that touches only one border. The first of the two contains a test recorder by mistake and does not build |
-| 1cd3baee | The map that slides over the world |
-| 8a7058aa, abe10a44 | The same situations in Prism Isle, `scene_test.py`, checks for every texture format, guide |
+- One menu with nine tabs replaces the quick menu and its lists. It opens on the lower panel with L3, and the game stays visible on the upper one. It works with the pad and by touch.
+- Every change counts at once. A paused game draws a few frames, so that the change is visible.
+- States are saved, loaded and deleted inside the menu. The last played games start from there. The stylus stick has a live picture.
+- **Sound fix.** In Milestone 5 and its update 1, a new volume or sound delay during a game leaves the game silent until the next pause. The core opened a new sound stream, and nothing started it.
 
-- **Sprites.** `WideGeometry::HasPerspective` looks at the projection matrix too. A sprite that faces the camera has no perspective in its own matrix, so it was cut like a health bar.
-- **Where the view ends.** A flat 3D picture at a border of the LCD has nothing more to show beside it. `WideView.cpp` decides at the end of a frame: a picture behind the world or one that can be seen through goes on like in a mirror. All others count as covers. If covers hide at least 128 of the 192 lines of a border, that side ends there (`WideGeometry::EndsOf`).
-- **2D layers.** `SideLines.cpp` looks past up to four pixels that a window hides at a border, or that are empty beside a torn edge. A see-through layer that ends before the border on most of its lines is a box and ends on the LCD.
-- **How Milestone 5 works** is described in [docs/WIDESCREEN.md](docs/WIDESCREEN.md#how-it-works) and [docs/PROGRESS.md](docs/PROGRESS.md).
+Update 1 of Milestone 5 is published as [twinleaf-m5-update-1-debug](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m5-update-1-debug). The new menu is **not** published.
 
 ## 2. Files
 
-- **C/C++:** `app/src/main/cpp/renderer/`: `WideGeometry`, `WideView`, `SideLines`, `SideCompositor` (.cpp and .h each)
-- **CMake:** `app/CMakeLists.txt`, two lines that go into the generated copy of `GPU3D.cpp`
-- **JNI, Kotlin, Gradle, submodule:** no changes since Milestone 5
-- **Tests and tools:** `tools/widescreen/wideview_test.cpp`, `tools/widescreen/scene_test.py` (new), `tools/panel-test/isle.c`
-- **Documents:** `README.md`, `docs/MILESTONE-5.md`, `docs/WIDESCREEN.md`, `docs/TESTS.md`, `docs/PROGRESS.md`, `docs/avd/isle-sides.jpg` (new), `tools/panel-test/README.md`
+Sources are at 7524ac7b on `thor-dual-screen`. Later commits only change documents and the test tool.
 
-`git diff --name-status 1de77637` lists all changes since the published build.
+- **C++ and JNI:** `app/src/main/cpp/MelonDSAndroidJNI.cpp`. `drawWhilePaused`, a lock between frames and states, a lock for the sound stream, `startAudio` after new settings.
+- **Kotlin, parts of the menu:** `ui/menu/MenuControls.kt`, `MenuCursor.kt`, `MenuFrame.kt`, `PageBuilder.kt`, `TabbedMenu.kt`.
+- **Kotlin, what is on the tabs:** `ui/emulator/EmulatorMenu.kt`, wired in `EmulatorActivity.kt` and `EmulatorViewModel.kt`. Also `model/ToastEvent.kt`, `model/EmulatorOverlay.kt`, `model/EmulatorUiEvent.kt`, `render/ExternalPresentation.kt`.
+- **Kotlin, profiles and look:** `profiles/TwinUi.kt`, `CartInfo.kt`, `StickPreview.kt`, `GameProfile.kt`, `ProfileStore.kt`, `ProfileActivity.kt`, `Widescreen.kt`, `ui/romlist/RomListFragment.kt`.
+- **Kotlin, bridge:** `MelonEmulator.kt`, `domain/services/EmulatorManager.kt`, `impl/emulator/AndroidEmulatorManager.kt`.
+- **Resources:** `drawable/menu_*.xml`, one new string.
+- **Removed:** `ui/emulator/QuickMenu.kt`, `PauseMenuOption.kt`, `model/PauseMenu.kt`, `firmware/FirmwarePauseMenuOption.kt`, `rom/RomPauseMenuOption.kt`, `rom/SaveStateAdapter.kt`, `layout/item_save_state_slot.xml`.
+- **Tests:** `app/src/test/java/me/magnum/melonds/MenuTest.kt`, `tools/menu/menu_test.py`.
+- **Gradle and CMake:** no change.
 
 ## 3. Build status
 
-Passing. JDK 21, Gradle 9.1, SDK and build tools 36, NDK 28.0.13004108, CMake 3.22.1. All three ABIs build. 53 JVM tests, eight instrumentation tests, 25,682 native checks and the ten checks of the scene passed. The [test report](docs/TESTS.md#milestone-5-update-1--phantom-hourglass) has the simulator results.
+Passing for arm64-v8a, armeabi-v7a and x86_64. APK SHA-256 `33fcc2872a9372fe39bef562f9062ad83cf951390694358b046634a8cfbcc4a9`, same signer as before, versionCode 40. The local package is `../Milestone-6-part-1/`.
 
-The local package is `../Milestone-5-update-1/`: Twinleaf-DS-debug.apk, Isle.nds, START-HERE.txt, SHA256.txt and LICENSE. The APK has the same signer as before and installs over Milestone 5. The owner approved it, and it is published as [twinleaf-m5-update-1-debug](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m5-update-1-debug). The first version stays published as [twinleaf-m5-debug](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m5-debug). Do not overwrite either of them, and ask the owner before any other release.
-
-- APK SHA-256 `3cda65e0220181287f120c139a9ec2d8239d3158a37b50ac0a586fde1b589eba`
-- Isle.nds SHA-256 `54ed72116db84e67817410626bd1015ac196ea838ccd1d13b4f9c2d61d98f75c`
+Passed on this source: 59 JVM tests, 8 instrumentation tests, 139 and 25,682 native checks, 10 checks of `scene_test.py`, 37 checks of `menu_test.py`. Ten pictures of the older scenes are identical to Milestone 4. See the [test report](docs/TESTS.md#milestone-6-part-1--one-menu-with-tabs).
 
 ## 4. Known bugs and open points
 
-- **The fixes have not been confirmed on the Thor.** In Phantom Hourglass only the part from the beginning to the mountain cave has been seen. The Temple of the Ocean King, the sea and everything later are open. No other commercial game has been run, and Milestone 4 has no report yet.
+- **The new menu has not been seen on a Thor.** Open are the text size on its lower panel, its own pad and its touch.
+- Not tested at all: the menu over the DS's own firmware menu, RetroAchievements and hardcore mode in the menu, the microphone choice "This device".
+- The profile page is still there for games that are not running. It goes away in step 5.
+- The screens for all settings, buttons and the cheat list are still Android's.
+- Update 1 has not been confirmed on the Thor. In Phantom Hourglass only the part from the beginning to the mountain cave has been seen. The Temple of the Ocean King, the sea and everything later are open. No other commercial game has been run, and Milestone 4 has no report yet.
 - For one game frame a closing circle can be cut straight at the old border by up to six pixels.
 - A game that draws the mask of its circle as a 2D layer would keep bright sides. No such game has been seen.
 - A game that leaves out what lies beside the LCD has gaps there, or things appear late. The app cannot see that from the outside.
@@ -50,12 +50,15 @@ The local package is `../Milestone-5-update-1/`: Twinleaf-DS-debug.apk, Isle.nds
 
 ## 5. Exact next step
 
-The owner wants a new menu and more features, after a video. [docs/MILESTONE-6.md](docs/MILESTONE-6.md) has the plan, and step 1 comes next. If the owner reports on the checks at the end of the [test report](docs/TESTS.md#milestone-5-update-1--phantom-hourglass), act on that first:
-- **Still wrong somewhere in Phantom Hourglass:** ask for the place, a photo and, if possible, a copy of the save file. The owner's copy of the game is in `../my-games/`. It is for the simulator only and must never go into Git, a release or any service.
+1. If the owner says yes to publishing, publish `../Milestone-6-part-1/` as a pre-release `twinleaf-m6-part-1-debug` (see the notes below), and link it in README, `docs/PROGRESS.md` and here. Ask for every release again.
+2. If the owner reports from the Thor, act on that first. For the menu start with `ui/menu/TabbedMenu.kt` (pad, touch, panels) and `EmulatorMenu.kt` (content).
+3. Else start step 4 of [the plan](docs/MILESTONE-6.md#steps), a state on exit: save a state when a game is left, offer it at the next start, and warn if the save file is newer. Then step 5, the library with the same tabs.
+
+For reports on Phantom Hourglass:
+- **Still wrong somewhere:** ask for the place, a photo and, if possible, a copy of the save file. The owner's copy of the game is in `../my-games/`. It is for the simulator only and must never go into Git, a release or any service.
 - **Things missing at the sides:** ask whether they appear late or never. The game leaves them out, so look for its camera number in the owner's own copy. Never guess an address.
 - **Flicker, or a menu that stays wide:** start with `SideLines.cpp` and the registers of that scene.
 - **Too slow:** compare 3D resolutions first. The app draws a third more.
-- **Widescreen in a patched game is wrong:** see the notes for Milestone 4 in `docs/PROGRESS.md`.
 
 To rebuild and test from the repository root in PowerShell:
 
@@ -63,13 +66,13 @@ To rebuild and test from the repository root in PowerShell:
 $env:JAVA_HOME = (Get-Item ../jdk-21*).FullName
 $env:ANDROID_HOME = (Get-Item ../sdk).FullName
 $env:GRADLE_USER_HOME = (Resolve-Path ../gradle-cache).Path
-python tools/panel-test/build.py --isle
 .\gradlew.bat --max-workers=4 :app:assembleGitHubProdDebug :app:testGitHubProdDebugUnitTest :app:assembleGitHubProdDebugAndroidTest
 python -B tools/widescreen/test_widescreen.py
 python -B tools/widescreen/scene_test.py emulator-5584
+python -B tools/menu/menu_test.py emulator-5584
 ```
 
-The last two lines need the simulator. `scene_test.py` also needs the installed app and `adb shell wm size 1920x1080`, and it refuses to run on a real device.
+The last three lines need the simulator. The last two also need the installed app and `adb shell wm size 1920x1080`, and they refuse to run on a real device.
 
 ## Notes
 

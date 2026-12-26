@@ -1,6 +1,6 @@
 # Twinleaf DS · development log
 
-Branch `thor-dual-screen`. Milestones 1 to 3 part 3 are confirmed on the Thor. Milestone 4 and [Milestone 5](MILESTONE-5.md) are published. The owner found wrong sides in Phantom Hourglass with Milestone 5. [Update 1](MILESTONE-5.md#update-1) fixes them. It is published and waits for the owner's check, and so does Milestone 4. [Milestone 6](MILESTONE-6.md), a new menu, is in progress. See the latest entries below. Origin is https://github.com/aquabender/dsEmuRemastered.git and upstream is https://github.com/rafaelvcaetano/melonDS-android.git.
+Branch `thor-dual-screen`. Milestones 1 to 3 part 3 are confirmed on the Thor. Milestone 4 and [Milestone 5](MILESTONE-5.md) are published. The owner found wrong sides in Phantom Hourglass with Milestone 5. [Update 1](MILESTONE-5.md#update-1) fixes them. It is published and waits for the owner's check, and so does Milestone 4. [Milestone 6](MILESTONE-6.md), one menu with tabs, works in the simulator and is not published yet. See the latest entries below. Origin is https://github.com/aquabender/dsEmuRemastered.git and upstream is https://github.com/rafaelvcaetano/melonDS-android.git.
 
 ## Starting point
 
@@ -265,4 +265,14 @@ On 2026-12-26 the owner reported from their Thor that Wide 3D is quite buggy in 
 
 On 2026-12-26 the owner asked for the look and the features of a [video](https://www.youtube.com/watch?v=MwtOv53ZTH8) about another DS emulator. [MILESTONE-6.md](MILESTONE-6.md) lists what it shows, what exists already, the rules and the order of the work. The remaining Milestone 3 topics are part of that order.
 
-- **Next task:** step 1 and 2 of the plan, the parts of the new menu and the menu in the game.
+- **Steps 1 to 3: done and tested in the simulator.** One menu with nine tabs replaces the quick menu and its lists. It opens on the lower panel, and the game stays visible above.
+  - `ui/menu/` holds the parts: rows, pills, switches, sliders, the tabs, the bar with the game, and the logic of the pad. `ui/emulator/EmulatorMenu.kt` says what is on each tab. The host window still receives all keys, so the menu keeps its own place for the pad.
+  - A paused game can draw a few frames. `MelonEmulator.drawWhilePaused` does that after a change of the graphics, a pack or a setting, and for the picture of a new state.
+  - States can be saved, loaded and deleted without leaving the menu. The last played games can be started from it.
+  - The profile page stays for games that are not running, until the library gets the same tabs.
+- **d07cdf5c fixes the sound after a new volume.** In Milestone 5 and its update 1, a new volume or sound delay during a game leaves the game silent until the next pause. Nobody had reported it. It came with a change in Milestone 5 that applies settings on the emulator thread.
+- `tools/menu/menu_test.py` uses the menu with keys, touch and a virtual gamepad and checks files, picture and sound, 37 checks in all. While it was written, it found four faults: the picture for the stick was never shown, a button that asked a question moved over the next one, the first press of the cross after a touch was lost, and an empty rewind list was only a dark picture. All are fixed.
+- Older tests pass as before. See the [test report](TESTS.md#milestone-6-part-1--one-menu-with-tabs).
+- The debug APK for all three processor types is built from 7524ac7b with the unchanged signing key and installs over update 1. The local package is `../Milestone-6-part-1/` with the APK, Isle.nds, a short guide and checksums.
+- Open: the owner's check on the Thor, and their yes before this build is published.
+- **Next task:** step 4, a state on exit. Leave a game and find it again at the same place, unless its save file is newer. Then step 5, the library with the same tabs.

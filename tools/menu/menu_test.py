@@ -253,6 +253,21 @@ def two_panels():
         check('two panels: Original is visible while the menu is open', max(max(pixel) for pixel in Capture().area(beside, range(0, 1080, 9))) == 0)
         press(RIGHT, wait=1)
         check('two panels: and so is the way back', Capture().area(beside, range(0, 1080, 9)) == sides)
+
+        def on_lower():
+            pixels = Capture().area(*lower)
+            return sum(min(pixel) > 90 for pixel in pixels) > len(pixels) * .8
+        press(L1, DOWN, DOWN, A, wait=1.5)
+        check('two panels: the menu stays when the panels are set up again', on_lower())
+        shell('settings delete global overlay_display_devices')
+        check('the menu moves over when its panel goes away', until(lambda: Screen().has('Whole pixels', 'Change tab')))
+        shell('settings put global overlay_display_devices 1240x1080/320')
+        check('and it goes back with the panel', until(on_lower) and not Screen().has('Change tab'))
+        press(223, wait=1.5)
+        press(224, wait=2)
+        check('the menu is still there after sleep', until(on_lower))
+        press(B, wait=1)
+        check('and B still goes back to the game', not on_lower())
     finally:
         shell('settings delete global overlay_display_devices')
 
@@ -292,8 +307,12 @@ def real_pad():
     screen = Screen()
     check('pad: the stick tries the stylus and leaves the cursor where it is', profile().get('steering') == 1 and 'Left stick: Stylus' in screen.cursor(),
           profile(), screen.cursor())
+    # The game never stands still, and Android's list of texts waits for that. The menu is much lighter than the scene.
+    page = range(40, 1880, 40), range(600, 1000, 20)
+    menu = Capture().area(*page)
     gamepad(*button(305), 1.0)
-    check('pad: B goes back to the game', not Screen().has('Change tab'))
+    game = Capture().area(*page)
+    check('pad: B goes back to the game', sum(min(pixel) > 90 for pixel in game) < sum(min(pixel) > 90 for pixel in menu) / 2)
 
 
 def main():

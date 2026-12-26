@@ -441,3 +441,69 @@ Not done yet. Requested checks:
 4. Places that were not seen here: the Temple of the Ocean King, other islands and the sea. If something is wrong there, a photo and the place help. A copy of the save file helps even more.
 5. The game at the 3D resolution the owner likes. Does it still run at full speed?
 6. If possible one more of the owner's games, with Wide 3D and with widescreen off.
+
+## Milestone 6, part 1 · one menu with tabs
+
+Source [7524ac7b](https://github.com/aquabender/dsEmuRemastered/commit/7524ac7b). The first three steps of [Milestone 6](MILESTONE-6.md): the parts of the new menu, the menu in the game, and changes that are visible at once. APK SHA-256 `33fcc2872a9372fe39bef562f9062ad83cf951390694358b046634a8cfbcc4a9`, same signer as before.
+
+### Automated checks
+
+- The app builds for arm64-v8a, armeabi-v7a and x86_64. All 59 JVM tests passed. Six of them are new: where the pad goes on a page, the facts from a cartridge header, triggers that are never shared, and the size limit of a profile file.
+- All eight instrumentation tests passed. So did the 139 checks of the patch runner, the 25,682 checks of the wide view and the ten checks of `tools/widescreen/scene_test.py`. They were repeated because the loop of the emulator has changed.
+- `tools/menu/menu_test.py` is new. It opens the menu over Prism Isle in the simulator, uses it and checks what happened in the app's files, in the picture and in Android's list of playing sounds. All 37 checks passed.
+
+| Part | Checks | What it does |
+| --- | ---: | --- |
+| games | 9 | Opens the menu, saves, loads and deletes a state, stops the game |
+| settings | 13 | Upper screen, Wide 3D, 3D resolution, both filters, Original, volume, stylus stick, cheat switch, dark look, profile reset, pad after touch |
+| pad | 5 | A virtual gamepad with a cross that is an axis, a cross that is reported twice, a held stick, and the stick on the Controls tab |
+| panels | 10 | Menu on the lower panel and game on the upper one, changes that are visible at once, whole pixels, a panel that goes away and comes back, sleep |
+
+### Tried by hand in the simulator
+
+Twinleaf33 (x86_64) with `-gpu host`. The panel sizes were those of the Thor, 1920×1080 above and 1240×1080 below.
+
+| Check | Result |
+| --- | --- |
+| All nine tabs at 620, 450 and 400 dp width and on a 16:9 display, light and dark | Readable and reachable. Longer pages scroll |
+| Import of the Prism Gallery pack through Android's file picker | Installed and in use at once |
+| Export of a profile through the file picker | The file has the right content |
+| Video settings from the Graphics tab, then Back | The menu is still open on the same row |
+| Rewind from the States tab | The moments are listed, and one can be chosen. Without a moment there is a short message |
+| Another game from the Games tab | Asks "Stop and play?", then the other game runs |
+| A cheat in the Cheats tab | It is switched with one tap and is still on after the menu was closed |
+| Update over the published update 1 | A state and a profile that were made there show up in the new menu |
+| Library | Same cards as before, in the new colors |
+| The five older scenes, in software and at 4× | Identical to Milestone 4 in ten captures |
+| Crashes | One while building, in the Graphics tab. It is fixed, and the test opens this tab |
+
+### Sound after a new volume
+
+The builds of Milestone 5 and its update 1 have a fault that was found on the way. After a new volume or a new sound delay during a game, the game is silent until the next pause. Android's list of playing sounds shows it:
+
+| Step | Update 1 | This build |
+| --- | --- | --- |
+| Game runs | started | started |
+| New volume, back in the game | **idle, silent** | started, a new stream |
+| Volume 0, back in the game | | no stream |
+| From 0 to 45 %, back in the game | | started, a new stream |
+
+### Not tested
+
+- The menu over the DS's own firmware menu, because there is no firmware dump here. It has five tabs.
+- RetroAchievements and hardcore mode in the new menu. They need an account.
+- The microphone choice "This device".
+
+### Thor verification
+
+Not done yet. Requested checks:
+
+1. The update installs over the previous build, and profiles, states and saves are still there.
+2. **L3** opens the menu on the lower panel, and the game stays visible on the upper one. The text has a good size.
+3. L1 and R1, the cross, the left stick, A and B do what the line at the bottom says. One press moves one step.
+4. Touch: tabs, switches, pills, the volume slider and the X.
+5. Graphics: change the 3D resolution and a filter, and Widescreen in Display. The upper panel shows it while the menu is open.
+6. Sound: a new volume counts, and the game still has sound after the menu is closed.
+7. States: save to a slot, load it, delete it.
+8. Controls: with Left stick on Stylus, the dot in the small picture follows the stick.
+9. Sleep and wake with the menu open.
