@@ -29,7 +29,9 @@ Passed with this APK: 59 JVM tests, 8 instrumentation tests, 139, 25,682 and 86 
 - There is no report from the Thor about part 2 yet. The checks the owner was asked for are [here](docs/TESTS.md#thor-verification-6).
 - Going on is off in hardcore mode and in DSi mode. A state from a version of the core with another format is not used, and then the game starts from the beginning.
 - When the app closes, it waits at most five seconds for the storage. A place that takes longer can be lost, and then the game starts from the beginning.
-- Not tested at all: the menu over the DS's own firmware menu, RetroAchievements and hardcore mode, the microphone choice "This device", a save folder on a real memory card.
+- Not tested at all: the menu over the DS's own firmware menu, RetroAchievements with a real account, the microphone choice "This device", a save folder on a real memory card.
+- RetroAchievements works in casual mode, also with widescreen. That was [tried with a stand-in for the server](docs/TESTS.md#retroachievements). Two things are open, and the owner has been asked about them. The app still calls itself melonDS Android there (`common/network/MelonOkHttpInterceptor.kt`), but it needs a name of its own. And the hardcore switch should go (`xml/pref_retroachievements.xml`, `isRetroAchievementsHardcoreEnabled`), because RetroAchievements has not approved this app, and hardcore unlocks from it can get an account taken off the leaderboard.
+- After going on where a game was left, a half-finished counter inside an achievement starts again. The state is loaded before the achievements are.
 - States have no names yet, unlike in the video.
 - The profile page is still there for games that are not running. It goes away in step 5. The screens for all settings, buttons and the cheat list are still Android's.
 - In Phantom Hourglass the sides are confirmed on the Thor on land. The Temple of the Ocean King, the sea and everything later are open. No other commercial game has been run, and Milestone 4 has no report yet.

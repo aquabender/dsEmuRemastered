@@ -502,7 +502,7 @@ The builds of Milestone 5 and its update 1 have a fault that was found on the wa
 ### Not tested
 
 - The menu over the DS's own firmware menu, because there is no firmware dump here. It has five tabs.
-- RetroAchievements and hardcore mode in the new menu. They need an account.
+- RetroAchievements and hardcore mode in the new menu. Part 2 was [tried with a stand-in for the server](#retroachievements) later.
 - The microphone choice "This device".
 
 ### Thor verification
@@ -563,6 +563,26 @@ To see whether the test notices a mistake, it also ran against builds that each 
 | Phantom Hourglass, the owner's copy | Left in the intro, it goes on in the same scene. With a save file that is newer than the place the app asks, and after that it does not ask again |
 | Slow storage, saving made 1.5 seconds longer | leave, timing and launcher passed |
 
+### RetroAchievements
+
+The APK above ran in the simulator against a small stand-in for the RetroAchievements server on this PC. The account and the achievements were made up, and the app never reached the real service.
+
+| Check | Result |
+| --- | --- |
+| Signing in on the settings page | Works |
+| Prism Isle with Wide 3D | The picture is wide, the achievement unlocks, and the progress display counts. With two panels the message is on the upper one |
+| Prism Road with its 16:9 patch | The achievement unlocks |
+| Leaving with Stop and going on | What was unlocked stays unlocked, and the rest can still be unlocked. A half-finished counter inside an achievement starts again |
+| Hardcore mode | The unlock is sent as a hardcore one. The picture stays 4:3 and the menu says why. The States tab offers no loading, and the saved place is neither used nor changed |
+| Achievement list, opened and closed with the pad | Works, and the game goes on afterwards |
+| Starting a game while the server cannot be reached | The game runs, and a message says that the achievements could not be loaded |
+| Phantom Hourglass, the owner's copy | Its fingerprint is in the public list of known games, which this PC read from RetroAchievements. The game was not played with achievements |
+
+Two things have to change:
+
+- The app calls itself `melonDS-android/2.0.1-gh` there, like the app it comes from. The [rules](https://docs.retroachievements.org/general/hardcore-compliance-requirements) want a name of its own from every app.
+- Hardcore mode needs an approval, and a new fork can ask for it six months after its first release at the earliest. Until then, hardcore unlocks from this app [break the rules](https://docs.retroachievements.org/guidelines/users/global-leaderboard-and-achievement-hunting-rules) and can get an account taken off the leaderboard. The switch is off by default, but it is there.
+
 ### Time
 
 Six runs each on this PC. They say nothing about the Thor.
@@ -588,7 +608,8 @@ The last fault is older than this project. The emulator sent the type and the da
 
 ### Not tested
 
-- Hardcore mode and DSi mode, where the feature stays off. They need an account and a dump of the system.
+- DSi mode, where the feature stays off. It needs a dump of the system.
+- RetroAchievements with a real account or with a commercial game.
 - A save folder on a real memory card or with a cloud service.
 - A place from another version of the emulator core. There is only one so far.
 

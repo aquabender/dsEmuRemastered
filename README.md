@@ -40,6 +40,14 @@ The next time you open a game, it goes on at the same spot. It does not matter h
 - Keep saving inside your games. A later build may not be able to read a place from this one.
 - Each game needs about 20 MB for it. It does not work in hardcore mode and in DSi mode.
 
+### RetroAchievements
+
+Achievements work in casual mode, also with Wide 3D or a widescreen patch. Sign in under **Settings → RetroAchievements**. The device has to be online when a game starts. **Games → Achievements** in the menu shows the list.
+
+**Leave Hardcore mode off.** RetroAchievements allows it only in [apps it has approved](https://docs.retroachievements.org/general/hardcore-compliance-requirements), and this one is not. Hardcore unlocks from other apps can get an account [taken off the leaderboard](https://docs.retroachievements.org/guidelines/users/global-leaderboard-and-achievement-hunting-rules).
+
+This was tested in the simulator with made-up achievements and a stand-in for the server, not with a real account.
+
 ## Milestone 5 · widescreen without a patch
 
 **Wide 3D** shows more of the 3D world on the left and right of any DS game that has one, also if the game is played on the touch screen. The app draws the extra part itself. Health bars, maps and text keep their shape, touch stays exact, and the ROM is not changed. The [widescreen guide](docs/WIDESCREEN.md) explains the limits.
