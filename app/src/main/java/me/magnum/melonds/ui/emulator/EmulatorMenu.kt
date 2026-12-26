@@ -340,8 +340,10 @@ internal class EmulatorMenu(private val activity: EmulatorActivity) {
         }
         if (!activity.canUseTwoPanels) return
         choice("Panels", "Play on both panels, or on one of them", listOf("Both", "One"), if (panels.single) 1 else 0) {
-            if (it == 1) panels.singleScreen() else panels.reset()
+            if (it == 1) panels.singleScreen() else panels.bothPanels()
             activity.updateDisplays(force = true)
+            // Nobody has said yet which panel is the upper one, or that panel is gone.
+            if (it == 0 && !activity.hasPeer) activity.closeMenu(activity::identifyPanels)
         }
         if (two) action("Same size on both panels", "Line up the pictures by hand, across the hinge",
             Press("Adjust") { activity.closeMenu(activity::startCalibration) })

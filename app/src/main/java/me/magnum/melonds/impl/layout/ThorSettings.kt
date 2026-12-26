@@ -22,12 +22,8 @@ class ThorSettings(context: Context) {
     fun toggleInteger() = prefs.edit { putBoolean("integer", !integer) }
     fun toggleAverage() = prefs.edit { putBoolean("average", !average) }
     fun singleScreen() = prefs.edit { putBoolean("enabled", true); putBoolean("single", true) }
-    fun reset() = prefs.edit {
-        putBoolean("enabled", true)
-        putBoolean("single", false)
-        remove("upper")
-        remove("lower")
-    }
+    /** An assignment by hand still counts after playing on one panel. */
+    fun bothPanels() = prefs.edit { putBoolean("enabled", true); putBoolean("single", false) }
 
     fun assign(upper: Panel, lower: Panel) = prefs.edit {
         putBoolean("enabled", true)

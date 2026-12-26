@@ -1,9 +1,9 @@
 """Drives the menu of a running game in the simulator and checks what each control really does.
 
-Usage: python -B tools/menu/menu_test.py <adb serial of a simulator> [games] [settings] [pad] [panels]
+Usage: python -B tools/menu/menu_test.py <adb serial of a simulator> [games] [settings] [pad] [panels] [touch]
 Needs ANDROID_HOME, the debug app and one display of 1920x1080 (adb shell wm size 1920x1080).
 It plays Prism Isle and replaces the game profiles, some settings and the panel pairing in the app,
-so it refuses to run on a real device. It takes about two minutes.
+so it refuses to run on a real device. It takes about three minutes.
 """
 import hashlib
 import html
@@ -230,19 +230,27 @@ def settings():
     check('System: the second press resets the profile', until(lambda: profile() is None))
 
 
+PAIR = '<string name="upper">Built-in Screen|true|2280x1080</string><string name="lower">Overlay #1|false|1240x1080</string>'
+# The simulator shows the lower panel at half its size in the upper left corner.
+LOWER = range(20, 600, 5), range(20, 520, 5)
+
+
+def on_lower():
+    """Whether the menu covers the lower panel. It is much lighter than the scene."""
+    pixels = Capture().area(*LOWER)
+    return sum(min(pixel) > 90 for pixel in pixels) > len(pixels) * .8
+
+
 def two_panels():
     shell('settings put global overlay_display_devices 1240x1080/320')
     time.sleep(2)
     try:
-        play('<string name="upper">Built-in Screen|true|2280x1080</string><string name="lower">Overlay #1|false|1240x1080</string>',
-             {'layout': 1, 'scale3d': 1})
-        # The simulator shows the lower panel at half its size in the upper left corner.
-        beside, world, lower = range(1690, 1910, 4), range(700, 1660, 4), (range(20, 600, 5), range(20, 520, 5))
+        play(PAIR, {'layout': 1, 'scale3d': 1})
+        beside, world = range(1690, 1910, 4), range(700, 1660, 4)
         playing = Capture()
         press(L3, wait=1.2)
         paused = Capture()
-        light = [min(pixel) > 90 for pixel in paused.area(*lower)]
-        check('two panels: the menu is on the lower one', sum(light) > len(light) * .8)
+        check('two panels: the menu is on the lower one', on_lower())
         check('two panels: the upper one still shows the game', paused.area(world, range(600, 1000, 9)) == playing.area(world, range(600, 1000, 9)))
         press(R1, R1, DOWN, RIGHT, wait=1)
         wide = Capture()
@@ -254,9 +262,6 @@ def two_panels():
         press(RIGHT, wait=1)
         check('two panels: and so is the way back', Capture().area(beside, range(0, 1080, 9)) == sides)
 
-        def on_lower():
-            pixels = Capture().area(*lower)
-            return sum(min(pixel) > 90 for pixel in pixels) > len(pixels) * .8
         press(L1, DOWN, DOWN, A, wait=1.5)
         check('two panels: the menu stays when the panels are set up again', on_lower())
         shell('settings delete global overlay_display_devices')
@@ -268,6 +273,54 @@ def two_panels():
         check('the menu is still there after sleep', until(on_lower))
         press(B, wait=1)
         check('and B still goes back to the game', not on_lower())
+    finally:
+        shell('settings delete global overlay_display_devices')
+
+
+def touch():
+    """A finger on the lower panel. Android lists no texts there, so these are places for 1240x1080 at 320 dpi."""
+    games, display, swapped, whole, one, reset, leave = (120, 230), (444, 230), (1058, 376), (1116, 650), (1118, 768), (476, 852), (1170, 80)
+    shell('settings put global overlay_display_devices 1240x1080/320')
+    time.sleep(2)
+
+    def tap(*places, wait=.8):
+        panel = max(map(int, re.findall(r'mDisplayId=(\d+)', shell('dumpsys display'))))
+        for x, y in places:
+            shell(f'input -d {panel} tap {x} {y}')
+            time.sleep(wait)
+
+    def upper():
+        return Capture().area(range(700, 1660, 4), range(0, 1080, 9))
+    try:
+        play(PAIR, {'layout': 0, 'scale3d': 1})
+        start = upper()
+        shell(f'input keyevent --longpress {VIEW}')
+        press(L3, wait=1.2)
+        changed = upper() != start
+        tap(reset)
+        check('touch: Reset asks first', changed and on_lower() and upper() != start)
+        tap(reset, wait=3)
+        check('touch: the second press resets the game', not on_lower() and until(lambda: upper() == start))
+        press(L3, wait=1.2)
+        tap(display, swapped)
+        check('touch: a tab and a pill', profile()['layout'] == 1 and upper() != start)
+        tap(whole)
+        check('touch: a switch', stored('thor_dual', 'integer') == 'true')
+        tap(whole, one, wait=1.2)
+        check('touch: One panel takes the menu to the upper one', until(lambda: Screen().has('Panels: One', 'Change tab')))
+        Screen().tap('Panels: Both', wait=1.5)
+        check('Both panels bring it back and keep which one is the upper', until(on_lower) and 'Built-in' in (stored('thor_dual', 'upper') or ''))
+        tap(leave, wait=1)
+        check('touch: the X goes back to the game', not on_lower())
+        play('<boolean name="single" value="true" />')
+        press(L3, wait=1.2)
+        press(R1, R1, wait=.8)
+        Screen().tap('Panels: Both', wait=1.5)
+        asked = Screen()
+        check('Both panels: without an upper one the app asks', asked.has('Which is upper?'))
+        asked.tap('This panel above', wait=2)
+        press(L3, wait=1.2)
+        check('Both panels: and the menu is on the lower one then', until(on_lower))
     finally:
         shell('settings delete global overlay_display_devices')
 
@@ -319,7 +372,7 @@ def main():
     if shell('getprop ro.kernel.qemu') != '1' and shell('getprop ro.boot.qemu') != '1':
         sys.exit('This is not a simulator.')
     adb('push', str(ROM), f'{FOLDER}/Isle.nds')
-    parts = {'games': games_and_states, 'settings': settings, 'pad': real_pad, 'panels': two_panels}
+    parts = {'games': games_and_states, 'settings': settings, 'pad': real_pad, 'panels': two_panels, 'touch': touch}
     for name in sys.argv[2:] or parts:
         parts[name]()
     shell(f'am force-stop {APP}')
