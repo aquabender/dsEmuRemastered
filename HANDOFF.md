@@ -9,7 +9,7 @@ The owner wants the look and the features of a [video](https://www.youtube.com/w
 - States are saved, loaded and deleted inside the menu. The last played games start from there. The stylus stick has a live picture.
 - **Sound fix.** In Milestone 5 and its update 1, a new volume or sound delay during a game leaves the game silent until the next pause. The core opened a new sound stream, and nothing started it.
 
-Update 1 of Milestone 5 is published as [twinleaf-m5-update-1-debug](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m5-update-1-debug). The new menu is **not** published.
+The new menu is published as [twinleaf-m6-part-1-debug](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m6-part-1-debug). It waits for the owner's check on the Thor, and so does [update 1 of Milestone 5](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m5-update-1-debug).
 
 ## 2. Files
 
@@ -28,7 +28,7 @@ Sources are at 224dc764 on `thor-dual-screen`. Later commits only change documen
 
 ## 3. Build status
 
-Passing for arm64-v8a, armeabi-v7a and x86_64. APK SHA-256 `292c2982302a6e27916c940f5c1df5218629a50f12742cbd3c95045162090913`, same signer as before, versionCode 40. The local package is `../Milestone-6-part-1/`.
+Passing for arm64-v8a, armeabi-v7a and x86_64. APK SHA-256 `292c2982302a6e27916c940f5c1df5218629a50f12742cbd3c95045162090913`, same signer as before, versionCode 40. The local package is `../Milestone-6-part-1/`, and the published files are byte-identical to it.
 
 Passed on this source: 59 JVM tests, 8 instrumentation tests, 139 and 25,682 native checks, 10 checks of `scene_test.py`, 46 checks of `menu_test.py`. Ten pictures of the older scenes are identical to Milestone 4. See the [test report](docs/TESTS.md#milestone-6-part-1--one-menu-with-tabs).
 
@@ -51,9 +51,9 @@ Passed on this source: 59 JVM tests, 8 instrumentation tests, 139 and 25,682 nat
 
 ## 5. Exact next step
 
-1. If the owner says yes to publishing, publish `../Milestone-6-part-1/` as a pre-release `twinleaf-m6-part-1-debug` (see the notes below), and link it in README, `docs/PROGRESS.md` and here. Ask for every release again.
-2. If the owner reports from the Thor, act on that first. For the menu start with `ui/menu/TabbedMenu.kt` (pad, touch, panels) and `EmulatorMenu.kt` (content).
-3. Else start step 4 of [the plan](docs/MILESTONE-6.md#steps), a state on exit: save a state when a game is left, offer it at the next start, and warn if the save file is newer. Then step 5, the library with the same tabs.
+1. If the owner reports from the Thor, act on that first. For the menu start with `ui/menu/TabbedMenu.kt` (pad, touch, panels) and `EmulatorMenu.kt` (content).
+2. Else start step 4 of [the plan](docs/MILESTONE-6.md#steps), a state on exit: save a state when a game is left, offer it at the next start, and warn if the save file is newer. Then step 5, the library with the same tabs.
+3. Ask the owner before every release. Their yes counts for one build only.
 
 For reports on Phantom Hourglass:
 - **Still wrong somewhere:** ask for the place, a photo and, if possible, a copy of the save file. The owner's copy of the game is in `../my-games/`. It is for the simulator only and must never go into Git, a release or any service.
@@ -88,10 +88,10 @@ The last three lines need the simulator. The last two also need the installed ap
 
 ### Publishing a release
 
-Only when the owner asks. `gh` is not installed on this PC, so part 3, Milestone 4, Milestone 5 and its update 1 were published with a git push and a [one-off GitHub Actions job](https://github.com/aquabender/dsEmuRemastered/actions/runs/51889077199):
+Only when the owner asks. `gh` is not installed on this PC, so every release since part 3 of Milestone 3 was published with a git push and a [one-off GitHub Actions job](https://github.com/aquabender/dsEmuRemastered/actions/runs/51944587160):
 
 1. Make a new Git repository outside this one with `core.autocrlf` set to false. Add the release files, SHA256.txt, notes.md and a workflow with `permissions: contents: write`.
-2. Let the workflow run on pushes to a temporary branch such as `publish/m5`. It runs `sha256sum --check --strict SHA256.txt`, then `gh release create <tag> --repo "$GITHUB_REPOSITORY" --target <commit> --prerelease --title <title> --notes-file notes.md <files>` with `GH_TOKEN: ${{ github.token }}`.
+2. Let the workflow run on pushes to a temporary branch such as `publish/m6-part-1`. It runs `sha256sum --check --strict SHA256.txt`, then `gh release create <tag> --repo "$GITHUB_REPOSITORY" --target <commit> --prerelease --title <title> --notes-file notes.md <files>` with `GH_TOKEN: ${{ github.token }}`.
 3. Push only that branch. Read the files back from the public links, compare the hashes and delete the branch.
 
 The inherited main.yaml runs on every push, and release.yaml on every new tag unless a GitHub Actions job made it. Both fail at "Setup Android SDK" in this repository. They do not affect the app or the releases.

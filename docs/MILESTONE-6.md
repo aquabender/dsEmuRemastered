@@ -1,6 +1,6 @@
 # Milestone 6 · One menu for everything
 
-**Status: steps 1 to 3 are done and tested in the simulator. Steps 4 to 6 are open.** On 2026-12-26 the owner asked for the look and the features of [this video](https://www.youtube.com/watch?v=MwtOv53ZTH8), which introduces another DS emulator. It is the guide for this milestone and the ones after it.
+**Status: steps 1 to 3 are done, tested in the simulator and published as a [pre-release](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m6-part-1-debug). They wait for the owner's check on the Thor. Steps 4 to 6 are open.** On 2026-12-26 the owner asked for the look and the features of [this video](https://www.youtube.com/watch?v=MwtOv53ZTH8), which introduces another DS emulator. It is the guide for this milestone and the ones after it.
 
 ## What the video shows
 

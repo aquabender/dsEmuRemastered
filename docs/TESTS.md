@@ -466,7 +466,7 @@ Twinleaf33 (x86_64) with `-gpu host`. The panel sizes were those of the Thor, 19
 
 | Check | Result |
 | --- | --- |
-| All nine tabs at 620, 450 and 400 dp width and on a 16:9 display, light and dark | Readable and reachable. Longer pages scroll |
+| All nine tabs at 620, 450 and 400 dp width and on a 16:9 display, light and dark | Readable and reachable. Longer pages scroll. The 16:9 display was looked at again with the published APK |
 | Import of the Prism Gallery pack through Android's file picker | Installed and in use at once |
 | Export of a profile through the file picker | The file has the right content |
 | Import of a profile through the file picker | The right one counts at once. A pack and the profile of another game are refused with a reason |

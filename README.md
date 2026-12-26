@@ -4,7 +4,9 @@ An Android 13 handheld fork of [melonDS Android 2.0.1](UPSTREAM.md). It keeps th
 
 ## Milestone 6 · one menu with tabs
 
-Press **L3** in a game. One menu with nine tabs opens on the lower panel, and the game stays visible on the upper one. Every change counts at once. The [plan](docs/MILESTONE-6.md) shows what comes next. **This menu has been tested in the simulator and not on a Thor yet. It is not in a release yet.**
+Press **L3** in a game. One menu with nine tabs opens on the lower panel, and the game stays visible on the upper one. Every change counts at once. The [plan](docs/MILESTONE-6.md) shows what comes next. **This menu has been tested in the simulator and not on a Thor yet.**
+
+Install the APK from the [part 1 pre-release](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m6-part-1-debug) over the previous build. It has everything from the milestones below too. It also fixes a sound fault: in Milestone 5 and its update 1, a new volume during a game made it silent until the next pause.
 
 ![Games, states, graphics and controls in the new menu](docs/avd/menu.jpg)
 
