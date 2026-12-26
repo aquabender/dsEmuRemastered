@@ -36,6 +36,9 @@ interface EmulatorManager {
 
     suspend fun resetEmulator()
 
+    /** Lets a paused game draw some frames. Does nothing while it runs. */
+    fun drawWhilePaused(frames: Int)
+
     suspend fun updateCheats(cheats: List<Cheat>)
     suspend fun setupRetroAchievements(achievementData: GameAchievementData)
     fun unloadRetroAchievementsData()

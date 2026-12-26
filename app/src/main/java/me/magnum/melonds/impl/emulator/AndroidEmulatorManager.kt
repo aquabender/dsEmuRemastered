@@ -176,6 +176,10 @@ class AndroidEmulatorManager(
         MelonEmulator.resetEmulation()
     }
 
+    override fun drawWhilePaused(frames: Int) {
+        MelonEmulator.drawWhilePaused(frames)
+    }
+
     override suspend fun updateCheats(cheats: List<Cheat>) {
         MelonEmulator.setupCheats(cheats.toTypedArray())
     }

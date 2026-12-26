@@ -105,6 +105,9 @@ object MelonEmulator {
 
     external fun resetEmulation()
 
+    /** Lets a paused game draw some frames, so that a changed setting or a picture for a state shows up. */
+    external fun drawWhilePaused(frames: Int)
+
 	external fun stopEmulation()
 
     fun saveState(path: Uri): Boolean {

@@ -44,8 +44,10 @@ pthread_cond_t emuThreadCond;
 
 bool started = false;
 bool stop;
-bool paused;
+std::atomic_bool paused = false;
 std::atomic_bool isThreadReallyPaused = false;
+// Frames that a paused game still draws. Guarded by emuThreadMutex.
+int framesWhilePaused = 0;
 int observedFrames = 0;
 float fps = 0;
 int targetFps;
@@ -97,11 +99,21 @@ void queueConfiguration(std::unique_ptr<MelonDSAndroid::EmulatorConfiguration> c
     pendingConfiguration = std::move(configuration);
 }
 
+// Held while the core opens, starts or pauses its sound stream.
+std::mutex soundMutex;
+
 void applyPendingConfiguration() {
     std::unique_lock<std::mutex> lock(configurationMutex);
     auto configuration = std::move(pendingConfiguration);
     lock.unlock();
-    if (configuration) MelonDSAndroid::updateEmulatorConfiguration(std::move(configuration));
+    if (!configuration) return;
+    const auto sound = configuration->audioSettings;
+    std::lock_guard<std::mutex> soundLock(soundMutex);
+    MelonDSAndroid::updateEmulatorConfiguration(std::move(configuration));
+    // The core decides by the volume from before the change if it needs a sound stream. Now it knows the new one.
+    MelonDSAndroid::updateAudioSettings(sound);
+    // Another volume or delay gets a new stream, which stays silent until somebody starts it.
+    if (!paused) MelonDSAndroid::startAudio();
 }
 
 /// After a pause request the emulation thread still finishes its frame. States may only be
@@ -109,6 +121,10 @@ void applyPendingConfiguration() {
 void awaitPause() {
     while (started && paused && !isThreadReallyPaused);
 }
+
+/// Held while a frame runs and while a state is saved or loaded. A paused game can still draw a frame
+/// at any time, so waiting for the pause is not enough to keep the two apart.
+std::mutex frameMutex;
 }
 
 extern "C"
@@ -355,6 +371,7 @@ Java_me_magnum_melonds_MelonEmulator_startEmulation(JNIEnv* env, jobject thiz)
 {
     stop = false;
     isThreadReallyPaused = false;
+    framesWhilePaused = 0;
     limitFps = true;
     targetFps = 60;
     isFastForwardEnabled = false;
@@ -429,6 +446,7 @@ Java_me_magnum_melonds_MelonEmulator_pauseEmulation(JNIEnv* env, jobject thiz)
         pthread_mutex_unlock(&emuThreadMutex);
     }
 
+    std::lock_guard<std::mutex> lock(soundMutex);
     MelonDSAndroid::pause();
 }
 
@@ -450,6 +468,7 @@ Java_me_magnum_melonds_MelonEmulator_resumeEmulation(JNIEnv* env, jobject thiz)
         pthread_mutex_unlock(&emuThreadMutex);
     }
 
+    std::lock_guard<std::mutex> lock(soundMutex);
     MelonDSAndroid::resume();
 }
 
@@ -466,7 +485,10 @@ Java_me_magnum_melonds_MelonEmulator_resetEmulation(JNIEnv* env, jobject thiz) {
 
         // Make sure that the thread is really paused to avoid data corruption
         while (!isThreadReallyPaused);
-        MelonDSAndroid::reset();
+        {
+            std::lock_guard<std::mutex> lock(frameMutex);
+            MelonDSAndroid::reset();
+        }
         Java_me_magnum_melonds_MelonEmulator_resumeEmulation(env, thiz);
     } else {
         // If the emulation is stopping, just ignore it
@@ -474,11 +496,26 @@ Java_me_magnum_melonds_MelonEmulator_resetEmulation(JNIEnv* env, jobject thiz) {
     }
 }
 
+JNIEXPORT void JNICALL
+Java_me_magnum_melonds_MelonEmulator_drawWhilePaused(JNIEnv* env, jobject thiz, jint frames)
+{
+    if (!started) return;
+    pthread_mutex_lock(&emuThreadMutex);
+    if (!stop && paused) {
+        framesWhilePaused = frames;
+        // The thread counts as running from here on, so that a state waits for these frames.
+        isThreadReallyPaused = false;
+        pthread_cond_broadcast(&emuThreadCond);
+    }
+    pthread_mutex_unlock(&emuThreadMutex);
+}
+
 JNIEXPORT jboolean JNICALL
 Java_me_magnum_melonds_MelonEmulator_saveStateInternal(JNIEnv* env, jobject thiz, jstring path)
 {
     const char* saveStatePath = path == nullptr ? nullptr : env->GetStringUTFChars(path, JNI_FALSE);
     awaitPause();
+    std::lock_guard<std::mutex> lock(frameMutex);
     // A state always holds the game's own numbers, so it also loads with widescreen off.
     Twinleaf::Widescreen::Originals originals;
     return MelonDSAndroid::saveState(saveStatePath);
@@ -489,6 +526,7 @@ Java_me_magnum_melonds_MelonEmulator_loadStateInternal(JNIEnv* env, jobject thiz
 {
     const char* saveStatePath = path == nullptr ? nullptr : env->GetStringUTFChars(path, JNI_FALSE);
     awaitPause();
+    std::lock_guard<std::mutex> lock(frameMutex);
     const bool loaded = MelonDSAndroid::loadState(saveStatePath);
     Twinleaf::Widescreen::MemoryReplaced();
     Twinleaf::WideView::MemoryReplaced();
@@ -531,9 +569,12 @@ Java_me_magnum_melonds_MelonEmulator_loadRewindState(JNIEnv* env, jobject thiz, 
             .frame = frame
         };
 
-        result = MelonDSAndroid::loadRewindState(state);
-        Twinleaf::Widescreen::MemoryReplaced();
-        Twinleaf::WideView::MemoryReplaced();
+        {
+            std::lock_guard<std::mutex> lock(frameMutex);
+            result = MelonDSAndroid::loadRewindState(state);
+            Twinleaf::Widescreen::MemoryReplaced();
+            Twinleaf::WideView::MemoryReplaced();
+        }
 
         // Resume emulation if it was running
         if (!wasPaused) {
@@ -737,15 +778,18 @@ void* emulate(void*)
     for (;;)
     {
         pthread_mutex_lock(&emuThreadMutex);
-        if (paused) {
+        if (!paused) {
+            framesWhilePaused = 0;
+        } else if (framesWhilePaused == 0) {
             isThreadReallyPaused = true;
-            while (paused && !stop)
+            while (paused && !stop && framesWhilePaused == 0)
                 pthread_cond_wait(&emuThreadCond, &emuThreadMutex);
 
             frameLimitError = 0;
             lastTick = getCurrentMillis();
             isThreadReallyPaused = false;
         }
+        if (framesWhilePaused > 0) framesWhilePaused--;
 
         if (stop) {
             pthread_mutex_unlock(&emuThreadMutex);
@@ -756,9 +800,13 @@ void* emulate(void*)
 
         auto frameStart = std::chrono::steady_clock::now();
 
-        applyPendingCodes();
-        applyPendingConfiguration();
-        u32 nLines = MelonDSAndroid::loop();
+        u32 nLines;
+        {
+            std::lock_guard<std::mutex> lock(frameMutex);
+            applyPendingCodes();
+            applyPendingConfiguration();
+            nLines = MelonDSAndroid::loop();
+        }
 
         auto frameDuration = std::chrono::steady_clock::now() - frameStart;
         if (performanceHintSession != nullptr)
