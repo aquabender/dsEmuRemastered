@@ -444,13 +444,13 @@ Not done yet. Requested checks:
 
 ## Milestone 6, part 1 · one menu with tabs
 
-Source [7524ac7b](https://github.com/aquabender/dsEmuRemastered/commit/7524ac7b). The first three steps of [Milestone 6](MILESTONE-6.md): the parts of the new menu, the menu in the game, and changes that are visible at once. APK SHA-256 `33fcc2872a9372fe39bef562f9062ad83cf951390694358b046634a8cfbcc4a9`, same signer as before.
+Source [224dc764](https://github.com/aquabender/dsEmuRemastered/commit/224dc764). The first three steps of [Milestone 6](MILESTONE-6.md): the parts of the new menu, the menu in the game, and changes that are visible at once. APK SHA-256 `292c2982302a6e27916c940f5c1df5218629a50f12742cbd3c95045162090913`, same signer as before.
 
 ### Automated checks
 
 - The app builds for arm64-v8a, armeabi-v7a and x86_64. All 59 JVM tests passed. Six of them are new: where the pad goes on a page, the facts from a cartridge header, triggers that are never shared, and the size limit of a profile file.
 - All eight instrumentation tests passed. So did the 139 checks of the patch runner, the 25,682 checks of the wide view and the ten checks of `tools/widescreen/scene_test.py`. They were repeated because the loop of the emulator has changed.
-- `tools/menu/menu_test.py` is new. It opens the menu over Prism Isle in the simulator, uses it and checks what happened in the app's files, in the picture and in Android's list of playing sounds. All 37 checks passed.
+- `tools/menu/menu_test.py` is new. It opens the menu over Prism Isle in the simulator, uses it and checks what happened in the app's files, in the picture and in Android's list of playing sounds. All 46 checks passed.
 
 | Part | Checks | What it does |
 | --- | ---: | --- |
@@ -458,6 +458,7 @@ Source [7524ac7b](https://github.com/aquabender/dsEmuRemastered/commit/7524ac7b)
 | settings | 13 | Upper screen, Wide 3D, 3D resolution, both filters, Original, volume, stylus stick, cheat switch, dark look, profile reset, pad after touch |
 | pad | 5 | A virtual gamepad with a cross that is an axis, a cross that is reported twice, a held stick, and the stick on the Controls tab |
 | panels | 10 | Menu on the lower panel and game on the upper one, changes that are visible at once, whole pixels, a panel that goes away and comes back, sleep |
+| touch | 9 | A finger on the lower panel: Reset, a tab, a pill, a switch, the X. One panel and both again, also when nobody has said which one is the upper |
 
 ### Tried by hand in the simulator
 
@@ -468,6 +469,8 @@ Twinleaf33 (x86_64) with `-gpu host`. The panel sizes were those of the Thor, 19
 | All nine tabs at 620, 450 and 400 dp width and on a 16:9 display, light and dark | Readable and reachable. Longer pages scroll |
 | Import of the Prism Gallery pack through Android's file picker | Installed and in use at once |
 | Export of a profile through the file picker | The file has the right content |
+| Import of a profile through the file picker | The right one counts at once. A pack and the profile of another game are refused with a reason |
+| Same size on both panels | Rulers on both panels. Save keeps the change, Cancel does not, and Reset clears it |
 | Video settings from the Graphics tab, then Back | The menu is still open on the same row |
 | Rewind from the States tab | The moments are listed, and one can be chosen. Without a moment there is a short message |
 | Another game from the Games tab | Asks "Stop and play?", then the other game runs |
@@ -475,6 +478,7 @@ Twinleaf33 (x86_64) with `-gpu host`. The panel sizes were those of the Thor, 19
 | Update over the published update 1 | A state and a profile that were made there show up in the new menu |
 | Library | Same cards as before, in the new colors |
 | The five older scenes, in software and at 4× | Identical to Milestone 4 in ten captures |
+| Panels, One and then Both | The second panel stayed unused, because the app forgot which one is the upper. Fixed, and the test covers it |
 | Crashes | One while building, in the Graphics tab. It is fixed, and the test opens this tab |
 
 ### Sound after a new volume

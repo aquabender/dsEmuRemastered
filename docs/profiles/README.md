@@ -1,8 +1,8 @@
 # Twinleaf game profiles
 
-Pause a DS game and choose Tools → Profile, or choose Profile in the library. Touch Focus + stick steering is a one-tap preset, then Save commits it to this ROM only. Back discards edits. To return to inherited settings, reset one row or all overrides. Remove game profile deletes its imported values and local overrides. R3 is a temporary swap. The ROM is never modified.
+In a running game, open the menu. Every choice that belongs to one game goes into its profile at once, and System → Game profile exports, imports or resets it. For a game that is not running, hold its card in the library and choose Profile. Touch Focus + stick steering is a one-tap preset there, then Save commits it to this ROM only. Back discards edits. To return to inherited settings, reset one row or all overrides. Remove game profile deletes its imported values and local overrides. R3 is a temporary swap. The ROM is never modified.
 
-The supplied [test profile](panel-test.json) targets the exact original Panel Test binary published in the Milestone 1 release. Copy the JSON to Android storage and choose Import profile while editing the matching game. Review it and save. Import replaces the draft only. The full SHA-256 of the decompressed game, four-byte game code (non-alphanumeric bytes normalized to #), final region character and header byte 0x1E must match. Generic homebrew is distinguished by digest. Another build of Panel Test needs its own profile.
+The supplied [test profile](panel-test.json) targets the exact original Panel Test binary published in the Milestone 1 release. Copy the JSON to Android storage and choose Import profile while editing the matching game. Review it and save. In the library, Import replaces the draft only. In the menu it counts at once. The full SHA-256 of the decompressed game, four-byte game code (non-alphanumeric bytes normalized to #), final region character and header byte 0x1E must match. Generic homebrew is distinguished by digest. Another build of Panel Test needs its own profile.
 
 ## Format
 
@@ -38,7 +38,7 @@ The version 2 schema adds three optional fields. Existing profiles keep their gl
 
 The optional [Prism Ridge profile](prism.json) requests 2× internal 3D, Sharp on the top LCD and Nearest on the touchscreen. It matches only the supplied build of Prism.nds. On devices without ES 3.1 the scale request remains in the profile but stays inactive. The existing [Panel Test profile](panel-test.json) still belongs to Twinleaf.nds.
 
-Original is a temporary comparison switch. It requests native 1× software rendering with nearest sampling on both LCDs. Use profile restores your saved choices. Neither action changes profile JSON, controls, display assignment or touch mapping. Original also disables the Horizon camera for the current comparison.
+Original is a temporary comparison switch in the Graphics tab. It requests native 1× software rendering with nearest sampling on both LCDs. Enhanced restores your saved choices. Neither action changes profile JSON, controls, display assignment or touch mapping. Original also disables the Horizon camera for the current comparison.
 
 ## HD packs
 

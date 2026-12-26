@@ -2,7 +2,7 @@
 
 An HD pack replaces a game's textures and bitmap letters with sharper versions. It is a zip with PNG images and one `pack.json`. It holds pictures only: no scripts, shaders or memory addresses. The ROM is never changed.
 
-To use one, pause the game and choose Graphics → HD pack, or open the game's profile in the library. Import the zip, pick the pack and save. A pack works with one exact ROM, and it needs OpenGL ES 3.1 or newer. Original in the Graphics tab shows the game without the pack at any time.
+To use one, open the menu in the game, go to **Packs** and choose the zip under **Import a pack**. It is in use at once. You can also import it in the game's profile in the library, and save there. A pack works with one exact ROM, and it needs OpenGL ES 3.1 or newer. Original in the Graphics tab shows the game without the pack at any time. In builds up to Milestone 5, the packs are under Graphics → HD pack.
 
 The Graphics tab counts the textures and letters the pack is replacing right now. Whatever a pack leaves out keeps its original look.
 

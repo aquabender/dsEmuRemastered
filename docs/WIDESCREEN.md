@@ -26,13 +26,14 @@ The patches come from [TWiLight Menu++](https://github.com/DS-Homebrew/TWiLightM
 
 ## Turn it on
 
-1. Start the game and open the quick menu with L3 or Back.
-2. Go to **Graphics** with L1 and choose **Widescreen**. It switches between Off, 16:10, 16:9 and Wide 3D. A game without a patch has only Off and Wide 3D.
-3. Choose **Save & play**.
+1. Start the game and open the menu with L3 or Back.
+2. Go to **Display** and choose a value for **Widescreen**: Off, 16:10, 16:9 or Wide 3D. A game without a patch has only Off and Wide 3D. The change is visible at once.
 
-The choice belongs to the game's profile, so you can also set it with **Profile** in the library. **Original** in Graphics always brings back the untouched 4:3 picture.
+In builds up to Milestone 5, Widescreen is under **Graphics**, and **Save & play** applies it.
 
-The line above the buttons says what is happening:
+The choice belongs to the game's profile, so you can also set it with **Profile** in the library. **Original** in the Graphics tab always brings back the untouched 4:3 picture.
+
+The line under Widescreen says what is happening:
 
 | Text | Meaning |
 | --- | --- |

@@ -13,13 +13,14 @@ Update 1 of Milestone 5 is published as [twinleaf-m5-update-1-debug](https://git
 
 ## 2. Files
 
-Sources are at 7524ac7b on `thor-dual-screen`. Later commits only change documents and the test tool.
+Sources are at 224dc764 on `thor-dual-screen`. Later commits only change documents and the test tool.
 
 - **C++ and JNI:** `app/src/main/cpp/MelonDSAndroidJNI.cpp`. `drawWhilePaused`, a lock between frames and states, a lock for the sound stream, `startAudio` after new settings.
 - **Kotlin, parts of the menu:** `ui/menu/MenuControls.kt`, `MenuCursor.kt`, `MenuFrame.kt`, `PageBuilder.kt`, `TabbedMenu.kt`.
 - **Kotlin, what is on the tabs:** `ui/emulator/EmulatorMenu.kt`, wired in `EmulatorActivity.kt` and `EmulatorViewModel.kt`. Also `model/ToastEvent.kt`, `model/EmulatorOverlay.kt`, `model/EmulatorUiEvent.kt`, `render/ExternalPresentation.kt`.
 - **Kotlin, profiles and look:** `profiles/TwinUi.kt`, `CartInfo.kt`, `StickPreview.kt`, `GameProfile.kt`, `ProfileStore.kt`, `ProfileActivity.kt`, `Widescreen.kt`, `ui/romlist/RomListFragment.kt`.
 - **Kotlin, bridge:** `MelonEmulator.kt`, `domain/services/EmulatorManager.kt`, `impl/emulator/AndroidEmulatorManager.kt`.
+- **Kotlin, panels:** `impl/layout/ThorSettings.kt`. Panels → Both keeps the assignment of the panels.
 - **Resources:** `drawable/menu_*.xml`, one new string.
 - **Removed:** `ui/emulator/QuickMenu.kt`, `PauseMenuOption.kt`, `model/PauseMenu.kt`, `firmware/FirmwarePauseMenuOption.kt`, `rom/RomPauseMenuOption.kt`, `rom/SaveStateAdapter.kt`, `layout/item_save_state_slot.xml`.
 - **Tests:** `app/src/test/java/me/magnum/melonds/MenuTest.kt`, `tools/menu/menu_test.py`.
@@ -27,9 +28,9 @@ Sources are at 7524ac7b on `thor-dual-screen`. Later commits only change documen
 
 ## 3. Build status
 
-Passing for arm64-v8a, armeabi-v7a and x86_64. APK SHA-256 `33fcc2872a9372fe39bef562f9062ad83cf951390694358b046634a8cfbcc4a9`, same signer as before, versionCode 40. The local package is `../Milestone-6-part-1/`.
+Passing for arm64-v8a, armeabi-v7a and x86_64. APK SHA-256 `292c2982302a6e27916c940f5c1df5218629a50f12742cbd3c95045162090913`, same signer as before, versionCode 40. The local package is `../Milestone-6-part-1/`.
 
-Passed on this source: 59 JVM tests, 8 instrumentation tests, 139 and 25,682 native checks, 10 checks of `scene_test.py`, 37 checks of `menu_test.py`. Ten pictures of the older scenes are identical to Milestone 4. See the [test report](docs/TESTS.md#milestone-6-part-1--one-menu-with-tabs).
+Passed on this source: 59 JVM tests, 8 instrumentation tests, 139 and 25,682 native checks, 10 checks of `scene_test.py`, 46 checks of `menu_test.py`. Ten pictures of the older scenes are identical to Milestone 4. See the [test report](docs/TESTS.md#milestone-6-part-1--one-menu-with-tabs).
 
 ## 4. Known bugs and open points
 

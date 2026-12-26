@@ -372,6 +372,9 @@ def main():
     if shell('getprop ro.kernel.qemu') != '1' and shell('getprop ro.boot.qemu') != '1':
         sys.exit('This is not a simulator.')
     adb('push', str(ROM), f'{FOLDER}/Isle.nds')
+    # Rewind adds a row to the States tab.
+    shell(f'am force-stop {APP}')
+    shell(f"run-as {APP} sed -i 's/name=\"enable_rewind\" value=\"true\"/name=\"enable_rewind\" value=\"false\"/' shared_prefs/{APP}_preferences.xml")
     parts = {'games': games_and_states, 'settings': settings, 'pad': real_pad, 'panels': two_panels, 'touch': touch}
     for name in sys.argv[2:] or parts:
         parts[name]()

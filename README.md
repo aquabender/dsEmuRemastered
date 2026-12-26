@@ -117,13 +117,13 @@ On Linux or macOS use your SDK and JDK paths and `./gradlew`. For an offline ins
 
 1. Open **Twinleaf DS**. Choose **Set ROM directory**, select a dedicated folder of your own software and grant access. Select a game. An [original test program](tools/panel-test/README.md) is included as source.
 2. On Thor the physical upper LCD should show the DS top, regardless of launch panel. For unknown displays choose which symbol is above the other. The triangle identifies the host. Only the LCD with touch content accepts the stylus.
-3. **R3** swaps the images. **L3**, Mode or Android Back opens pause. In **Tools → Display**, choose **Assign displays** to correct the panel order, **Auto** to forget the assignment or **Single screen** to stack the LCDs. Toggle integer scaling or multi-finger averaging here. Use **Classic** to restore screen order. Remove any Touch Focus profile if you also want Classic on the next launch.
+3. **R3** swaps the images. **L3**, Mode or Android Back opens the menu. In the **Display** tab, **Which panel is which** corrects the panel order, and **Panels → One** stacks both LCDs on one panel. **Whole pixels** is there too. **Average fingers** is in the **Controls** tab.
 4. D-pad and left stick move. The east, south, north and west buttons map to DS A, B, X and Y with Android standard button positions. L1/R1, Start and Select map directly. Remap keys under controller settings if the system swaps labels or intercepts Mode. Thor Dual keeps both images clear of virtual buttons.
-5. Save in-game and exit cleanly through pause. Default save RAM and states use the package's external files directory under `Android/data/io.github.aquabender.twinleaf.dev/files/saves`. Back up before uninstalling. Avoid sharing folders with upstream or importing states from different builds. Equal ROM filenames can collide in the same save folder. Select a separate directory in save settings if needed.
+5. Save in the game and leave it with **Games → Stop** in the menu. Default save RAM and states use the package's external files directory under `Android/data/io.github.aquabender.twinleaf.dev/files/saves`. Back up before uninstalling. Avoid sharing folders with upstream or importing states from different builds. Equal ROM filenames can collide in the same save folder. Select a separate directory in save settings if needed.
 
 ## Troubleshooting
 
-The debug **Twinleaf · Panel test** launcher runs without a ROM. A swaps, X assigns, and the same controls are available at the top of the host. Its frame numbers count diagnostic ticks. To troubleshoot a missing LCD, turn on both displays, reopen the app and use Assign displays. If Android refuses the window, both images remain on the host. Reconnect or use Auto to retry. A virtual overlay cannot verify a physical touchscreen or panel latency.
+The debug **Twinleaf · Panel test** launcher runs without a ROM. A swaps, X assigns, and the same controls are available at the top of the host. Its frame numbers count diagnostic ticks. To troubleshoot a missing LCD, turn on both displays, reopen the app and use **Display → Which panel is which**. If Android refuses the window, both images remain on the host. Reconnect the display and choose it there again. A virtual overlay cannot verify a physical touchscreen or panel latency.
 
 ## Source and attribution
 
