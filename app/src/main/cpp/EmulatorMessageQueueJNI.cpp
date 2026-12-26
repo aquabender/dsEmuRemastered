@@ -1,6 +1,7 @@
 #include <jni.h>
 #include <unistd.h>
 #include <fcntl.h>
+#include <sys/uio.h>
 #include <Platform.h>
 
 // messagePipes[0] -> read
@@ -50,13 +51,10 @@ namespace MelonDSAndroid {
             return;
         }
 
-        struct {
-            int type;
-            int dataLength;
-        } event = { type, dataLength };
-
-        write(messagePipes[1], &event, sizeof(event));
-        if (data != nullptr)
-            write(messagePipes[1], data, dataLength);
+        // In one piece. After a write of its own for the type, the reader could look for the data before it is there,
+        // and then it drops the message.
+        int event[] = { type, data != nullptr ? dataLength : 0 };
+        const iovec parts[] = { { event, sizeof(event) }, { data, static_cast<size_t>(event[1]) } };
+        writev(messagePipes[1], parts, 2);
     }
 }

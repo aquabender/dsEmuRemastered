@@ -1,10 +1,11 @@
 """Leaves a game in every way there is and checks how it goes on at the next start.
 
-Usage: python -B tools/states/resume_test.py <adb serial of a simulator> [leave] [save] [write] [broken] [timing] [launcher]
+Usage: python -B tools/states/resume_test.py <adb serial of a simulator> [--beside] [leave] [save] [write] [broken] [timing] [launcher]
 Needs ANDROID_HOME, the debug app and one display of 1920x1080 (adb shell wm size 1920x1080).
 It plays three scenes, which `python tools/panel-test/build.py` builds with --gallery, --isle and --off. It replaces their
 states and save files, so it refuses to run on a real device.
-Every part takes about a minute.
+Every part takes about a minute. With --beside the states and save files are next to the games. The app gets those files
+from Android's own file service, which takes longer.
 """
 import re
 import sys
@@ -16,6 +17,11 @@ sys.path.insert(0, str(ROOT / 'tools/menu'))
 import menu_test
 from menu_test import A, APP, B, DOWN, FOLDER, L3, RIGHT, SAVES, Capture, Screen, adb, check, gamepad, has_sound, press, setting, shell, until
 
+BESIDE = '--beside' in sys.argv
+if BESIDE:
+    sys.argv.remove('--beside')
+    SAVES = FOLDER
+GAMES = 'Gallery', 'Isle', 'Off'
 PLACE, SAVE = f'{SAVES}/Gallery.ml9', f'{SAVES}/Gallery.sav'
 PREFERENCES = f'shared_prefs/{APP}_preferences.xml'
 ACTIVITY = f'{APP}/me.magnum.melonds.ui.emulator.EmulatorActivity'
@@ -59,7 +65,8 @@ def close():
 
 def fresh():
     close()
-    shell(f'rm -f {SAVES}/Gallery.* {SAVES}/Isle.* {SAVES}/Off.*')
+    shell('rm -f ' + ' '.join(f'{SAVES}/{game}.{kind}' for game in GAMES for kind in ('ml?', 'sav')))
+    prefer('use_rom_dir', f'<boolean name="use_rom_dir" value="{str(BESIDE).lower()}" />')
     switch(True)
     prefer('continuing_rom')
 
@@ -331,9 +338,10 @@ def timing():
     for _ in range(6):
         shell(f'input keyevent {L3}')
     time.sleep(2)
-    press(B)
+    if scene() is None:  # The menu is open. Without it, B would reach the game now and then, and that resets the scene.
+        press(B)
     palette()
-    check('the menu button during the start does not freeze the game', plays('teal'))
+    check('the menu button during the start does not freeze the game', plays('teal'), scene(), has_sound())
     close()
 
     def left():
@@ -347,6 +355,15 @@ def timing():
     shell(f'input keyevent --longpress {DS_X}')
     check('a game that switches the DS off ends', before and until(lambda: not running()))
     check('and leaves no place', until(lambda: not left()))
+
+    def ends():
+        start('Off')
+        until(has_sound)
+        time.sleep(.3)
+        shell(f'input keyevent --longpress {DS_X}')
+        return until(lambda: not running(), 3)
+    # The app once missed about every fourth of these messages from the emulator.
+    check('it ends every time, eight times in a row', all(ends() for _ in range(8)))
 
 
 def launcher():
@@ -381,17 +398,20 @@ def launcher():
 def main():
     if shell('getprop ro.kernel.qemu') != '1' and shell('getprop ro.boot.qemu') != '1':
         sys.exit('This is not a simulator.')
-    for game in ('Gallery', 'Isle', 'Off'):
+    for game in GAMES:
         adb('push', str(ROOT / f'tools/panel-test/{game}.nds'), f'{FOLDER}/{game}.nds')
     shell(f"am force-stop {APP}; run-as {APP} sh -c 'echo \"<map></map>\" > shared_prefs/game_profiles.xml'")
     menu_test.write('thor_dual', '<boolean name="enabled" value="true" /><boolean name="oled" value="false" />')
     parts = {'leave': leave, 'save': save_file, 'write': write, 'broken': broken, 'timing': timing, 'launcher': launcher}
-    for name in sys.argv[2:] or parts:
-        shell('logcat -c')
-        parts[name]()
-        found = crashes()
-        check(f'{name}: no crash', not found, found)
-    fresh()
+    try:
+        for name in sys.argv[2:] or parts:
+            shell('logcat -c')
+            parts[name]()
+            found = crashes()
+            check(f'{name}: no crash', not found, found)
+    finally:
+        fresh()
+        prefer('use_rom_dir')
     print(f'{menu_test.passed} of {menu_test.passed + menu_test.failed} checks passed')
     sys.exit(menu_test.failed > 0)
 
