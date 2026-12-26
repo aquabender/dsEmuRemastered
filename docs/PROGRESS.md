@@ -1,6 +1,6 @@
 # Twinleaf DS · development log
 
-Branch `thor-dual-screen`. Milestones 1 to 3 part 3 are confirmed on the Thor. Milestone 4 and [Milestone 5](MILESTONE-5.md) are published. The owner found wrong sides in Phantom Hourglass with Milestone 5. [Update 1](MILESTONE-5.md#update-1) fixes them. That and part 1 of [Milestone 6](MILESTONE-6.md), one menu with tabs, are published and confirmed on the Thor. Milestone 4 has no report from the Thor yet. See the latest entries below. Origin is https://github.com/aquabender/dsEmuRemastered.git and upstream is https://github.com/rafaelvcaetano/melonDS-android.git.
+Branch `thor-dual-screen`. Milestones 1 to 3 part 3 are confirmed on the Thor. Milestone 4 and [Milestone 5](MILESTONE-5.md) are published. The owner found wrong sides in Phantom Hourglass with Milestone 5. [Update 1](MILESTONE-5.md#update-1) fixes them. That and part 1 of [Milestone 6](MILESTONE-6.md), one menu with tabs, are published and confirmed on the Thor. Part 2, a game that goes on where it was left, is published. It and Milestone 4 have no report from the Thor yet. See the latest entries below. Origin is https://github.com/aquabender/dsEmuRemastered.git and upstream is https://github.com/rafaelvcaetano/melonDS-android.git.
 
 ## Starting point
 
@@ -281,5 +281,5 @@ On 2026-12-26 the owner asked for the look and the features of a [video](https:/
   - **646b6529** writes the save file as soon as the game leaves the screen. The published builds lose a save if the app is swiped away within a second or two after it.
   - **65cf159e** fixes a black screen after a game has switched the DS off. The app dropped the message about it in 6 of 34 tries with the published part 1. The fault is older than this project. Vibration and achievements use the same way.
   - `tools/states/test_states.py` (86 checks) and `tools/states/resume_test.py` (58 checks, for two kinds of save folders) are new. All older tests pass as before. See the [test report](TESTS.md#milestone-6-part-2--a-game-goes-on-where-it-was-left).
-  - The debug APK for all three processor types is built from 65cf159e with the unchanged signing key and installs over part 1. The local package is `../Milestone-6-part-2/`. It is not published.
+  - The debug APK for all three processor types is built from 65cf159e with the unchanged signing key and installs over part 1. The local package is `../Milestone-6-part-2/`. The owner approved it, and it was published on 2026-12-26 as [twinleaf-m6-part-2-debug](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m6-part-2-debug), tagged at d6d36225. The public files are byte-identical to the tested ones.
 - **Next task:** step 5, the library with cards and the same tabs as the menu.

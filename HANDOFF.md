@@ -2,7 +2,7 @@
 
 ## 1. What changed and why
 
-The owner wants the look and the features of a [video](https://www.youtube.com/watch?v=MwtOv53ZTH8) about another DS emulator. [docs/MILESTONE-6.md](docs/MILESTONE-6.md) has the plan. Steps 1 to 3, the menu with tabs, are [published](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m6-part-1-debug) and confirmed on the owner's Thor. Step 4 is new and tested in the simulator only:
+The owner wants the look and the features of a [video](https://www.youtube.com/watch?v=MwtOv53ZTH8) about another DS emulator. [docs/MILESTONE-6.md](docs/MILESTONE-6.md) has the plan. Steps 1 to 3, the menu with tabs, are [published](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m6-part-1-debug) and confirmed on the owner's Thor. Step 4 is new and [published as part 2](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m6-part-2-debug). It is tested in the simulator only:
 
 - **A game goes on where it was left,** however it was left: Stop, Home, sleep, another game, or swiping the app away. If the save file is another one now, the app asks. [How it works](docs/MILESTONE-6.md#continue-where-you-left-off).
 - **Three faults of the published builds are fixed.** A save was lost if the app was swiped away right after it. The app crashed if another launcher cleared it and started a second game. A game that switched the DS off sometimes left a black screen.
@@ -20,13 +20,13 @@ The app code is at 65cf159e on `thor-dual-screen`. Later commits only change doc
 
 ## 3. Build status
 
-Passing for arm64-v8a, armeabi-v7a and x86_64. APK SHA-256 `de384631897563a58315c4e7ce120a7da09015eea8128e1a7a3e9884fc4f8541`, same signer as before, versionCode 40. The local package is `../Milestone-6-part-2/`. **It is not published.**
+Passing for arm64-v8a, armeabi-v7a and x86_64. APK SHA-256 `de384631897563a58315c4e7ce120a7da09015eea8128e1a7a3e9884fc4f8541`, same signer as before, versionCode 40. The local package is `../Milestone-6-part-2/`. The owner approved it, and it was published on 2026-12-26 as [twinleaf-m6-part-2-debug](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m6-part-2-debug).
 
 Passed with this APK: 59 JVM tests, 8 instrumentation tests, 139, 25,682 and 86 native checks, 10 checks of `scene_test.py`, 46 of `menu_test.py`, and 58 of `resume_test.py` for each of two save folders. See the [test report](docs/TESTS.md#milestone-6-part-2--a-game-goes-on-where-it-was-left).
 
 ## 4. Known bugs and open points
 
-- Part 2 has not run on a Thor. The checks to ask for are [here](docs/TESTS.md#thor-verification-6).
+- There is no report from the Thor about part 2 yet. The checks the owner was asked for are [here](docs/TESTS.md#thor-verification-6).
 - Going on is off in hardcore mode and in DSi mode. A state from a version of the core with another format is not used, and then the game starts from the beginning.
 - When the app closes, it waits at most five seconds for the storage. A place that takes longer can be lost, and then the game starts from the beginning.
 - Not tested at all: the menu over the DS's own firmware menu, RetroAchievements and hardcore mode, the microphone choice "This device", a save folder on a real memory card.
@@ -46,8 +46,8 @@ Passed with this APK: 59 JVM tests, 8 instrumentation tests, 139, 25,682 and 86 
 ## 5. Exact next step
 
 1. If the owner reports from the Thor, act on that first. For going on after a game was left, start with `EmulatorViewModel.kt`. For the menu, start with `ui/menu/TabbedMenu.kt` (pad, touch, panels) and `EmulatorMenu.kt` (content).
-2. If the owner wants part 2 on GitHub, publish `../Milestone-6-part-2/` as a new pre-release, see below. Ask before every release. A yes counts for one build only.
-3. Else start step 5 of [the plan](docs/MILESTONE-6.md#steps): the library with cards, and the same tabs for a game that is not running. The parts in `ui/menu/` are made for that. Start with `ui/romlist/RomListFragment.kt` and `LibraryPanels.kt`. `profiles/ProfileActivity.kt` goes away at the end.
+2. Then start step 5 of [the plan](docs/MILESTONE-6.md#steps): the library with cards, and the same tabs for a game that is not running. The parts in `ui/menu/` are made for that. Start with `ui/romlist/RomListFragment.kt` and `LibraryPanels.kt`. `profiles/ProfileActivity.kt` goes away at the end.
+3. Ask before every release. A yes counts for one build only.
 
 For reports on Phantom Hourglass:
 - **Still wrong somewhere:** ask for the place, a photo and, if possible, a copy of the save file. The owner's copy of the game is in `../my-games/`. It is for the simulator only and must never go into Git, a release or any service.
@@ -85,10 +85,10 @@ The Python lines need the simulator. The last four also need the installed app a
 
 ### Publishing a release
 
-Only when the owner asks. `gh` is not installed on this PC, so every release since part 3 of Milestone 3 was published with a git push and a [one-off GitHub Actions job](https://github.com/aquabender/dsEmuRemastered/actions/runs/51944587160):
+Only when the owner asks. `gh` is not installed on this PC, so every release since part 3 of Milestone 3 was published with a git push and a [one-off GitHub Actions job](https://github.com/aquabender/dsEmuRemastered/actions/runs/52003539585):
 
 1. Make a new Git repository outside this one with `core.autocrlf` set to false. Add the release files, SHA256.txt, notes.md and a workflow with `permissions: contents: write`.
-2. Let the workflow run on pushes to a temporary branch such as `publish/m6-part-1`. It runs `sha256sum --check --strict SHA256.txt`, then `gh release create <tag> --repo "$GITHUB_REPOSITORY" --target <commit> --prerelease --title <title> --notes-file notes.md <files>` with `GH_TOKEN: ${{ github.token }}`.
+2. Let the workflow run on pushes to a temporary branch such as `publish/m6-part-2`. It runs `sha256sum --check --strict SHA256.txt`, then `gh release create <tag> --repo "$GITHUB_REPOSITORY" --target <commit> --prerelease --title <title> --notes-file notes.md <files>` with `GH_TOKEN: ${{ github.token }}`.
 3. Push only that branch. Read the files back from the public links, compare the hashes and delete the branch.
 
 The inherited main.yaml runs on every push, and release.yaml on every new tag unless a GitHub Actions job made it. Both fail at "Setup Android SDK" in this repository. They do not affect the app or the releases.

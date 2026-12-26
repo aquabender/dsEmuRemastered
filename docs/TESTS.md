@@ -533,7 +533,7 @@ They supplied no captures or measurements. The sides in Phantom Hourglass were p
 
 ## Milestone 6, part 2 · a game goes on where it was left
 
-App code [65cf159e](https://github.com/aquabender/dsEmuRemastered/commit/65cf159e), step 4 of [Milestone 6](MILESTONE-6.md#continue-where-you-left-off). APK SHA-256 `de384631897563a58315c4e7ce120a7da09015eea8128e1a7a3e9884fc4f8541`, same signer as before. **Everything here comes from the simulator. Nothing of this part has run on a Thor yet.**
+App code [65cf159e](https://github.com/aquabender/dsEmuRemastered/commit/65cf159e), step 4 of [Milestone 6](MILESTONE-6.md#continue-where-you-left-off). APK SHA-256 `de384631897563a58315c4e7ce120a7da09015eea8128e1a7a3e9884fc4f8541`, same signer as before. Both files in the [published pre-release](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m6-part-2-debug) were read back from their public links and match the tested files. **Everything here comes from the simulator. There is no report from a Thor yet.**
 
 ### Automated checks
 
