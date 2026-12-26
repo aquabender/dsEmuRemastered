@@ -1,6 +1,6 @@
 """Leaves a game in every way there is and checks how it goes on at the next start.
 
-Usage: python -B tools/states/resume_test.py <adb serial of a simulator> [leave] [save] [broken] [android]
+Usage: python -B tools/states/resume_test.py <adb serial of a simulator> [leave] [save] [broken] [timing] [launcher]
 Needs ANDROID_HOME, the debug app and one display of 1920x1080 (adb shell wm size 1920x1080).
 It plays Prism Gallery and Prism Isle and replaces their states and save files, so it refuses to run on a real device.
 Every part takes about a minute.
@@ -18,31 +18,37 @@ from menu_test import A, APP, B, DOWN, FOLDER, L3, RIGHT, SAVES, Capture, Screen
 PLACE, SAVE = f'{SAVES}/Gallery.ml9', f'{SAVES}/Gallery.sav'
 PREFERENCES = f'shared_prefs/{APP}_preferences.xml'
 ACTIVITY = f'{APP}/me.magnum.melonds.ui.emulator.EmulatorActivity'
-HOME, SLEEP, WAKE, PALETTE = 3, 223, 224, 99
-BANNERS = {'teal': (20, 93, 101), 'crimson': (150, 28, 44)}
+HOME, OVERVIEW, SLEEP, WAKE, PALETTE = 3, 187, 223, 224, 99
+BANNERS = {'teal': (20, 93, 101), 'crimson': (150, 28, 44), 'gold': (207, 150, 36)}  # in the order of the palette button
+ISLE = (8, 24, 56)
 
 
 def scene():
     """What the display shows: the color of the banner in the gallery, the isle or nothing of both."""
+    def near(pixel, color):
+        return max(abs(one - other) for one, other in zip(pixel, color)) < 12
+
     capture = Capture()
-    pixel = capture.at(748, 210)
     for name, color in BANNERS.items():
-        if max(abs(one - other) for one, other in zip(pixel, color)) < 12:
+        if near(capture.at(748, 210), color):
             return name
-    navy = capture.area(range(610, 630), range(300, 500, 20))
-    return 'isle' if len(set(navy)) == 1 and max(navy[0]) > 20 else None
+    return 'isle' if all(near(pixel, ISLE) for pixel in capture.area(range(610, 630), range(300, 500, 20))) else None
 
 
 def shows(name, seconds=8):
     return until(lambda: scene() == name, seconds)
 
 
+def plays(name):
+    return shows(name) and until(has_sound)
+
+
 def running():
     return 'EmulatorActivity' in shell('dumpsys window | grep mCurrentFocus')
 
 
-def start(game='Gallery', wait=True):
-    shell(f'am start {"-W" if wait else ""} -a {APP}.LAUNCH_ROM -n {ACTIVITY} --es PATH {FOLDER}/{game}.nds')
+def start(game='Gallery', options='-W', before=''):
+    shell(f'{before} am start {options} -a {APP}.LAUNCH_ROM -n {ACTIVITY} --es PATH {FOLDER}/{game}.nds')
 
 
 def close():
@@ -114,15 +120,15 @@ def leave():
     start()
     check('and the next start goes on from there', shows('crimson'))
 
-    palette()  # gold, which the test does not know
     palette()
     before = place()
     press(HOME)
     check('leaving the app saves the place', saved_after(before))
     close()
     start()
-    check('and it counts even if the app is gone afterwards', shows('teal'))
+    check('and it counts even if the app is gone afterwards', shows('gold'))
 
+    palette()
     palette()
     before = place()
     press(SLEEP)
@@ -130,7 +136,16 @@ def leave():
     press(WAKE)
     check('sleep saves the place, and the game is still there afterwards', asleep and shows('crimson') and running())
     palette()
-    check('it reacts after sleep', until(lambda: scene() != 'crimson'))
+    check('it reacts after sleep', shows('gold'))
+
+    before = place()
+    press(OVERVIEW, wait=1)
+    shell('input swipe 960 600 960 0 120')
+    gone = until(lambda: not shell(f'pidof {APP} || true'))
+    check('swiping the app away in the overview saves the place', gone and place() not in (None, before))
+    press(HOME)
+    start()
+    check('and the game goes on from it', shows('gold'))
     palette()
 
     start('Isle')
@@ -187,7 +202,7 @@ def save_file():
     Screen().tap('CONTINUE')
     check('Continue goes on, even if the app was away during the question', shows('crimson'))
     palette()
-    check('and the game is not frozen', until(lambda: scene() != 'crimson'))
+    check('and the game is not frozen', shows('gold'))
     check('the save file is the one from back then', until(lambda: save() == 'B'), save())
     palette()
     palette()
@@ -264,7 +279,7 @@ def broken():
     shell(f'rm {SAVES}/good.state')
 
 
-def android():
+def timing():
     fresh()
     start()
     shows('teal')
@@ -279,44 +294,55 @@ def android():
     stop()
 
     # The library is open now or the app is in the background. A warm start takes less than a second.
-    start(wait=False)
+    start(options='')
     time.sleep(.5)
     shell(f'input keyevent {HOME}')
     time.sleep(3)
     quiet = not running() and not has_sound()
     start()
-    if Screen().has('Stop emulation?', 'OK') or Screen().has('OK'):
+    if Screen().has('OK'):
         Screen().tap('OK')
     check('a game that loads in the background waits there without sound', quiet and shows('crimson'))
     palette()
-    check('and it runs afterwards', until(lambda: scene() != 'crimson') and has_sound())
-    palette()
-    palette()
+    check('and it runs afterwards', plays('gold'))
     stop()
 
-    start(wait=False)
+    start(options='')
     for _ in range(6):
         shell(f'input keyevent {L3}')
     time.sleep(2)
     press(B)
     palette()
-    palette()
-    check('the menu button during the start does not freeze the game', shows('teal') and has_sound())
-    close()
+    check('the menu button during the start does not freeze the game', plays('teal'))
 
+
+def launcher():
+    """Some launchers clear the app before they start a game. Then a new screen opens before the old one is closed."""
+    clear = '-W --activity-clear-task'
+    fresh()
     start()
-    shows('crimson')  # what the last Stop has saved
-    shell('settings put global always_finish_activities 1')
-    try:
-        before = place()
-        press(HOME)
-        check('Android closes the activity: the place is complete', saved_after(before))
-        check('Android closes the activity: nothing goes on in the background', until(lambda: not has_sound()))
-        time.sleep(1)
-        shell(f'am start -W -n {ACTIVITY}')
-        check('Android closes the activity: the game comes back', shows('crimson') and has_sound())
-    finally:
-        shell('settings delete global always_finish_activities')
+    shows('teal')
+    palette()
+    start('Isle', clear)
+    check('a launcher that clears the app: another game replaces the first one', plays('isle'))
+    start(options=clear)
+    check('and the first one goes on where it was left', plays('crimson'))
+    palette()
+    start(options=clear)
+    check('the same game again goes on, too', plays('gold'))
+    palette()
+    palette()
+    start('Isle', clear, before=f'input keyevent {HOME};')
+    check('the other one right after Home', plays('isle'))
+    press(HOME, wait=2)
+    start(options=clear)
+    check('and the first one after a while', plays('crimson'))
+    start('Isle', '--activity-clear-task')
+    start('Gallery', '--activity-clear-task')
+    start('Isle', clear)
+    check('several starts in a row end with the last one', plays('isle'))
+    start(options=clear)
+    check('and lose no place', plays('crimson'))
 
 
 def main():
@@ -326,7 +352,7 @@ def main():
         adb('push', str(ROOT / f'tools/panel-test/{game}.nds'), f'{FOLDER}/{game}.nds')
     shell(f"am force-stop {APP}; run-as {APP} sh -c 'echo \"<map></map>\" > shared_prefs/game_profiles.xml'")
     menu_test.write('thor_dual', '<boolean name="enabled" value="true" /><boolean name="oled" value="false" />')
-    parts = {'leave': leave, 'save': save_file, 'broken': broken, 'android': android}
+    parts = {'leave': leave, 'save': save_file, 'broken': broken, 'timing': timing, 'launcher': launcher}
     for name in sys.argv[2:] or parts:
         shell('logcat -c')
         parts[name]()

@@ -71,6 +71,9 @@
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>
+        <receiver
+            android:name=".ui.emulator.PlaceReceiver"
+            android:exported="false" />
         <activity
             android:name=".ui.dsiwaremanager.DSiWareManagerActivity"
             android:label="@string/dsiware_manager"

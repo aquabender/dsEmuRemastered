@@ -40,7 +40,10 @@ import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import me.magnum.melonds.MelonEmulator
 import me.magnum.melonds.common.romprocessors.RomFileProcessorFactory
 import me.magnum.melonds.common.runtime.ScreenshotFrameBufferProvider
@@ -197,7 +200,7 @@ class EmulatorViewModel @Inject constructor(
 
     fun onRomLaunchValidated(rom: Rom) {
         viewModelScope.launch {
-            launchRom(rom)
+            launchAlone { launchRom(rom) }
         }
     }
 
@@ -253,6 +256,33 @@ class EmulatorViewModel @Inject constructor(
         }
     }
 
+    companion object {
+        /** The emulator exists once, but Android can open a new activity before it closes the old one. */
+        private val launchLock = Mutex()
+        private var launched: EmulatorViewModel? = null
+
+        /** The last change of a place. It can still be going on. */
+        private var placeChange: Job? = null
+
+        /** Not forever, because the storage could hang. */
+        suspend fun waitForPlace() = withTimeoutOrNull(5.seconds) { placeChange?.join() }
+    }
+
+    /** Waits until the activity before has saved and stopped its game. */
+    private suspend fun launchAlone(launch: suspend () -> Unit) = launchLock.withLock {
+        // Somebody has pressed Stop while it was waiting.
+        if (_emulatorState.value == EmulatorState.Stopping) return@withLock
+        launched?.takeIf { it !== this }?.endGame()
+        launched = this
+        launch()
+    }
+
+    /** Set by the activity. */
+    var isOnScreen = false
+
+    /** For a game that is about to start. If the app has left the screen since then, the game waits there. */
+    private suspend fun followScreen() = if (isOnScreen) emulatorManager.resumeEmulator() else emulatorManager.pauseEmulator()
+
     private suspend fun launchRom(rom: Rom) = coroutineScope {
         startEmulatorSession(EmulatorSession.SessionType.RomSession(rom))
         startObservingMainScreenBackground()
@@ -307,6 +337,7 @@ class EmulatorViewModel @Inject constructor(
     /** Starts the loaded game, at [place] if that still belongs to it. False if the user wants to leave it as it is. */
     private suspend fun startRom(rom: Rom, place: Place?): Boolean {
         if (place == null) {
+            followScreen()
             emulatorManager.startRom(null)
             return true
         }
@@ -319,6 +350,7 @@ class EmulatorViewModel @Inject constructor(
             MelonEmulator.StateFit.OTHER_SAVE -> mayReplaceSaveFile(rom, place) ?: return false
         }
         onDisk { settingsRepository.continuingRom = if (continues) rom.uri else null }
+        followScreen()
         val started = emulatorManager.startRom(if (continues) place.state else null)
 
         if (fit == MelonEmulator.StateFit.NONE || !started) {
@@ -338,24 +370,19 @@ class EmulatorViewModel @Inject constructor(
         val answer = CompletableDeferred<Boolean?>()
         val saved = emulatorManager.getSaveFileDate(rom)
         _emulatorState.value = EmulatorState.SaveFileChanged(place.date, saved) { answer.complete(it) }
-        val replace = answer.await()
-        _emulatorState.value = EmulatorState.LoadingRom
-        // If the app has left the screen since the question, the game is paused before its start.
-        emulatorManager.resumeEmulator()
-        return replace
+        return answer.await().also { _emulatorState.value = EmulatorState.LoadingRom }
     }
 
-    /** From now on Android can end the app at any time. */
-    fun onAppLeftScreen() {
-        runningRom?.let(::keepPlace)
-    }
+    /** From now on Android can end the app at any time. True if a place is being saved. */
+    fun onLeftScreen(): Boolean = runningRom?.let(::keepPlace) != null
 
-    /** With this state nothing can open the menu any more or end the game a second time. */
+    /** Saves the place and stops the game. From the first line on nothing can open the menu any more. */
     private suspend fun endGame() {
-        val rom = runningRom
+        val state = _emulatorState.value
         _emulatorState.value = EmulatorState.Stopping
-        emulatorManager.pauseEmulator()
-        if (rom != null) keepPlace(rom)?.join()
+        if (state.isRunning()) emulatorManager.pauseEmulator()
+        if (state is EmulatorState.RunningRom) keepPlace(state.rom)
+        placeChange?.join()
         emulatorManager.stopEmulator()
     }
 
@@ -382,7 +409,6 @@ class EmulatorViewModel @Inject constructor(
     }
 
     private val placeScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-    private var placeChange: Job? = null
 
     /**
      * One change follows the other, and each runs to its end, even if Android closes the activity in the meantime.
@@ -419,14 +445,17 @@ class EmulatorViewModel @Inject constructor(
                 startObservingLayoutForFirmware()
                 startObservingEmulatorEvents()
 
-                val result = emulatorManager.loadFirmware(consoleType)
-                when (result) {
-                    is FirmwareLaunchResult.LaunchFailed -> {
-                        _emulatorState.value = EmulatorState.FirmwareLoadError(result.reason)
-                    }
-                    FirmwareLaunchResult.LaunchSuccessful -> {
-                        _emulatorState.value = EmulatorState.RunningFirmware(consoleType)
-                        startTrackingFps()
+                launchAlone {
+                    followScreen()
+                    val result = emulatorManager.loadFirmware(consoleType)
+                    when (result) {
+                        is FirmwareLaunchResult.LaunchFailed -> {
+                            _emulatorState.value = EmulatorState.FirmwareLoadError(result.reason)
+                        }
+                        FirmwareLaunchResult.LaunchSuccessful -> {
+                            _emulatorState.value = EmulatorState.RunningFirmware(consoleType)
+                            startTrackingFps()
+                        }
                     }
                 }
             }
@@ -1253,9 +1282,10 @@ class EmulatorViewModel @Inject constructor(
         super.onCleared()
         sessionCoroutineScope.cancel()
         // Android can also close an activity whose game has only been paused.
-        runBlocking { placeChange?.join() }
+        runBlocking { waitForPlace() }
         emulatorManager.stopEmulator()
         emulatorManager.cleanEmulator()
+        if (launched === this) launched = null
     }
 
     private class EmulatorSessionCoroutineScope : CoroutineScope {

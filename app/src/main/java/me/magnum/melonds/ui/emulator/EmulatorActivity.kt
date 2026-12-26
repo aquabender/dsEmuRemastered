@@ -641,7 +641,6 @@ class EmulatorActivity : AppCompatActivity() {
             lifecycle.repeatOnLifecycle(Lifecycle.State.CREATED) {
                 appForegroundStateObserver.onAppMovedToBackgroundEvent.collect {
                     detachPeer()
-                    viewModel.onAppLeftScreen()
                 }
             }
         }
@@ -890,6 +889,7 @@ class EmulatorActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        viewModel.isOnScreen = true
         frameRenderCoordinator.frameSamples.reset()
         updateDisplays()
         choreographerFrameRenderer.startRendering()
@@ -1222,9 +1222,11 @@ class EmulatorActivity : AppCompatActivity() {
     override fun onPause() {
         releaseStylus()
         super.onPause()
+        viewModel.isOnScreen = false
         enableScreenTimeOut()
         choreographerFrameRenderer.stopRendering()
         viewModel.pauseEmulator(false)
+        if (viewModel.onLeftScreen()) PlaceReceiver.keepAppAlive(this)
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {

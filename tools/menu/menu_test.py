@@ -138,7 +138,7 @@ def play(panels, values=None):
 
 
 def has_sound():
-    process = shell(f'pidof {APP}')
+    process = shell(f'pidof {APP} || true')
     return any(f'/{process} ' in line and 'state:started' in line for line in shell('dumpsys audio').splitlines()
                if 'AudioPlaybackConfiguration' in line)
 

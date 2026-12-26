@@ -8,6 +8,7 @@ import android.os.ParcelFileDescriptor
 import java.io.FileInputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.util.concurrent.CountDownLatch
 
 class EmulatorMessageQueue(private val eventHandler: EventHandler) {
 
@@ -82,23 +83,27 @@ class EmulatorMessageQueue(private val eventHandler: EventHandler) {
         }
     }
 
+    /** Returns once the pipe is closed. There is only one, and the next activity opens it on a thread of its own. */
     fun stop() {
-        handler.post {
-            if (!isRunning) {
-                return@post
-            }
-
-            isRunning = false
-
-            messagesFileDescriptor?.let { fd ->
-                Looper.myLooper()?.queue?.removeOnFileDescriptorEventListener(fd.fileDescriptor)
-                fd.close()
-            }
-
-            inputStream = null
-            messagesFileDescriptor = null
-            closeMessagePipe()
+        val isClosed = CountDownLatch(1)
+        val willRun = handler.post {
+            if (isRunning) close()
+            isClosed.countDown()
         }
+        if (willRun) isClosed.await()
+    }
+
+    private fun close() {
+        isRunning = false
+
+        messagesFileDescriptor?.let { fd ->
+            Looper.myLooper()?.queue?.removeOnFileDescriptorEventListener(fd.fileDescriptor)
+            fd.close()
+        }
+
+        inputStream = null
+        messagesFileDescriptor = null
+        closeMessagePipe()
     }
 
     fun cleanup() {
