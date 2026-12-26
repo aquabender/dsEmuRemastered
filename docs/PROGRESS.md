@@ -1,6 +1,6 @@
 # Twinleaf DS · development log
 
-Branch `thor-dual-screen`. Milestones 1 to 3 part 3 are confirmed on the Thor. Milestone 4 and [Milestone 5](MILESTONE-5.md) are published. The owner found wrong sides in Phantom Hourglass with Milestone 5. [Update 1](MILESTONE-5.md#update-1) fixes them and waits for the owner's check, and so does Milestone 4. See the latest entries below. Origin is https://github.com/aquabender/dsEmuRemastered.git and upstream is https://github.com/rafaelvcaetano/melonDS-android.git.
+Branch `thor-dual-screen`. Milestones 1 to 3 part 3 are confirmed on the Thor. Milestone 4 and [Milestone 5](MILESTONE-5.md) are published. The owner found wrong sides in Phantom Hourglass with Milestone 5. [Update 1](MILESTONE-5.md#update-1) fixes them. It is published and waits for the owner's check, and so does Milestone 4. [Milestone 6](MILESTONE-6.md), a new menu, is in progress. See the latest entries below. Origin is https://github.com/aquabender/dsEmuRemastered.git and upstream is https://github.com/rafaelvcaetano/melonDS-android.git.
 
 ## Starting point
 
@@ -257,6 +257,12 @@ On 2026-12-26 the owner reported from their Thor that Wide 3D is quite buggy in 
 - **8a7058aa** puts all of this into Prism Isle as six effects and a view, and adds `tools/widescreen/scene_test.py`, which plays them in the simulator and checks the sides. The published build fails eight of its ten checks. The new build passes all of them.
 - 25,682 native checks, 53 JVM tests and eight instrumentation tests pass. Of 39 copies with a deliberate mistake all fail. Older scenes, filters, states, rewind and the speed are as before. See the [test report](TESTS.md#milestone-5-update-1--phantom-hourglass).
 - No numbers for this one game were needed, so other games gain from the fixes too.
-- The debug APK for all three processor types is built from abe10a44. The local package is `../Milestone-5-update-1/`. It is not published.
+- The debug APK for all three processor types is built from abe10a44. The local package is `../Milestone-5-update-1/`. The owner approved it, and it was published on 2026-12-26 as [twinleaf-m5-update-1-debug](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m5-update-1-debug). The public files are byte-identical to the tested ones.
 - Open: the owner's check on the Thor. The Temple of the Ocean King, the sea and everything later in the game have not been seen here.
-- **Next task:** act on that report. If something is wrong in a later place, ask for a copy of the save file. If a game leaves out too much at the sides, look for the camera number in the owner's own copy, as in the patches of Milestone 4. After that, the remaining Milestone 3 topics are texture capture for HD packs, model smoothing, lighting and frame interpolation.
+- **When the report comes:** if something is wrong in a later place, ask for a copy of the save file. If a game leaves out too much at the sides, look for the camera number in the owner's own copy, as in the patches of Milestone 4.
+
+## Milestone 6 · one menu for everything
+
+On 2026-12-26 the owner asked for the look and the features of a [video](https://www.youtube.com/watch?v=MwtOv53ZTH8) about another DS emulator. [MILESTONE-6.md](MILESTONE-6.md) lists what it shows, what exists already, the rules and the order of the work. The remaining Milestone 3 topics are part of that order.
+
+- **Next task:** step 1 and 2 of the plan, the parts of the new menu and the menu in the game.

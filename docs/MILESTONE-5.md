@@ -1,6 +1,6 @@
 # Milestone 5 · Widescreen without a patch
 
-**Status: approved by the owner on 2026-12-25, built, tested in the simulator and published. On 2026-12-26 the owner reported wrong sides in Phantom Hourglass on their Thor. [Update 1](#update-1) fixes them and waits for the owner's check.** The results are in the test reports of the [first version](TESTS.md#milestone-5--widescreen-without-a-patch) and of [update 1](TESTS.md#milestone-5-update-1--phantom-hourglass).
+**Status: approved by the owner on 2026-12-25, built, tested in the simulator and published. On 2026-12-26 the owner reported wrong sides in Phantom Hourglass on their Thor. [Update 1](#update-1) fixes them. It was published the same day as a [pre-release](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m5-update-1-debug) and waits for the owner's check.** The results are in the test reports of the [first version](TESTS.md#milestone-5--widescreen-without-a-patch) and of [update 1](TESTS.md#milestone-5-update-1--phantom-hourglass).
 
 The goal is a wider 3D view in games that have no widescreen patch, on the touch LCD as well as on the upper one. The owner asked for it with The Legend of Zelda: Phantom Hourglass, which shows its 3D world on the touch LCD.
 

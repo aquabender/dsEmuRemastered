@@ -30,7 +30,7 @@ Milestone 5 shows more of the 3D world on the left and right in any DS game, wit
 
 Passing. JDK 21, Gradle 9.1, SDK and build tools 36, NDK 28.0.13004108, CMake 3.22.1. All three ABIs build. 53 JVM tests, eight instrumentation tests, 25,682 native checks and the ten checks of the scene passed. The [test report](docs/TESTS.md#milestone-5-update-1--phantom-hourglass) has the simulator results.
 
-The local package is `../Milestone-5-update-1/`: Twinleaf-DS-debug.apk, Isle.nds, START-HERE.txt, SHA256.txt and LICENSE. The APK has the same signer as before and installs over Milestone 5. **It is not published. Ask the owner first.** The first version stays published as [twinleaf-m5-debug](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m5-debug). Do not overwrite it.
+The local package is `../Milestone-5-update-1/`: Twinleaf-DS-debug.apk, Isle.nds, START-HERE.txt, SHA256.txt and LICENSE. The APK has the same signer as before and installs over Milestone 5. The owner approved it, and it is published as [twinleaf-m5-update-1-debug](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m5-update-1-debug). The first version stays published as [twinleaf-m5-debug](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m5-debug). Do not overwrite either of them, and ask the owner before any other release.
 
 - APK SHA-256 `3cda65e0220181287f120c139a9ec2d8239d3158a37b50ac0a586fde1b589eba`
 - Isle.nds SHA-256 `54ed72116db84e67817410626bd1015ac196ea838ccd1d13b4f9c2d61d98f75c`
@@ -50,14 +50,12 @@ The local package is `../Milestone-5-update-1/`: Twinleaf-DS-debug.apk, Isle.nds
 
 ## 5. Exact next step
 
-Ask the owner whether update 1 may be published. Then wait for their report on the checks at the end of the [test report](docs/TESTS.md#milestone-5-update-1--phantom-hourglass) and act on it:
+The owner wants a new menu and more features, after a video. [docs/MILESTONE-6.md](docs/MILESTONE-6.md) has the plan, and step 1 comes next. If the owner reports on the checks at the end of the [test report](docs/TESTS.md#milestone-5-update-1--phantom-hourglass), act on that first:
 - **Still wrong somewhere in Phantom Hourglass:** ask for the place, a photo and, if possible, a copy of the save file. The owner's copy of the game is in `../my-games/`. It is for the simulator only and must never go into Git, a release or any service.
 - **Things missing at the sides:** ask whether they appear late or never. The game leaves them out, so look for its camera number in the owner's own copy. Never guess an address.
 - **Flicker, or a menu that stays wide:** start with `SideLines.cpp` and the registers of that scene.
 - **Too slow:** compare 3D resolutions first. The app draws a third more.
 - **Widescreen in a patched game is wrong:** see the notes for Milestone 4 in `docs/PROGRESS.md`.
-
-After that, the remaining Milestone 3 topics are texture capture for HD packs, model smoothing, lighting and frame interpolation.
 
 To rebuild and test from the repository root in PowerShell:
 
@@ -86,7 +84,7 @@ The last two lines need the simulator. `scene_test.py` also needs the installed 
 
 ### Publishing a release
 
-Only when the owner asks. `gh` is not installed on this PC, so part 3, Milestone 4 and Milestone 5 were published with a git push and a [one-off GitHub Actions job](https://github.com/aquabender/dsEmuRemastered/actions/runs/51847329378):
+Only when the owner asks. `gh` is not installed on this PC, so part 3, Milestone 4, Milestone 5 and its update 1 were published with a git push and a [one-off GitHub Actions job](https://github.com/aquabender/dsEmuRemastered/actions/runs/51889077199):
 
 1. Make a new Git repository outside this one with `core.autocrlf` set to false. Add the release files, SHA256.txt, notes.md and a workflow with `permissions: contents: write`.
 2. Let the workflow run on pushes to a temporary branch such as `publish/m5`. It runs `sha256sum --check --strict SHA256.txt`, then `gh release create <tag> --repo "$GITHUB_REPOSITORY" --target <commit> --prerelease --title <title> --notes-file notes.md <files>` with `GH_TOKEN: ${{ github.token }}`.
