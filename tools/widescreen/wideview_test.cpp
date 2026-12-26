@@ -10,6 +10,7 @@
 #include "WideGeometry.h"
 
 using namespace Twinleaf;
+using melonDS::s16;
 using melonDS::s32;
 using melonDS::s64;
 using melonDS::u32;
@@ -27,6 +28,7 @@ int failures = 0, checks = 0;
 constexpr s32 One = 4096;
 constexpr s32 Perspective[16] = {One, 0, 0, 0, 0, One, 0, 0, 0, 0, -One, -One, 0, 0, 0, 0};
 constexpr s32 Flat[16] = {One, 0, 0, 0, 0, One, 0, 0, 0, 0, One, 0, 0, 0, 0, One};
+constexpr u32 Textured = 4u << 26 | 5u << 20 | 5u << 23; // 256 x 256 pixels, 256 colors
 constexpr u32 WholeLcd[6] = {0, 0, 0, 0, 256, 192};
 
 /// A corner by its place on the LCD, at a distance W from the camera.
@@ -174,9 +176,11 @@ void places()
 void kinds()
 {
     u32 moved;
+    // Something with a picture on it that changes from left to right.
     const auto kind = [&](std::array<Vertex, 10> corners, const s32* matrix)
     {
-        return WideGeometry::Prepare(corners.data(), 4, matrix, moved);
+        for (int i = 0; i < 4; i++) corners[i].TexCoords[0] = i >= 2 ? 64 * 16 : 0;
+        return WideGeometry::Prepare(corners.data(), 4, WideGeometry::HasPerspective(matrix), Textured, moved);
     };
     // A wall that runs away from the camera, seen with and without perspective.
     std::array<Vertex, 10> wall{corner(0, 0, One), corner(0, 192, One), corner(256, 150, 3 * One), corner(256, 40, 3 * One)};
@@ -199,13 +203,13 @@ void kinds()
         for (const double error : {-.9, 0., .9})
         {
             auto sky = quad(-error, 0, 256 + error, 192, One * 16);
-            CHECK(WideGeometry::Prepare(sky.data(), 4, matrix, moved) == Kind::Backdrop && moved == 15);
+            CHECK(WideGeometry::Prepare(sky.data(), 4, WideGeometry::HasPerspective(matrix), Textured, moved) == Kind::Backdrop && moved == 15);
             CHECK(std::abs(column(sky[0]) + 43) < .1 && std::abs(column(sky[1]) + 43) < .1);
             CHECK(std::abs(column(sky[2]) - 299) < .1 && std::abs(column(sky[3]) - 299) < .1);
         }
     // One that is wide enough already stays as it is.
     auto large = quad(-60, 0, 330, 192);
-    CHECK(WideGeometry::Prepare(large.data(), 4, Flat, moved) == Kind::Backdrop && moved == 0);
+    CHECK(WideGeometry::Prepare(large.data(), 4, false, Textured, moved) == Kind::Backdrop && moved == 0);
 
     // Colors and texture go on in the same steps. A single color stays exactly as it is.
     auto sky = quad(0, 0, 256, 192);
@@ -218,7 +222,7 @@ void kinds()
         sky[i].TexCoords[0] = right ? 256 * 16 : 0;
         sky[i].TexCoords[1] = i == 1 || i == 2 ? 192 * 16 : 0;
     }
-    WideGeometry::Prepare(sky.data(), 4, Flat, moved);
+    WideGeometry::Prepare(sky.data(), 4, false, Textured, moved);
     for (int i = 0; i < 4; i++)
     {
         const bool right = i >= 2;
@@ -233,7 +237,7 @@ void kinds()
     Vertex half[10] = {corner(0, 0), corner(0, 192), corner(256, 192)};
     half[2].TexCoords[0] = 256 * 16;
     half[1].TexCoords[1] = half[2].TexCoords[1] = 192 * 16;
-    CHECK(WideGeometry::Prepare(half, 3, Flat, moved) == Kind::Backdrop && moved == 7);
+    CHECK(WideGeometry::Prepare(half, 3, false, Textured, moved) == Kind::Backdrop && moved == 7);
     CHECK(std::abs(half[0].TexCoords[0] + 43 * 16) <= 2 && std::abs(half[2].TexCoords[0] - 299 * 16) <= 2);
 }
 
@@ -282,6 +286,69 @@ void formats()
     }
 }
 
+void flats()
+{
+    u32 moved;
+    // The black around a picture that closes in a circle: four plain areas around a hole. The two at
+    // the borders go on, the ones above and below the hole have no border to go on from.
+    for (const u32 texture : {0u, Textured})
+    {
+        auto left = quad(0, 0, 108, 192), right = quad(148, 0, 256, 192), above = quad(108, 0, 148, 87);
+        CHECK(WideGeometry::Prepare(left.data(), 4, false, texture, moved) == Kind::Backdrop && moved == 3);
+        CHECK(std::abs(column(left[0]) + 43) < .1 && std::abs(column(left[1]) + 43) < .1 && column(left[2]) == 108);
+        CHECK(WideGeometry::Prepare(right.data(), 4, false, texture, moved) == Kind::Backdrop && moved == 12);
+        CHECK(std::abs(column(right[2]) - 299) < .1 && std::abs(column(right[3]) - 299) < .1 && column(right[0]) == 148);
+        CHECK(WideGeometry::Prepare(above.data(), 4, false, texture, moved) == Kind::Overlay && moved == 0);
+    }
+    // The bush in Phantom Hourglass faces the camera: its matrix has no perspective, the projection has.
+    CHECK(!WideGeometry::HasPerspective(Flat) && WideGeometry::HasPerspective(Perspective));
+    auto bush = quad(-52, 115, -31, 136, 69608);
+    CHECK(WideGeometry::Prepare(bush.data(), 4, true, Textured, moved) == Kind::World && moved == 0);
+
+    // How far a picture reaches beside the LCD.
+    const auto reach = [](double from, double to) { const auto corners = quad(from, 0, to, 192, One * 16); return WideGeometry::GetReach(corners.data(), 4); };
+    const auto is = [](WideGeometry::Reach reach, int left, int right) { return reach.Left == left && reach.Right == right; };
+    CHECK(is(reach(0, 256), 0, 0) && is(reach(.5, 255.5), 0, 0) && is(reach(-22.5, 278.5), 22, 22) && is(reach(-100, 270.2), 43, 14));
+
+    // A texture that ends goes on like in a mirror. One that repeats does so already.
+    auto picture = quad(0, 0, 256, 192);
+    const auto map = [&](int left, int right, int top, int bottom)
+    {
+        for (int i = 0; i < 4; i++)
+        {
+            picture[i].TexCoords[0] = s16((i >= 2 ? right : left) * 16);
+            picture[i].TexCoords[1] = s16((i == 1 || i == 2 ? bottom : top) * 16);
+        }
+    };
+    constexpr u32 RepeatS = 1 << 16, RepeatT = 1 << 17, FlipS = 1 << 18, FlipT = 1 << 19;
+    map(0, 256, 0, 192);
+    CHECK(WideGeometry::MirrorFlags(picture.data(), 4, Textured) == (RepeatS | FlipS | RepeatT | FlipT));
+    CHECK(WideGeometry::MirrorFlags(picture.data(), 4, Textured | RepeatS) == (RepeatT | FlipT));
+    map(256, 0, 0, 192);
+    CHECK(WideGeometry::MirrorFlags(picture.data(), 4, Textured) == (RepeatS | FlipS | RepeatT | FlipT));
+    // If the LCD shows more than the texture, its picture would change. So nothing happens.
+    map(-1, 256, 0, 257);
+    CHECK(WideGeometry::MirrorFlags(picture.data(), 4, Textured) == 0);
+
+    // A page is solid. So is a mask with a round hole that touches its edges. Clouds are not.
+    const auto solid = [&](auto&& test) { return WideGeometry::HasSolidEdges(picture.data(), 4, test); };
+    map(0, 128, 0, 128);
+    int low = 1 << 20, high = -low;
+    const auto hole = [&](int s, int t)
+    {
+        low = std::min(low, s), high = std::max(high, s);
+        const double x = s / 16. - 64, y = t / 16. - 64;
+        return x * x + y * y > 64 * 64;
+    };
+    CHECK(solid([](int, int) { return true; }) && solid(hole) && !solid([](int, int) { return false; }));
+    CHECK(low >= 0 && low < 32 && high < 128 * 16 && high > 126 * 16); // just inside the edges
+    // Solid in the middle only, so one can see past its edges.
+    CHECK(!solid([](int s, int) { return s > 30 * 16 && s < 98 * 16; }));
+    // Half of a square has one of the two edges, and that one counts.
+    Vertex half[] = {picture[0], picture[1], picture[2]};
+    CHECK(WideGeometry::HasSolidEdges(half, 3, hole));
+}
+
 struct Line
 {
     uint32_t Values[769] = {};
@@ -314,47 +381,57 @@ void lines()
 
     // A plain 3D line with a 2D sky behind it.
     SideLine line = Line().Fill(0, 256, SidePixel::Plain, 0, Line::Layer | 0x102030).Read();
-    CHECK(line.Live && line.OpenLeft && line.OpenRight && line.Painted);
-    CHECK(same(line.Left, 0, Line::Layer | 0x102030, 0) && same(line.Right, 0, Line::Layer | 0x102030, 0));
+    CHECK(line.Live && line.Left.Open && line.Right.Open && line.Painted);
+    CHECK(same(line.Left.Pixel, 0, Line::Layer | 0x102030, 0) && same(line.Right.Pixel, 0, Line::Layer | 0x102030, 0));
     // The same with nothing behind it.
     line = Line().Fill(0, 256, SidePixel::Plain, 0, blue).Read();
-    CHECK(line.Live && !line.Painted && line.Left.Below == blue);
+    CHECK(line.Live && !line.Painted && line.Left.Pixel.Below == blue);
 
     // A health bar ends at the border. The world goes on beside it.
     line = Line().Fill(0, 256, SidePixel::Plain, 0, blue).Fill(0, 90, SidePixel::Flat, red).Read();
-    CHECK(line.Live && !line.OpenLeft && line.OpenRight);
-    CHECK(same(line.Left, 0, blue, 0) && same(line.Right, 0, blue, 0));
+    CHECK(line.Live && !line.Left.Open && line.Right.Open);
+    CHECK(same(line.Left.Pixel, 0, blue, 0) && same(line.Right.Pixel, 0, blue, 0));
 
     // A closed window or a bar in the color of the background goes on as a surface.
     line = Line().Fill(0, 256, SidePixel::Flat, blue).Fill(60, 200, SidePixel::Plain, 0).Read();
-    CHECK(line.Live && !line.OpenLeft && !line.OpenRight);
-    CHECK(same(line.Left, blue, 0, flat) && same(line.Right, blue, 0, flat));
+    CHECK(line.Live && !line.Left.Open && !line.Right.Open);
+    CHECK(same(line.Left.Pixel, blue, 0, flat) && same(line.Right.Pixel, blue, 0, flat));
 
     // Fades and transparency of the 3D layer go on.
     for (const auto mode : {SidePixel::Brighter, SidePixel::Darker, SidePixel::Blend})
     {
         line = Line().Fill(0, 256, mode, red, blue, 9 << 8).Read();
-        CHECK(line.OpenLeft && same(line.Left, red, blue, uint32_t(mode) << 24 | 9 << 8));
+        CHECK(line.Left.Open && same(line.Left.Pixel, red, blue, uint32_t(mode) << 24 | 9 << 8));
     }
 
     // A tint has one color nearly everywhere. A figure in front of it changes nothing.
     line = Line().Fill(0, 256, SidePixel::Overlay, red, blue, 8 << 16 | 8 << 8).Fill(0, 40, SidePixel::Flat, Line::Layer).Read();
-    CHECK(line.Live && !line.OpenLeft && line.OpenRight);
-    CHECK(same(line.Left, red, blue, 1 << 24 | 8 << 16 | 8 << 8) && line.Right.Effect == line.Left.Effect);
+    CHECK(line.Live && !line.Left.Open && line.Right.Open);
+    CHECK(same(line.Left.Pixel, red, blue, 1 << 24 | 8 << 16 | 8 << 8) && line.Right.Pixel.Effect == line.Left.Pixel.Effect);
     // Clouds have many colors. They go on as a mirror image.
     Line clouds;
     for (int x = 0; x < 256; x++) clouds.Fill(x, x + 1, x == 100 ? SidePixel::Plain : SidePixel::Overlay, Line::Layer | x, blue, 8 << 16 | 8 << 8);
     line = clouds.Read();
-    CHECK(line.OpenLeft && (line.Left.Effect & SidePixel::MirrorOverlay) && (line.Right.Effect >> 24 & 0xF) == SidePixel::Plain);
+    CHECK(line.Left.Open && (line.Left.Pixel.Effect & SidePixel::MirrorOverlay) && (line.Right.Pixel.Effect >> 24 & 0xF) == SidePixel::Plain);
     // A half transparent message does not.
     line = Line().Fill(0, 256, SidePixel::Plain, 0, blue).Fill(0, 100, SidePixel::Overlay, red, blue).Read();
-    CHECK(same(line.Left, 0, blue, 0));
+    CHECK(same(line.Left.Pixel, 0, blue, 0));
+
+    // Films in Phantom Hourglass hide one pixel at each border. The world goes on from there.
+    for (const int hidden : {1, 4, 5})
+    {
+        line = Line().Fill(0, 256, SidePixel::Flat, blue).Fill(hidden, 256 - hidden, SidePixel::Blend, blue, red).Read();
+        const bool trimmed = hidden <= SideEnd::MaxHidden;
+        CHECK(line.Live && line.Left.Open == trimmed && line.Right.Open == trimmed);
+        CHECK(line.Left.Hidden == (trimmed ? hidden : 0) && line.Right.Hidden == line.Left.Hidden);
+        CHECK(trimmed ? same(line.Left.Pixel, blue, red, SidePixel::Blend << 24) : same(line.Left.Pixel, blue, 0, flat));
+    }
 
     // A line without 3D has nothing to go on with, except a single color.
     line = Line().Fill(0, 256, SidePixel::Flat, red).Read();
-    CHECK(!line.Live && same(line.Left, red, 0, flat));
+    CHECK(!line.Live && same(line.Left.Pixel, red, 0, flat));
     line = Line().Fill(0, 256, SidePixel::Flat, red).Fill(100, 120, SidePixel::Flat, blue).Read();
-    CHECK(!line.Live && !line.OpenLeft && same(line.Left, 0, 0, 0));
+    CHECK(!line.Live && !line.Left.Open && same(line.Left.Pixel, 0, 0, 0));
 
     // An LCD that is off or shows a picture from memory has no layers.
     for (const uint32_t mode : {0u, 2u, 3u})
@@ -362,8 +439,52 @@ void lines()
         Line other = Line().Fill(0, 256, SidePixel::Plain, red, red);
         other.Values[768] = mode << 16;
         line = other.Read();
-        CHECK(!line.Live && !line.OpenLeft && same(line.Left, 0, 0, flat) && same(line.Right, 0, 0, flat));
+        CHECK(!line.Live && !line.Left.Open && same(line.Left.Pixel, 0, 0, flat) && same(line.Right.Pixel, 0, 0, flat));
     }
+}
+
+void boxes()
+{
+    constexpr uint32_t blue = Line::Backdrop | 0x3F0000, white = Line::Layer | 0x3F3F3F;
+    const auto picture = [](auto&& draw)
+    {
+        std::array<SideLine, 192> lines;
+        for (int y = 0; y < 192; y++)
+        {
+            Line line;
+            line.Fill(0, 256, SidePixel::Blend, 0, blue);
+            draw(line, y);
+            lines[y] = line.Read();
+        }
+        EndBoxes(lines.data(), 192);
+        return lines;
+    };
+    const auto isClear = [&](const SidePixel& pixel) { return same(pixel, 0, blue, SidePixel::Blend << 24); };
+
+    // A speech bubble that one can see through ends on the LCD, whatever is written in it.
+    for (const bool text : {false, true})
+    {
+        const auto lines = picture([&](Line& line, int y)
+        {
+            if (y < 140 || y >= 185) return;
+            for (int x = 16; x < 240; x++)
+                line.Fill(x, x + 1, SidePixel::Overlay, text && x % 3 ? Line::Layer : white, blue, 8 << 16 | 8 << 8);
+        });
+        CHECK(lines[150].Covered && !lines[100].Covered);
+        for (const SideLine& line : lines) CHECK(isClear(line.Left.Pixel) && isClear(line.Right.Pixel));
+    }
+    // It may touch one border.
+    auto lines = picture([&](Line& line, int y) { if (y >= 140) line.Fill(0, 230, SidePixel::Overlay, white, blue, 8 << 8); });
+    CHECK(same(lines[150].Left.Pixel, white, blue, 1 << 24 | 8 << 8) && isClear(lines[150].Right.Pixel) && isClear(lines[100].Left.Pixel));
+
+    // A fade covers everything. A cloud may have a gap at the border, and goes on in every line.
+    lines = picture([&](Line& line, int) { line.Fill(0, 256, SidePixel::Overlay, white, blue, 8 << 8); });
+    for (const SideLine& line : lines) CHECK(line.Left.Pixel.Top == white && line.Right.Pixel.Top == white);
+    lines = picture([&](Line& line, int y)
+    {
+        for (int x = y % 5 ? 0 : 20; x < 256; x++) line.Fill(x, x + 1, SidePixel::Overlay, Line::Layer | x, blue, 8 << 16 | 8 << 8);
+    });
+    for (const SideLine& line : lines) CHECK((line.Left.Pixel.Effect & SidePixel::MirrorOverlay) && (line.Right.Pixel.Effect & SidePixel::MirrorOverlay));
 }
 
 /// How many pictures the sides stay after everything has changed to these numbers.
@@ -397,7 +518,9 @@ int main()
     kinds();
     bands();
     formats();
+    flats();
     lines();
+    boxes();
     switches();
     printf("%d of %d checks passed\n", checks - failures, checks);
     return failures != 0;

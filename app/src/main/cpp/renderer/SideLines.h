@@ -19,16 +19,33 @@ struct SidePixel
     static constexpr uint32_t MirrorOverlay = 0x10000000;
 };
 
+/// What a line says about the space beside one border.
+struct SideEnd
+{
+    SidePixel Pixel;      ///< goes on there
+    bool Open = false;    ///< the 3D layer reaches this border, so nothing in front of it ends there
+    uint8_t Hidden = 0;   ///< pixels at this border that a window hides, up to MaxHidden
+    bool Covered = false; ///< the cover of the line reaches this border. See SideLine.
+    SidePixel Clear;      ///< for Pixel without the cover
+
+    /// Films in Phantom Hourglass hide one pixel at each border. More than this is a real window.
+    static constexpr int MaxHidden = 4;
+};
+
 struct SideLine
 {
-    SidePixel Left, Right;
-    bool Live = false;                         ///< the 3D layer is on this line
-    bool OpenLeft = false, OpenRight = false;  ///< it reaches this border, so nothing in front of it ends there
-    bool Painted = false;                      ///< a 2D layer is behind it at a border
+    SideEnd Left, Right;
+    bool Live = false;    ///< the 3D layer is on this line
+    bool Painted = false; ///< a 2D layer is behind it at a border
+    bool Covered = false; ///< most of it is behind a layer that one can see through, like clouds, a fade or a text box
 };
 
 /// Reads one line of 769 values from the 2D engine.
 SideLine ReadSides(const uint32_t* line);
+
+/// Clouds and fades go on beside the LCD, even on a line where they have a gap at the border. A text
+/// box ends on the LCD. Lines on their own cannot tell, so call this with all lines of an LCD.
+void EndBoxes(SideLine* lines, int count);
 
 /// Decides whether an LCD shows its sides. A scene at the limit would flicker without this.
 class SideSwitch

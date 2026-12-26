@@ -39,8 +39,9 @@ private:
     {
         SideSwitch Switch;
         bool Live = false, Shown = false;
+        int HiddenLeft = 0, HiddenRight = 0; // the most of all lines
         GLuint Kept = 0;  // the sides of the last live picture
-        int KeptScale = 0;
+        int KeptScale = 0, KeptLeft = 0, KeptRight = 0;
         int Age = 0;      // frames since then, or 0 if there is none
     };
 

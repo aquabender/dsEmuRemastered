@@ -65,7 +65,7 @@ file(READ ${CORE-LIB}/src/GPU3D.cpp geometry)
 string(REPLACE "\r\n" "\n" geometry "${geometry}")
 add_line_after(geometry "    Polygon* poly = &CurPolygonRAM[NumPolygons++];"
         "    Twinleaf::Widescreen::OnPolygon(ProjMatrix, Viewport);
-    if (Twinleaf::WideView::OnPolygon(clippedvertices, nverts, clipstart))
+    if (Twinleaf::WideView::OnPolygon(NumPolygons - 1, clippedvertices, nverts, clipstart))
     {
         // The game must not be slower for what the DS would have dropped.
         PolygonPipeline = 8;
@@ -78,7 +78,7 @@ add_line_after(geometry "void GPU3D::VBlank() noexcept\n{"
 add_line_after(geometry "    // X clipping"
         "    const Twinleaf::WideView::Cut cut(vertices, nverts, attribs, gpu.Viewport);")
 add_line_after(geometry "    // clipping\n"
-        "    Twinleaf::WideView::OnCorners(clippedvertices, nverts, clipstart, ClipMatrix, Viewport);")
+        "    Twinleaf::WideView::OnCorners(*this, NDS.GPU, clippedvertices, nverts, clipstart);")
 add_line_after(geometry "    // reject the polygon if it's not going to fit in polygon/vertex RAM"
         "    if (!Twinleaf::WideView::Keep(clippedvertices, nverts, clipstart))
     {

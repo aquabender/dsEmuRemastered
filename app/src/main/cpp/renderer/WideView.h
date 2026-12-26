@@ -35,7 +35,7 @@ void OnVBlank(melonDS::GPU3D& gpu, bool finished);
 
 /// Looks at a new polygon. Sets first to 0 if its first two corners can no longer be shared with
 /// the polygon before it.
-void OnCorners(melonDS::Vertex* corners, int count, int& first, const melonDS::s32* clipMatrix, const melonDS::u32* viewport);
+void OnCorners(const melonDS::GPU3D& gpu, const melonDS::GPU& memory, melonDS::Vertex* corners, int count, int& first);
 
 /// Moves the cut at the left and right border outwards while it exists.
 class Cut
@@ -55,7 +55,7 @@ private:
 bool Keep(const melonDS::Vertex* corners, int count, int first);
 void Place(melonDS::Vertex& corner, const melonDS::u32* viewport);
 /// Returns whether the polygon lies beside the LCD, where the DS would have dropped it.
-bool OnPolygon(const melonDS::Vertex* corners, int count, int first);
+bool OnPolygon(int index, const melonDS::Vertex* corners, int count, int first);
 
 // For the OpenGL renderer and its compositor.
 
@@ -73,6 +73,8 @@ struct FrameInfo
 {
     bool Wide = false;     ///< the frame and the 3D picture have sides
     int Bands = 0;         ///< see WideGeometry::Bands, counted
+    /// For each of the 192 lines, where the 3D picture ends. Beyond it the sides stay black.
+    const WideGeometry::Reach* Reach = nullptr;
     bool Captured = false;
 };
 const FrameInfo& Frame();

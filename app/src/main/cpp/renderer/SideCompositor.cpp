@@ -1,5 +1,6 @@
 #include "SideCompositor.h"
 
+#include <algorithm>
 #include <memory>
 #include <string>
 #include <unordered_map>
@@ -22,6 +23,14 @@ namespace
 auto& Compositors = *new std::unordered_map<const GLCompositor*, std::unique_ptr<SideCompositor>>;
 
 constexpr int Height = 192, Gap = 2; // the picture holds both LCDs with two blank lines between them
+
+/// One line of LineTex. Every four bytes are a texel.
+struct LineData
+{
+    SidePixel Left, Right;
+    u8 HiddenLeft, HiddenRight, ReachLeft, ReachRight;
+};
+static_assert(sizeof(LineData) == 7 * sizeof(u32));
 constexpr int LineUnit = 3;          // units 0 to 2 are taken by the 2D layers, the 3D picture and packs
 
 const char* const VertexShader = R"(#version 320 es
@@ -67,23 +76,33 @@ void main()
     // Beside an LCD without sides its border goes on, because smoothing filters look there.
     if (!wide) x = clamp(x, 0.0, 256.0 - 0.5 / float(u3DScale));
     int column = int(floor(x));
-    bool beside = column < 0 || column > 255;
+    // A window may hide a few pixels at the border. The sides start there.
+    ivec4 ends = wide ? ivec4(texelFetch(LineTex, ivec2(6, line), 0)) : ivec4(0);
+    bool left = column < ends.x, beside = left || column > 255 - ends.y;
 
     ivec4 control = ivec4(texelFetch(ScreenTex, ivec2(256*3, line), 0));
     int dispmode = control.b & 0x3;
+    // A game can shift the 3D layer.
+    float at = x + float(control.a - ((control.b & 0x80) * 2));
     int mode = 7;
     ivec4 top, below, effect;
     if (beside)
     {
-        int texel = column < 0 ? 0 : 3;
+        int texel = left ? 0 : 3;
         top = ivec4(texelFetch(LineTex, ivec2(texel, line), 0));
         below = ivec4(texelFetch(LineTex, ivec2(texel + 1, line), 0));
         effect = ivec4(texelFetch(LineTex, ivec2(texel + 2, line), 0));
         mode = effect.a & 0xF;
+        if (mode != 7 && (at < -float(ends.z) || at >= 256.0 + float(ends.w)))
+        {
+            // A picture hides the world on the LCD and ends here.
+            top = ivec4(0);
+            mode = 7;
+        }
         if (mode != 7)
         {
             // Behind the 3D world the 2D layers go on like in a mirror, except for what is in front.
-            ivec2 mirror = ivec2(column < 0 ? -1 - column : 511 - column, line);
+            ivec2 mirror = ivec2(left ? 2 * ends.x - 1 - column : 511 - 2 * ends.y - column, line);
             ivec4 found = ivec4(texelFetch(ScreenTex, mirror + ivec2(512,0), 0));
             int other = found.a & 0xF;
             if (other <= 4 && (other != 1 || (effect.a & 0x10) != 0))
@@ -109,8 +128,7 @@ void main()
     vec4 scene = vec4(0.0);
     if (mode <= 4)
     {
-        // A game can shift the 3D layer. What comes in from beside the LCD is only right with sides.
-        float at = x + float(control.a - ((control.b & 0x80) * 2));
+        // What comes in from beside the LCD is only right with sides.
         float reach = wide ? Side : 0.0;
         if (at >= -reach && at < 256.0 + reach)
             scene = texelFetch(_3DTex, ivec2(vec2(at + Side, mod(fTexcoord.y, 192.0)) * float(u3DScale)), 0).bgra
@@ -240,7 +258,7 @@ SideCompositor::SideCompositor()
     glActiveTexture(GL_TEXTURE0 + LineUnit);
     glGenTextures(1, &Lines);
     glBindTexture(GL_TEXTURE_2D, Lines);
-    glTexStorage2D(GL_TEXTURE_2D, 1, GL_RGBA8UI, 6, Height * 2);
+    glTexStorage2D(GL_TEXTURE_2D, 1, GL_RGBA8UI, sizeof(LineData) / sizeof(u32), Height * 2);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
 }
@@ -256,19 +274,25 @@ SideCompositor::~SideCompositor()
 
 void SideCompositor::Use(const u32* const screens[2], int scale, bool fullColor)
 {
-    static_assert(sizeof(SidePixel) == 3 * sizeof(u32));
-    SidePixel lines[Height * 2][2];
+    LineData lines[Height * 2];
     for (int i = 0; i < 2; i++)
     {
+        SideLine read[Height];
+        for (int y = 0; y < Height; y++) read[y] = ReadSides(screens[i] + y * (Lcd * 3 + 1));
+        EndBoxes(read, Height);
+
         int live = 0, open = 0, painted = 0;
+        Screens[i].HiddenLeft = Screens[i].HiddenRight = 0;
         for (int y = 0; y < Height; y++)
         {
-            const SideLine line = ReadSides(screens[i] + y * (Lcd * 3 + 1));
-            lines[i * Height + y][0] = line.Left;
-            lines[i * Height + y][1] = line.Right;
-            live += line.Live;
-            open += line.OpenLeft + line.OpenRight;
-            painted += line.Painted;
+            const SideEnd &left = read[y].Left, &right = read[y].Right;
+            const WideGeometry::Reach reach = WideView::Frame().Reach[y];
+            lines[i * Height + y] = {left.Pixel, right.Pixel, left.Hidden, right.Hidden, u8(reach.Left), u8(reach.Right)};
+            Screens[i].HiddenLeft = std::max<int>(Screens[i].HiddenLeft, left.Hidden);
+            Screens[i].HiddenRight = std::max<int>(Screens[i].HiddenRight, right.Hidden);
+            live += read[y].Live;
+            open += left.Open + right.Open;
+            painted += read[y].Painted;
         }
         Screens[i].Live = live > 0;
         Screens[i].Shown = live > 0 && Screens[i].Switch.Update(open, WideView::Frame().Bands, painted > Height / 2);
@@ -276,7 +300,7 @@ void SideCompositor::Use(const u32* const screens[2], int scale, bool fullColor)
 
     glActiveTexture(GL_TEXTURE0 + LineUnit);
     glBindTexture(GL_TEXTURE_2D, Lines);
-    glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 6, Height * 2, GL_RGBA_INTEGER, GL_UNSIGNED_BYTE, lines);
+    glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, sizeof(LineData) / sizeof(u32), Height * 2, GL_RGBA_INTEGER, GL_UNSIGNED_BYTE, lines);
 
     const Shader& shader = fullColor ? FullColor : Exact;
     glUseProgram(shader.Program);
@@ -286,7 +310,9 @@ void SideCompositor::Use(const u32* const screens[2], int scale, bool fullColor)
 
 void SideCompositor::Finish(GLuint output, int scale)
 {
-    const int width = Side * scale, height = Height * scale, far = (Side + Lcd) * scale;
+    // With the few pixels of the LCD that a window can hide at its border.
+    constexpr int Extra = SideEnd::MaxHidden;
+    const int width = (Side + Extra) * scale, height = Height * scale, far = (Side + Lcd - Extra) * scale;
     glActiveTexture(GL_TEXTURE0 + LineUnit);
     for (int i = 0; i < 2; i++)
     {
@@ -310,14 +336,17 @@ void SideCompositor::Finish(GLuint output, int scale)
             glBindFramebuffer(GL_READ_FRAMEBUFFER, output);
             glCopyTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 0, top, width, height);
             glCopyTexSubImage2D(GL_TEXTURE_2D, 0, width, 0, far, top, width, height);
+            screen.KeptLeft = screen.HiddenLeft;
+            screen.KeptRight = screen.HiddenRight;
             screen.Age = 1;
         }
         else if (screen.Age > 0 && screen.Age <= 6 && screen.KeptScale == scale && Screens[1 - i].Live)
         {
             glBindFramebuffer(GL_READ_FRAMEBUFFER, Framebuffer);
             glFramebufferTexture2D(GL_READ_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, screen.Kept, 0);
-            glBlitFramebuffer(0, 0, width, height, 0, top, width, top + height, GL_COLOR_BUFFER_BIT, GL_NEAREST);
-            glBlitFramebuffer(width, 0, 2 * width, height, far, top, far + width, top + height, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+            const int left = (Side + screen.KeptLeft) * scale, skip = (Extra - screen.KeptRight) * scale;
+            glBlitFramebuffer(0, 0, left, height, 0, top, left, top + height, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+            glBlitFramebuffer(width + skip, 0, 2 * width, height, far + skip, top, far + width, top + height, GL_COLOR_BUFFER_BIT, GL_NEAREST);
             screen.Shown = true;
             screen.Age++;
         }

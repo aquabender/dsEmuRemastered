@@ -13,7 +13,8 @@ SidePixel flat(uint32_t color) { return {color, 0, uint32_t(SidePixel::Flat) << 
 
 SideLine ReadSides(const uint32_t* line)
 {
-    SideLine result{flat(0), flat(0)};
+    SideLine result;
+    result.Left.Pixel = result.Right.Pixel = flat(0);
     // Not made of layers. The LCD is off or shows a picture from memory.
     if ((line[Lcd * 3] >> 16 & 3) != 1) return result;
 
@@ -42,30 +43,66 @@ SideLine ReadSides(const uint32_t* line)
         tinted = same >= Lcd / 2;
     }
     const uint32_t mirror = overlays >= Lcd * 3 / 4 ? SidePixel::MirrorOverlay : 0;
+    result.Covered = tinted || mirror;
 
-    const auto side = [&](int border, int step, bool& open) -> SidePixel
+    const auto read = [&](SideEnd& end, int border, int step)
     {
+        // The world goes on beside the LCD if a window only trims its border a little.
+        const auto closed = [&](int x) { return mode(effect[x]) > SidePixel::Blend && top[x] >> 24 == PureBackdrop; };
+        int trimmed = 0;
+        while (trimmed <= SideEnd::MaxHidden && closed(border + trimmed * step)) trimmed++;
+        if (trimmed <= SideEnd::MaxHidden && mode(effect[border + trimmed * step]) <= SidePixel::Blend)
+        {
+            end.Hidden = uint8_t(trimmed);
+            border += trimmed * step;
+        }
+
         const int kind = mode(effect[border]);
-        open = kind <= SidePixel::Blend;
-        result.Painted = result.Painted || (open && below[border] >> 24 != PureBackdrop);
-        // A window has closed the view here, or the picture has bars.
-        if (!open && top[border] >> 24 == PureBackdrop) return flat(top[border]);
-        if (tinted) return at(common);
+        end.Open = kind <= SidePixel::Blend;
+        end.Covered = kind == SidePixel::Overlay || !end.Open;
+        result.Painted = result.Painted || (end.Open && below[border] >> 24 != PureBackdrop);
+
         // Look past everything that ends at the border, like a health bar.
+        end.Clear = {0, 0, SidePixel::Plain};
         for (int x = border; x >= 0 && x < Lcd; x += step)
         {
             const int found = mode(effect[x]);
             if (found > SidePixel::Blend || found == SidePixel::Overlay) continue;
-            SidePixel pixel = at(x);
-            pixel.Effect |= mirror;
-            return pixel;
+            end.Clear = at(x);
+            break;
         }
-        if (!result.Live && uniform) return flat(top[0]);
-        return {0, 0, mirror};
+
+        // A window has closed the view here, or the picture has bars.
+        if (!end.Open && top[border] >> 24 == PureBackdrop) end.Pixel = end.Clear = flat(top[border]);
+        else if (tinted) end.Pixel = at(common);
+        else if (!result.Live && uniform) end.Pixel = flat(top[0]);
+        else
+        {
+            end.Pixel = end.Clear;
+            end.Pixel.Effect |= mirror;
+        }
     };
-    result.Left = side(0, 1, result.OpenLeft);
-    result.Right = side(Lcd - 1, -1, result.OpenRight);
+    read(result.Left, 0, 1);
+    read(result.Right, Lcd - 1, -1);
     return result;
+}
+
+void EndBoxes(SideLine* lines, int count)
+{
+    for (int from = 0, to; from < count; from = to + 1)
+    {
+        int left = 0, right = 0;
+        for (to = from; to < count && lines[to].Covered; to++)
+        {
+            left += lines[to].Left.Covered;
+            right += lines[to].Right.Covered;
+        }
+        for (int i = from; i < to; i++)
+        {
+            if (left * 2 < to - from) lines[i].Left.Pixel = lines[i].Left.Clear;
+            if (right * 2 < to - from) lines[i].Right.Pixel = lines[i].Right.Clear;
+        }
+    }
 }
 
 bool SideSwitch::Update(int open, int bands, bool painted)

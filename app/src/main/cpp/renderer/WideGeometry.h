@@ -8,6 +8,8 @@
 // (GPL-3.0-or-later).
 #pragma once
 
+#include <functional>
+
 #include "GPU3D.h"
 
 namespace Twinleaf::WideGeometry
@@ -24,13 +26,31 @@ constexpr int Width = Lcd + 2 * Side;
 enum class Kind
 {
     World,    ///< Part of a 3D world. It goes on beside the LCD.
-    Backdrop, ///< A flat picture as wide as the LCD, like a sky or a fade. It is stretched to the wide view.
+    Backdrop, ///< A flat picture that has to fill the wide view too, like a sky or a fade. It is stretched.
     Overlay,  ///< Any other flat picture, like a health bar. It is cut at the border of the LCD, as usual.
 };
 
-/// Looks at the corners of a polygon before any cut, in clip space.
+/// Looks at the corners of a polygon before any cut, in clip space. Texture has its texture parameters.
 /// Afterwards, moved has a bit for every corner that is somewhere else now.
-Kind Prepare(Vertex* corners, int count, const s32* clipMatrix, u32& moved);
+Kind Prepare(Vertex* corners, int count, bool perspective, u32 texture, u32& moved);
+
+/// Whether the scene has perspective. Look at the projection matrix too: a sprite that always faces
+/// the camera, like a bush or a coin, often has no depth in its own matrix or in the product of both.
+inline bool HasPerspective(const s32* matrix) { return matrix[3] || matrix[7] || matrix[11]; }
+
+inline bool HasTexture(u32 texture) { return texture >> 26 & 7; }
+
+/// Flags for a texture that ends, so that it goes on like in a mirror.
+u32 MirrorFlags(const Vertex* corners, int count, u32 texture);
+
+/// How many DS pixels something fills beside the LCD.
+struct Reach { int Left = Side, Right = Side; };
+/// For a backdrop before it was stretched.
+Reach GetReach(const Vertex* corners, int count);
+
+/// Whether the left and right edge of a backdrop hide what is behind them. A mask does, even if most
+/// of it is a hole. Solid tells it for a place in the texture, in sixteenths of a texel.
+bool HasSolidEdges(const Vertex* corners, int count, const std::function<bool(int s, int t)>& solid);
 
 /// Surround the cut at the left and right border, which then happens at the borders of the wide view.
 void Squeeze(Vertex* corners, int count);
