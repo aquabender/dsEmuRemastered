@@ -125,6 +125,11 @@ def pictures(action='-print'):
     return shell(f'run-as {APP} find files/ss_screenshots -name 9.png -size +1k {action}').splitlines()
 
 
+def arrived():
+    """Whether the place is complete in the folder of the states. The game can end before that."""
+    return until(lambda: place() and not waiting())
+
+
 def saved_after(before):
     return until(lambda: place() not in (None, before))
 
@@ -148,7 +153,7 @@ def leave():
     start()
     check('a game without a place starts from the beginning', shows('teal'))
     palette()
-    check('Stop saves the place', shows('crimson') and stop() and place() and not waiting())
+    check('Stop saves the place', shows('crimson') and stop() and arrived())
     start()
     check('and the next start goes on from there', shows('crimson'))
 
@@ -188,7 +193,7 @@ def leave():
     Screen().tap('OK')
     check('another game replaces it', shows('isle'))
     press(HOME)
-    until(lambda: shell(f'stat -c %s {SAVES}/Isle.ml9 2>/dev/null || true') > '15')
+    until(lambda: shell(f'stat -c %s {SAVES}/Isle.ml9 2>/dev/null || true') > '15' and not waiting())
     time.sleep(1)
     shell(f'am kill {APP}')
     gone = not shell(f'pidof {APP} || true')
@@ -211,6 +216,7 @@ def save_file():
     start()
     check('a save file with a new date and the same content is no reason to ask', shows('crimson'))
     stop()
+    arrived()
 
     write_save('B')
     before = place()
@@ -279,6 +285,7 @@ def broken():
     shows('teal')
     palette()
     stop()
+    arrived()
     shell(f'cp {PLACE} {SAVES}/good.state')
     size = int(shell(f'stat -c %s {PLACE}'))
     broken_files = {
@@ -295,7 +302,7 @@ def broken():
     start('Isle')
     shows('isle')
     press(HOME)
-    until(lambda: shell(f'stat -c %s {SAVES}/Isle.ml9 2>/dev/null || true') > '15')
+    until(lambda: shell(f'stat -c %s {SAVES}/Isle.ml9 2>/dev/null || true') > '15' and not waiting())
     time.sleep(1)
     close()
     shell(f'cp {SAVES}/Isle.ml9 {PLACE}')
@@ -311,7 +318,7 @@ def broken():
     start()
     check('and the game goes on all the same', shows('crimson'))
     shell(f'rm -r {PLACE}')
-    check('the next place arrives there', stop() and until(place) and not waiting())
+    check('the next place arrives there', stop() and arrived())
     close()
 
     switch(False)
@@ -334,6 +341,7 @@ def crash():
     shows('teal')
     palette()
     stop()
+    arrived()
     before = place()
 
     def right_after_the_start(happens):
@@ -367,7 +375,7 @@ def crash():
     Screen().tap('START OVER')
     check('Start over starts from the beginning', shows('teal') and not watched())
     palette()
-    check('and the place from then on counts', stop() and place() != before)
+    check('and the place from then on counts', stop() and saved_after(before))
     start()
     check('without another question', shows('crimson'))
     shell('logcat -c')  # both crashes are part of the test

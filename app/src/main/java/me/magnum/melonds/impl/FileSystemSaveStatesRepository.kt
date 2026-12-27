@@ -61,7 +61,10 @@ class FileSystemSaveStatesRepository(
     }
 
     override fun getRomSaveStateUri(rom: Rom, saveState: SaveStateSlot): Uri {
-        return getWaitingState(rom, saveState.slot)?.toUri() ?: getRomSaveStateFolderUri(rom, saveState.slot)
+        val waiting = synchronized(waitingStates) {
+            getWaitingState(rom, saveState.slot)?.also { isWaitingStateInUse = true }
+        }
+        return waiting?.toUri() ?: getRomSaveStateFolderUri(rom, saveState.slot)
     }
 
     private fun getRomSaveStateFolderUri(rom: Rom, slot: Int): Uri {
@@ -86,35 +89,37 @@ class FileSystemSaveStatesRepository(
 
     private val waitingStates = File(context.noBackupFilesDir, "left_off")
 
+    /** Somebody has asked where a waiting state is since its delivery began, and may be about to read it. */
+    private var isWaitingStateInUse = false
+
     private fun getWaitingFile(rom: Rom) = File(waitingStates, "${rom.uri.hashCode()}.state")
 
     private fun getWaitingState(rom: Rom, slot: Int) = getWaitingFile(rom).takeIf { slot == SaveStateSlot.LEFT_OFF_SLOT && it.isFile }
 
     override suspend fun saveRomLeftOffState(rom: Rom, save: suspend (Uri) -> Boolean): Boolean {
         val unfinished = File(waitingStates, "unfinished")
-        val state = getWaitingFile(rom)
         try {
             waitingStates.mkdirs()
             if (!save(unfinished.toUri())) return false
             RandomAccessFile(unfinished, "rw").use { it.fd.sync() }
-            if (!unfinished.renameTo(state)) return false
+            return unfinished.renameTo(getWaitingFile(rom))
         } catch (_: IOException) {
             return false
         } finally {
             unfinished.delete()
         }
+    }
 
-        try {
-            val target = context.contentResolver.openFileDescriptor(getRomSaveStateFolderUri(rom, SaveStateSlot.LEFT_OFF_SLOT), "wt")
-            AutoCloseOutputStream(target).use { output ->
-                state.inputStream().use { it.copyTo(output, 1 shl 20) }
-                output.fd.sync()
-            }
-            state.delete()
-        } catch (_: Exception) {
-            // The folder is full or gone. The state can wait.
+    override fun deliverRomLeftOffState(rom: Rom) {
+        val state = getWaitingState(rom, SaveStateSlot.LEFT_OFF_SLOT) ?: return
+        synchronized(waitingStates) { isWaitingStateInUse = false }
+        val target = context.contentResolver.openFileDescriptor(getRomSaveStateFolderUri(rom, SaveStateSlot.LEFT_OFF_SLOT), "wt")
+        AutoCloseOutputStream(target).use { output ->
+            state.inputStream().use { it.copyTo(output, 1 shl 20) }
+            output.fd.sync()
         }
-        return true
+        // If the folder is full or gone, this line is not reached. The state can wait, and the next one replaces it.
+        synchronized(waitingStates) { if (!isWaitingStateInUse) state.delete() }
     }
 
     override fun setRomSaveStateScreenshot(rom: Rom, saveState: SaveStateSlot, screenshot: Bitmap) {

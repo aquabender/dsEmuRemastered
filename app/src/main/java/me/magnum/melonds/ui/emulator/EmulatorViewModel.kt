@@ -263,7 +263,7 @@ class EmulatorViewModel @Inject constructor(
         private val launchLock = Mutex()
         private var launched: EmulatorViewModel? = null
 
-        /** What was saved last. That can still be going on. */
+        /** The last of the things to save, which wait for each other. It can still be going on. */
         private var saving: Job? = null
 
         /** Not forever, because the storage could hang. */
@@ -394,19 +394,21 @@ class EmulatorViewModel @Inject constructor(
         _emulatorState.value = EmulatorState.Stopping
         if (state.isRunning()) emulatorManager.pauseEmulator()
         if (state is EmulatorState.RunningRom) save(state.rom)
-        saving?.join()
+        savingGame?.join()
         emulatorManager.stopEmulator()
     }
 
     /** Saves the place in [rom], and before that what the game itself has saved. */
     private fun save(rom: Rom?) {
         val place = rom?.takeIf(::canContinue)
-        saveInOrder {
+        savingGame = saveInOrder {
             // The picture takes one more frame. The files come after it, so that they agree with each other.
             val picture = if (place != null) takePicture() else null
             onDisk { emulatorManager.writeSaveFiles() }
             if (place != null) savePlace(place, picture)
         }
+        // The game can end before this is done. Only the next start waits for it.
+        if (place != null) saveInOrder { onDisk { saveStatesRepository.deliverRomLeftOffState(place) } }
     }
 
     private suspend fun savePlace(rom: Rom, picture: Bitmap?) {
@@ -430,16 +432,19 @@ class EmulatorViewModel @Inject constructor(
 
     private val savingScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
+    /** The last thing to save that needs the running game. */
+    private var savingGame: Job? = null
+
     /**
      * One [work] follows the other, and each runs to its end, even if Android closes the activity in the meantime.
      * None may need the main thread, because that waits for them in [onCleared].
      */
-    private fun saveInOrder(work: suspend () -> Unit) {
+    private fun saveInOrder(work: suspend () -> Unit): Job {
         val before = saving
-        saving = savingScope.launch {
+        return savingScope.launch {
             before?.join()
             work()
-        }
+        }.also { saving = it }
     }
 
     /** The user chooses the folder of the states, so much can go wrong there. A game has to start and end all the same. */
@@ -1302,7 +1307,7 @@ class EmulatorViewModel @Inject constructor(
         super.onCleared()
         sessionCoroutineScope.cancel()
         // Android can also close an activity whose game has only been paused.
-        runBlocking { waitForSaving() }
+        runBlocking { withTimeoutOrNull(5.seconds) { savingGame?.join() } }
         emulatorManager.stopEmulator()
         emulatorManager.cleanEmulator()
         if (launched === this) launched = null

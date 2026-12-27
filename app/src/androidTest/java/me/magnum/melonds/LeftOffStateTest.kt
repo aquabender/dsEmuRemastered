@@ -32,8 +32,13 @@ class LeftOffStateTest {
     private val waiting = File(context.noBackupFilesDir, "left_off/${rom.uri.hashCode()}.state")
     private val unfinished = File(context.noBackupFilesDir, "left_off/unfinished")
 
+    /** Runs once, the next time that the repository needs the folder of the states. */
+    private var meanwhile: (() -> Unit)? = null
+
     private val settings = Proxy.newProxyInstance(javaClass.classLoader, arrayOf(SettingsRepository::class.java)) { _, method, _ ->
-        if (method.name == "getSaveStateDirectory") folder.toUri() else throw UnsupportedOperationException(method.name)
+        if (method.name != "getSaveStateDirectory") throw UnsupportedOperationException(method.name)
+        meanwhile?.also { meanwhile = null }?.invoke()
+        folder.toUri()
     } as SettingsRepository
     private val states = FileSystemSaveStatesRepository(context, settings,
         SaveStateScreenshotProvider(context, Picasso.Builder(context).build()), CompositeUriHandler(context))
@@ -41,6 +46,8 @@ class LeftOffStateTest {
     private fun save(content: String, result: Boolean = true) = runBlocking {
         states.saveRomLeftOffState(rom) { it.toFile().writeText(content); result }
     }
+
+    private fun deliver() = states.deliverRomLeftOffState(rom)
 
     /** What the next start of the game gets. */
     private fun read(): String? = states.getRomLeftOffSlot(rom).takeIf { it.exists }?.let { slot ->
@@ -57,12 +64,18 @@ class LeftOffStateTest {
     @Test fun aCompleteStateReplacesTheOldOneInTheFolder() {
         assertNull(read())
         assertTrue(save("a long first state"))
+        assertEquals("a long first state", read())
+        deliver()
         assertEquals("a long first state", inFolder.readText())
         assertTrue(save("the second"))
+        assertEquals("the second", read())
+        deliver()
         assertEquals("the second", inFolder.readText())
         assertEquals("the second", read())
         assertFalse(waiting.exists())
         assertFalse(unfinished.exists())
+        deliver() // There is nothing left to do.
+        assertEquals("the second", read())
     }
 
     @Test fun theOldStateStaysIfTheNewOneFails() {
@@ -81,6 +94,7 @@ class LeftOffStateTest {
         inFolder.writeText("n")
         assertEquals("new", read())
         save("newer")
+        deliver()
         assertEquals("newer", inFolder.readText())
         assertFalse(waiting.exists())
         // The app was ended before that, while it wrote its own file.
@@ -91,13 +105,30 @@ class LeftOffStateTest {
     @Test fun aStateWaitsForAFolderThatDoesNotTakeIt() {
         inFolder.mkdirs() // Nothing can be written to this name.
         assertTrue(save("first"))
+        assertThrows(Exception::class.java) { deliver() }
         assertTrue(save("second"))
+        assertThrows(Exception::class.java) { deliver() }
         assertEquals("second", read())
         assertTrue(waiting.exists())
         inFolder.delete()
         assertEquals("second", read())
         save("third")
+        deliver()
         assertEquals("third", inFolder.readText())
+        assertFalse(waiting.exists())
+    }
+
+    @Test fun aGameCanStartWhileItsStateIsOnTheWay() {
+        save("new")
+        lateinit var found: Uri
+        meanwhile = { found = states.getRomSaveStateUri(rom, states.getRomLeftOffSlot(rom)) }
+        deliver()
+        assertNull(meanwhile)
+        assertEquals("new", inFolder.readText())
+        assertEquals("new", found.toFile().readText())
+        save("newer")
+        deliver()
+        assertEquals("newer", inFolder.readText())
         assertFalse(waiting.exists())
     }
 
