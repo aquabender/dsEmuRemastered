@@ -136,6 +136,8 @@ def main():
     room = Capture()
     shelf = room.area(range(1322, 1375), range(145, 195))
     check('a shelf in a dark room goes on beside the LCD', all(like(pixel, WOOD) for pixel in shelf) and lit(room) < .2)
+    walls = room.area([*range(676, 794), *range(1126, 1244)], range(70, 375))
+    check('the second coat of a wall covers the first one', not any(like(pixel, GOLD) for pixel in walls))
 
     shell(f'am force-stop {APP}')
     print(f'{passed} of {passed + failed} checks passed')

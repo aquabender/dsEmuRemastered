@@ -205,6 +205,19 @@ static void pack(const State *s) {
     GX(0x40)=0; prism(0,0,FIX(-4),FIX(1),s->turn+4);
 }
 
+// Both walls of a room, in 24 triangles each. The second coat has the corners in another order.
+static void walls(int color, int order) {
+    GX(0x40)=0; GX(0x20)=color&32767;
+    for (int i=0; i<48; i++) {
+        const int side=i<24?-1:1, k=i%24, near=FIX(-3.4)-(k>>1)*887, far=near-887;
+        const int corner[3][2]={{k&1?FIX(2.1):FIX(-1),k&1?far:near},{FIX(-1),far},{FIX(2.1),near}};
+        for (int j=0; j<3; j++) {
+            const int *c=corner[(j+order)%3];
+            at(side*(FIX(1.5)+(c[1]>>5)),c[0],c[1]);
+        }
+    }
+}
+
 // A small room with nothing but black around it. Only the shelf reaches beyond the LCD.
 static void room(const State *s) {
     lens(); GX(0x10)=2; GX(0x15)=0;
@@ -214,6 +227,10 @@ static void room(const State *s) {
     board(RGB(18,11,6),FIX(-4),FIX(2.2),FIX(.4),FIX(.4),FIX(.9));
     board(GOLD,FIX(-3.99),FIX(2.2),FIX(.8),FIX(.36),FIX(.06));
     prism(0,FIX(-.4),FIX(-4.4),FIX(.3),s->turn);
+    walls(GOLD,0);
+    GX(0x41)=0; GX(0x29)=(31<<16)|(1<<14)|(3<<6); // where the depth is equal
+    walls(RGB(8,7,11),1);
+    GX(0x41)=0; GX(0x29)=(31<<16)|(3<<6);
 }
 
 // Black with a round hole, like at the end of a film. The mask covers the area around the hole and

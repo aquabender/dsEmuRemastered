@@ -479,9 +479,18 @@ void GLRenderer::SetupPolygon(GLRenderer::RendererPolygon* rp, Polygon* polygon)
     }
 }
 
+// The DS calls two depths equal if they are nearly the same, and OpenGL has no margin. Games draw a
+// surface again with another texture, like the shadows on a wall. It went missing on single triangles
+// where rounding put it behind the first one. So move it towards the viewer by the margin of the DS.
+static u32 WithMargin(const Polygon* poly, u32 z)
+{
+    const u32 margin = !(poly->Attr & (1<<14)) ? 0 : poly->WBuffer ? 0xFF : 0x200;
+    return z > margin ? z - margin : 0;
+}
+
 u32* GLRenderer::SetupVertex(const Polygon* poly, int vid, const Vertex* vtx, u32 vtxattr, u32* vptr) const
 {
-    u32 z = poly->FinalZ[vid];
+    u32 z = WithMargin(poly, poly->FinalZ[vid]);
     u32 w = poly->FinalW[vid];
 
     u32 alpha = (poly->Attr >> 16) & 0x1F;
@@ -700,7 +709,7 @@ void GLRenderer::BuildPolygons(GLRenderer::RendererPolygon* polygons, int npolys
 
                 u32 w = (u32)cW;
 
-                u32 z = (u32)cZ;
+                u32 z = WithMargin(poly, (u32)cZ);
                 u32 zshift = 0;
                 while (z > 0xFFFF) { z >>= 1; zshift++; }
 
@@ -840,6 +849,7 @@ void GLRenderer::RenderSceneChunk(const GPU3D& gpu3d, int y, int h)
     // TODO: proper 'equal' depth test!
     // (has margin of +-0x200 in Z-buffer mode, +-0xFF in W-buffer mode)
     // for now we're using GL_LEQUAL to make it work to some extent
+    // WithMargin adds the margin. A polygon that is nearer than that still passes, unlike on the DS.
 
     // pass 1: opaque pixels
 

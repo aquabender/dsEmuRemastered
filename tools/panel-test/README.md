@@ -120,9 +120,9 @@ The last eight effects and the last two views are what went wrong in real games 
 - **Pockets.** A menu covers everything except the first and the last column of the LCD, because a window of the DS cannot include the last one. The sides are black.
 - **Shutter.** The same circle as many games make it: a window with other borders in every line, and a black layer outside of it. It is a little wider than the LCD and goes on beside it in its shape.
 - **3D picture.** A painted sky behind the world goes on like in a mirror.
-- **Dark room.** Everything around a small room is black, and only a shelf reaches beyond the LCD. The shelf is whole.
+- **Dark room.** Everything around a small room is black, and only a shelf reaches beyond the LCD. The shelf is whole. Both walls are drawn twice, the second time where the depth is equal, so no gold of the first coat is left. This one is about the renderer and also happens without Wide 3D.
 
-`python -B tools/widescreen/scene_test.py emulator-5554` plays these ten in the simulator and checks the sides. It needs `ANDROID_HOME`, the debug app and a display of 1920×1080 pixels. The first version of Wide 3D fails eight of the first ten checks. The builds from update 1 of Milestone 5 to part 2 of Milestone 6 fail the last four of all fourteen.
+`python -B tools/widescreen/scene_test.py emulator-5554` plays these ten in the simulator and checks the sides. It needs `ANDROID_HOME`, the debug app and a display of 1920×1080 pixels. The first version of Wide 3D fails eight of the first ten checks. The published part 2 of Milestone 6 fails the last five of all fifteen.
 
 ## Off Test
 
