@@ -95,6 +95,7 @@ SideLine ReadSides(const uint32_t* line)
         int trimmed = 0;
         while (trimmed < Lcd && empty(border + trimmed * step)) trimmed++;
         end.Closed = uint8_t(std::min(trimmed, 255));
+        end.Cut = trimmed > 0 && trimmed < Lcd && mode(effect[border + trimmed * step]) <= SidePixel::Blend;
         const bool closed = trimmed > SideEnd::MaxHidden;
         if (!closed && mode(effect[border + trimmed * step]) <= SidePixel::Blend)
         {
@@ -158,7 +159,8 @@ void EndCircle(SideLine* lines, int count)
 {
     constexpr int Enough = 8; // lines in one corner of the LCD. Corners that are only round have less.
 
-    // Where a line changes from black to the view is a point of the circle, seen from the middle.
+    // Where a line changes from black to the 3D layer is a point of the circle, seen from the middle.
+    // A text box on the black bar of a film scene has round corners too, but no 3D in them.
     std::vector<Point> points;
     int corners[4] = {};
     for (int y = 0; y < count; y++)
@@ -167,7 +169,7 @@ void EndCircle(SideLine* lines, int count)
         if (left.Closed + right.Closed >= Lcd) continue; // all black
         const auto add = [&](const SideEnd& end, double x)
         {
-            if (end.Closed <= SideEnd::MaxHidden || end.Pixel.Top & Color) return;
+            if (!end.Cut || end.Closed <= SideEnd::MaxHidden || end.Pixel.Top & Color) return;
             points.push_back({x, y + 0.5 - count / 2.0});
             corners[(x > 0) + 2 * (y >= count / 2)]++;
         };
@@ -184,18 +186,34 @@ void EndCircle(SideLine* lines, int count)
     const Circle circle(points);
     if (size_t(std::count_if(points.begin(), points.end(), [&](const Point& at) { return circle.Has(at); })) < most) return;
 
-    for (int y = 0; y < count; y++)
+    // How far the circle goes beyond a border of the LCD. Less than 0 if it ends before the border.
+    const auto reach = [&](int y, double x)
     {
         const double down = y + 0.5 - count / 2.0 - circle.Y;
         const double half = std::sqrt(std::max(0.0, circle.Radius * circle.Radius - down * down));
-        const auto cut = [](SideEnd& end, double beyond)
+        return int(std::lround(half + x - Lcd / 2.0));
+    };
+
+    // The view reaches a border of the LCD only where the circle does. If not, this is another shape.
+    constexpr int Late = 16; // borders that may still show the step before
+    int wrong = 0;
+    for (int y = 0; y < count; y++)
+    {
+        constexpr int Inside = -SideEnd::MaxHidden - 2;
+        wrong += lines[y].Left.Open && reach(y, -circle.X) < Inside;
+        wrong += lines[y].Right.Open && reach(y, circle.X) < Inside;
+    }
+    if (wrong > Late) return;
+
+    for (int y = 0; y < count; y++)
+    {
+        const auto cut = [](SideEnd& end, int beyond)
         {
-            const long reach = std::lround(beyond - Lcd / 2.0);
-            if (reach < 0) end.Hidden = 0; // the circle hides these pixels, so they stay black
-            end.Reach = uint8_t(std::clamp(reach, 0L, 255L));
+            if (beyond < 0) end.Hidden = 0; // the circle hides these pixels, so they stay black
+            end.Reach = uint8_t(std::clamp(beyond, 0, 255));
         };
-        cut(lines[y].Left, half - circle.X);
-        cut(lines[y].Right, half + circle.X);
+        cut(lines[y].Left, reach(y, -circle.X));
+        cut(lines[y].Right, reach(y, circle.X));
     }
 }
 

@@ -713,6 +713,46 @@ void circles()
     CHECK(isWide(through([](double) { return std::pair(60., 190.); })));
     CHECK(isWide(through([](double y) { return std::pair(y / 2, 255.); })));
 
+    // A text box on the lower bar of a film scene, as measured in Phantom Hourglass. A circle fits its
+    // round corners. A blinking arrow changes the shape, so the sides would flicker with it.
+    constexpr int box[] = {16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 17, 17, 18, 18, 19, 20, 21, 23, 25};
+    for (int moved = -15; moved <= 40; moved++) for (const bool above : {false, true}) for (const bool otherBar : {true, false})
+    {
+        std::array<SideLine, 192> film;
+        for (int i = 0; i < 192; i++)
+        {
+            const int y = above ? 191 - i : i;
+            Line line;
+            line.Fill(0, 256, SidePixel::Flat, Line::Layer, 0, SidePixel::Windowed);
+            if (y >= 171) line.Fill(box[y - 171] + moved, 256 - box[y - 171] - moved, SidePixel::Flat, Line::Layer | 0x3F3F3F);
+            else if (y >= 21 || !otherBar) line.Fill(1, 255, SidePixel::Blend, 0, Line::Backdrop | 0x3F0000);
+            film[i] = line.Read();
+        }
+        EndBoxes(film.data(), 192);
+        EndCircle(film.data(), 192);
+        CHECK(isWide(film));
+        for (int y = 22; y < 170; y++) CHECK(film[y].Left.Hidden == 1 && film[y].Right.Hidden == 1 && film[y].Left.Open && film[y].Right.Open);
+    }
+
+    // The same shape cut out of the 3D layer is no circle either, because the view above it is open.
+    CHECK(isWide(through([&](double y)
+    {
+        const int cut = y < 21 ? 128 : y < 171 ? 1 : box[int(y - 171)];
+        return std::pair(double(cut), 256. - cut);
+    })));
+    // A circle may close a film scene with its bars. Beside the bars it stays black.
+    const auto last = through([](double y)
+    {
+        const double half = y < 21 || y > 171 ? 0 : std::sqrt(std::max(0., 135. * 135 - (y - 96) * (y - 96)));
+        return std::pair(128 - half, 128 + half);
+    });
+    for (int y = 0; y < 192; y++)
+    {
+        const double reach = std::sqrt(135. * 135 - (y + 0.5 - 96) * (y + 0.5 - 96)) - 128;
+        if (y > 21 && y < 170) CHECK(std::abs(last[y].Left.Reach - std::max(0., reach)) < 3 && std::abs(last[y].Right.Reach - std::max(0., reach)) < 3);
+        else if (y < 20 || y > 171) CHECK(last[y].Left.Pixel.Effect == SidePixel::Flat << 24 && !(last[y].Left.Pixel.Top & 0xFFFFFF));
+    }
+
     // A black menu in a window is a surface, and one in other colors ends on the LCD.
     SideLine line = Line().Fill(0, 256, SidePixel::Blend, 0).Fill(200, 256, SidePixel::Flat, Line::Layer, 0, SidePixel::Windowed).Read();
     CHECK(!line.Right.Open && line.Right.Pixel.Effect == SidePixel::Flat << 24 && line.Left.Open);

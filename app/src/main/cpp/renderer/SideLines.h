@@ -28,6 +28,7 @@ struct SideEnd
     bool Open = false;    ///< the 3D layer reaches this border, by more than MaxHidden pixels
     uint8_t Hidden = 0;   ///< pixels at this border that a window hides, up to MaxHidden
     uint8_t Closed = 0;   ///< pixels at this border with nothing in them, up to 255
+    bool Cut = false;     ///< the 3D layer begins right behind them
     uint8_t Reach = 255;  ///< pixels beside the LCD that belong to the view. See EndCircle.
     bool Covered = false; ///< the cover of the line reaches this border. See SideLine.
     SidePixel Clear;      ///< for Pixel without the cover
