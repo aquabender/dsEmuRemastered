@@ -7,7 +7,7 @@ On 2026-12-27 the owner tried [update 2](https://github.com/aquabender/dsEmuRema
 - **"It says could not be continued from where I left off".** The new state was written over the old one, so ending the app in between lost both. Now it goes to the app's own storage first, replaces the one before only when it is complete, and is then copied to the folder of the states. Stop does not wait for that folder. An app that was ended within three seconds after going on also made the next start refuse a good state. Now only a crash counts, and the app asks instead of starting over by itself. See [Milestone 6](docs/MILESTONE-6.md#continue-where-you-left-off).
 - **"Bushes and trees still kinda disappear when I go to certain positions".** The game itself leaves out what lies outside of its own 4:3 view. While Wide 3D is on, the app moves these limits of the game outwards. The numbers are in a new list, one line for each exact version of a game. See [Milestone 5](docs/MILESTONE-5.md#update-3).
 
-This is tested in the simulator only. **The build is not published.** The owner gets the question for it together with the report on this work, and only their own yes in the chat counts. The newest release is still update 2.
+This is tested in the simulator only. The owner approved the build, and it was published on 2026-12-27 as [twinleaf-m5-update-3-debug](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m5-update-3-debug), the newest release. **There is no report from the Thor on it yet.**
 
 The owner wants the look and the features of a [video](https://www.youtube.com/watch?v=MwtOv53ZTH8) about another DS emulator. [docs/MILESTONE-6.md](docs/MILESTONE-6.md) has the plan.
 
@@ -15,7 +15,7 @@ The owner wants the look and the features of a [video](https://www.youtube.com/w
 
 The app code is at 3ac0ad51 on `thor-dual-screen`. Later commits only change documents.
 
-Changed since the published build, which is from 7948412d:
+Changed since update 2, which is built from 7948412d:
 
 - **Kotlin, the lost place:** `impl/FileSystemSaveStatesRepository.kt` (`saveRomLeftOffState`, `deliverRomLeftOffState`), `impl/system/CrashWatch.kt` (new), `ui/emulator/EmulatorViewModel.kt` (`startRom`, `ask`, `save`, `savePlace`, `endGame`, `launchAlone`), `ui/emulator/EmulatorActivity.kt` (`showCrashedLastTimeDialog`, `askWhetherToContinue`, `onPause`), `ui/emulator/model/EmulatorState.kt`, `EmulatorOverlay.kt`, `domain/repositories/SaveStatesRepository.kt`, `SettingsRepository.kt`, `impl/SharedPreferencesSettingsRepository.kt`, `di/MelonModule.kt`.
 - **Kotlin, the trees:** `Widescreen.kt` (`parseWorld`, `findWorld`, `with`), `GraphicsChoice.kt`, a comment in `MelonEmulator.kt`.
@@ -26,7 +26,7 @@ Changed since the published build, which is from 7948412d:
 
 ## 3. Build status
 
-Passing for arm64-v8a, armeabi-v7a and x86_64. APK SHA-256 `6475d2ddc37c497f4bdc18946ccd1a701d1ff5d8b0d4ddd85d9d0325210438d6`, same signer as before, versionCode 40, built from 3ac0ad51. The local package is `../Milestone-5-update-3/`.
+Passing for arm64-v8a, armeabi-v7a and x86_64. APK SHA-256 `6475d2ddc37c497f4bdc18946ccd1a701d1ff5d8b0d4ddd85d9d0325210438d6`, same signer as before, versionCode 40, built from 3ac0ad51. The local package is `../Milestone-5-update-3/`. The files of the release were read back from the public links, and their hashes match.
 
 Everything passes on this build: 62 JVM tests, 15 instrumentation tests, 19 checks of `scene_test.py`, 46 of `menu_test.py` and 70 of `resume_test.py`, the last ones both with the states in the app's own folder and beside the games. With widescreen off, five test scenes are identical to update 2, pixel by pixel.
 
@@ -34,7 +34,7 @@ The native part, the assets and the resources are byte-identical to the build fr
 
 ## 4. Known bugs and open points
 
-- There is no report from the Thor about this build or the patches of Milestone 4. Which of the two weak points led to the message on the Thor cannot be told. A place that the published build has cut off stays damaged, so the message can come up one more time after this update.
+- There is no report from the Thor about this build or the patches of Milestone 4. Which of the two weak points led to the message on the Thor cannot be told. A place that an older build has cut off stays damaged, so the message can come up one more time after this update.
 - **The numbers for trees and bushes fit only the USA version of Phantom Hourglass.** The way works for any game, but every version of a game needs its own line in `wide3d.txt`, found with a copy of that game. The European and the Japanese version are not covered.
 - In Phantom Hourglass the sides are confirmed on the Thor on land. The Temple of the Ocean King, the sea and everything later are open, also for the new limits. The sea is drawn by another part of the game (around 021014FC), and nobody has looked for its limits. For Animal Crossing the owner had a list of checks and reported no fault. No other commercial game has been run.
 - In Phantom Hourglass a closing circle can be cut straight at the old border by up to six pixels for one game frame. In Animal Crossing the circle is only known from its arcs on the LCD, so its edge can look a little straight while it just touches the left and right border. A game that draws the black around its circle as a plain 2D layer would keep bright sides until the circle has left the borders. Neither of the two games does that.
@@ -57,9 +57,9 @@ The native part, the assets and the resources are byte-identical to the build fr
 
 ## 5. Exact next step
 
-1. Ask the owner whether to publish this build. A yes counts for one build only. The package is ready in `../Milestone-5-update-3/`. After that, ask for the result of [these checks](docs/TESTS.md#thor-verification-8) before you start the next part, unless they ask for that part themself.
+1. The owner tests this release on their Thor. They have [four checks](docs/TESTS.md#thor-verification-8), which are also in the release notes. Ask for the result before you start the next part, unless they ask for that part themself. Ask before every release. A yes counts for one build only.
 2. If the owner reports from the Thor, act on that first. For the sides, start with `SideLines.cpp`. For things that the game leaves out, start with `wide3d.txt` and `Widescreen.kt`. For going on after a game was left, start with `EmulatorViewModel.kt` and `FileSystemSaveStatesRepository.kt`. For the menu, start with `ui/menu/TabbedMenu.kt` (pad, touch, panels) and `EmulatorMenu.kt` (content).
-3. After that comes step 5 of [the plan](docs/MILESTONE-6.md#steps): the library with cards, and the same tabs for a game that is not running. The parts in `ui/menu/` are made for that. Start with `ui/romlist/RomListFragment.kt` and `LibraryPanels.kt`. `profiles/ProfileActivity.kt` goes away at the end.
+3. After that comes step 5 of [the plan](docs/MILESTONE-6.md#steps), once the owner says so: the library with cards, and the same tabs for a game that is not running. The parts in `ui/menu/` are made for that. Start with `ui/romlist/RomListFragment.kt` and `LibraryPanels.kt`. `profiles/ProfileActivity.kt` goes away at the end.
 
 For reports on the sides of a game:
 - **Still wrong somewhere:** ask for the place, a photo and, if possible, a copy of the save file. The owner's copies of Phantom Hourglass and Animal Crossing are in `../my-games/`. They are for the simulator only and must never go into Git, a release or any service.
@@ -98,7 +98,7 @@ The Python lines need the simulator. The last four also need the installed app a
 
 ### Publishing a release
 
-Only when the owner asks. `gh` is not installed on this PC, so every release since part 3 of Milestone 3 was published with a git push and a [one-off GitHub Actions job](https://github.com/aquabender/dsEmuRemastered/actions/runs/52048978061):
+Only when the owner asks. `gh` is not installed on this PC, so every release since part 3 of Milestone 3 was published with a git push and a [one-off GitHub Actions job](https://github.com/aquabender/dsEmuRemastered/actions/runs/52141148103):
 
 1. Make a new Git repository outside this one with `core.autocrlf` set to false. Add the release files, SHA256.txt, notes.md and a workflow with `permissions: contents: write`.
 2. Let the workflow run on pushes to a temporary branch such as `publish/m6-part-2`. It runs `sha256sum --check --strict SHA256.txt`, then `gh release create <tag> --repo "$GITHUB_REPOSITORY" --target <commit> --prerelease --title <title> --notes-file notes.md <files>` with `GH_TOKEN: ${{ github.token }}`.

@@ -739,7 +739,7 @@ Any game:
 
 ## Milestone 5, update 3 · a lost place and missing trees
 
-App code [3ac0ad51](https://github.com/aquabender/dsEmuRemastered/commit/3ac0ad51). The owner reported two faults with Phantom Hourglass from their Thor, see the end of [update 2](#milestone-5-update-2--animal-crossing). The reasons and the fixes are in [Milestone 5](MILESTONE-5.md#update-3) for the trees and in [Milestone 6](MILESTONE-6.md#continue-where-you-left-off) for the start that could not go on. APK SHA-256 `6475d2ddc37c497f4bdc18946ccd1a701d1ff5d8b0d4ddd85d9d0325210438d6`, same signer as before. The build is not published yet. **Everything here comes from the simulator. There is no report from a Thor.**
+App code [3ac0ad51](https://github.com/aquabender/dsEmuRemastered/commit/3ac0ad51). The owner reported two faults with Phantom Hourglass from their Thor, see the end of [update 2](#milestone-5-update-2--animal-crossing). The reasons and the fixes are in [Milestone 5](MILESTONE-5.md#update-3) for the trees and in [Milestone 6](MILESTONE-6.md#continue-where-you-left-off) for the start that could not go on. APK SHA-256 `6475d2ddc37c497f4bdc18946ccd1a701d1ff5d8b0d4ddd85d9d0325210438d6`, same signer as before. All three files in the [published pre-release](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m5-update-3-debug) were read back from the public links, and their hashes match. **Everything here comes from the simulator. There is no report from a Thor.**
 
 ### Automated checks
 
@@ -753,7 +753,7 @@ App code [3ac0ad51](https://github.com/aquabender/dsEmuRemastered/commit/3ac0ad5
 
 ### The place of a game
 
-The message on the Thor means that the app found a place it could not use, or that it did not trust it. The simulator shows two ways to get there with the published build. Which one it was on the Thor cannot be told from here.
+The message on the Thor means that the app found a place it could not use, or that it did not trust it. The simulator shows two ways to get there with update 2. Which one it was on the Thor cannot be told from here.
 
 | Check | Published update 2 | This build |
 | --- | --- | --- |
@@ -765,9 +765,9 @@ The message on the Thor means that the app found a place it could not use, or th
 | The folder of the states does not take the file | The next start begins from the start of the game | The app keeps it in its own storage, goes on from there and delivers it the next time |
 | Test builds with a slow folder of the states | Not tested | With 1.5 seconds more, all 55 checks of the parts `leave`, `timing`, `launcher`, `broken`, `crash` and `kill` passed. With 6.5 seconds more, a game that was opened again at once went on five times out of five |
 
-- Stopping a game takes as long as before, six runs each on this PC: 228 to 346 ms with the published build, 193 to 343 ms with this one and 243 to 334 ms with the folder that takes 1.5 seconds longer.
+- Stopping a game takes as long as before, six runs each on this PC: 228 to 346 ms with update 2, 193 to 343 ms with this one and 243 to 334 ms with the folder that takes 1.5 seconds longer.
 - An update of the app while a game is open is not the reason. After three ways of doing that, from part 2 of Milestone 6 to update 2, Phantom Hourglass went on.
-- A place that the published build has cut off stays damaged. So the message can come up one more time after this update.
+- A place that an older build has cut off stays damaged. So the message can come up one more time after this update.
 
 ### Trees and bushes in Phantom Hourglass
 
@@ -809,7 +809,7 @@ A build with a recorder wrote down every polygon the game sends. It is not in th
 
 ### Thor verification
 
-Open. These are the checks to ask for, with the same numbers as in the package:
+Open. The build was published on 2026-12-27. The owner has this list, and the release notes have it with the same numbers:
 
 1. Phantom Hourglass with Wide 3D: walk past trees and bushes, above all at the places where they vanished before.
 2. Leave a game with Home, with Stop, with sleep and by swiping the app away, and open it again, several times. It goes on each time.
