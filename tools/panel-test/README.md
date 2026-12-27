@@ -95,7 +95,7 @@ The 3D world is on the touch LCD and is played with the pen, like in many advent
 | Pen | Picks a gem and shows the position that the game reads. Gems 8 and 9 lie outside of a 4:3 view, so the pen cannot reach them |
 | D-pad, L, R | Moves the camera sideways |
 | DS X | Next view: island, shore, a 2D sky behind 3D trees, backpack, a sky painted as one 3D picture, a dark room |
-| DS B | Next effect: none, 3D fade, 2D fade, screen brightness, a window that cuts out the middle, a 2D tint, and then sprites, film, text box, map, story, circle and pockets |
+| DS B | Next effect: none, 3D fade, 2D fade, screen brightness, a window that cuts out the middle, a 2D tint, and then sprites, film, text box, map, story, circle, pockets and shutter |
 | DS Y | What the game leaves out: nothing, what fails the box test of the DS, or what its own 4:3 test calls invisible |
 | DS Select | 3D on both LCDs, each drawn every other frame and kept with display capture |
 | DS Start | Opens and closes a flat menu |
@@ -109,7 +109,7 @@ What a wider view has to get right:
 - The backpack is a flat 2D page. It stays 4:3.
 - With its own 4:3 test the game leaves out most of what stands in the sides. The emulator cannot bring that back.
 
-The last seven effects and the last two views are what went wrong in real games with earlier versions of Wide 3D:
+The last eight effects and the last two views are what went wrong in real games with earlier versions of Wide 3D:
 
 - **Sprites.** Two of the four balls stand on the borders of a 4:3 view and two outside of it. All are whole. Their matrix makes them flat, so it has no perspective of its own.
 - **Film.** A window hides the first and the last column of the LCD, as games do in film scenes. The world goes on at both sides.
@@ -118,10 +118,11 @@ The last seven effects and the last two views are what went wrong in real games 
 - **Story.** One flat 3D picture hides the whole world. The sides are black.
 - **Circle.** Black with a round hole. The D-pad moves the camera and makes the hole larger or smaller. Where black reaches a border of the LCD, that side is black. A hole that is wider than the LCD opens the sides.
 - **Pockets.** A menu covers everything except the first and the last column of the LCD, because a window of the DS cannot include the last one. The sides are black.
+- **Shutter.** The same circle as many games make it: a window with other borders in every line, and a black layer outside of it. It is a little wider than the LCD and goes on beside it in its shape.
 - **3D picture.** A painted sky behind the world goes on like in a mirror.
 - **Dark room.** Everything around a small room is black, and only a shelf reaches beyond the LCD. The shelf is whole.
 
-`python -B tools/widescreen/scene_test.py emulator-5554` plays these nine in the simulator and checks the sides. It needs `ANDROID_HOME`, the debug app and a display of 1920×1080 pixels. The first version of Wide 3D fails eight of the first ten checks. The builds from update 1 of Milestone 5 to part 2 of Milestone 6 fail the last two of all twelve.
+`python -B tools/widescreen/scene_test.py emulator-5554` plays these ten in the simulator and checks the sides. It needs `ANDROID_HOME`, the debug app and a display of 1920×1080 pixels. The first version of Wide 3D fails eight of the first ten checks. The builds from update 1 of Milestone 5 to part 2 of Milestone 6 fail the last four of all fourteen.
 
 ## Off Test
 

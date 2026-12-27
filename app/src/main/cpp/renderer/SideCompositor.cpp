@@ -280,6 +280,7 @@ void SideCompositor::Use(const u32* const screens[2], int scale, bool fullColor)
         SideLine read[Height];
         for (int y = 0; y < Height; y++) read[y] = ReadSides(screens[i] + y * (Lcd * 3 + 1));
         EndBoxes(read, Height);
+        EndCircle(read, Height);
 
         int live = 0, open = 0, painted = 0;
         bool lit = WideView::Frame().Lit;
@@ -288,7 +289,8 @@ void SideCompositor::Use(const u32* const screens[2], int scale, bool fullColor)
         {
             const SideEnd &left = read[y].Left, &right = read[y].Right;
             const WideGeometry::Reach reach = WideView::Frame().Reaches[y];
-            lines[i * Height + y] = {left.Pixel, right.Pixel, left.Hidden, right.Hidden, u8(reach.Left), u8(reach.Right)};
+            lines[i * Height + y] = {left.Pixel, right.Pixel, left.Hidden, right.Hidden,
+                u8(std::min<int>(reach.Left, left.Reach)), u8(std::min<int>(reach.Right, right.Reach))};
             Screens[i].HiddenLeft = std::max<int>(Screens[i].HiddenLeft, left.Hidden);
             Screens[i].HiddenRight = std::max<int>(Screens[i].HiddenRight, right.Hidden);
             live += read[y].Live;

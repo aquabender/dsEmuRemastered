@@ -17,6 +17,8 @@ struct SidePixel
     enum Mode { Plain, Overlay, Brighter, Darker, Blend, Flat = 7 };
     /// Set in Effect if the overlay of the LCD goes on beside it, like a cloud layer.
     static constexpr uint32_t MirrorOverlay = 0x10000000;
+    /// Set in Effect of a Flat pixel if a window of the DS hides the 3D layer there.
+    static constexpr uint32_t Windowed = 0x20000000;
 };
 
 /// What a line says about the space beside one border.
@@ -25,6 +27,8 @@ struct SideEnd
     SidePixel Pixel;      ///< goes on there
     bool Open = false;    ///< the 3D layer reaches this border, by more than MaxHidden pixels
     uint8_t Hidden = 0;   ///< pixels at this border that a window hides, up to MaxHidden
+    uint8_t Closed = 0;   ///< pixels at this border with nothing in them, up to 255
+    uint8_t Reach = 255;  ///< pixels beside the LCD that belong to the view. See EndCircle.
     bool Covered = false; ///< the cover of the line reaches this border. See SideLine.
     SidePixel Clear;      ///< for Pixel without the cover
 
@@ -49,6 +53,10 @@ SideLine ReadSides(const uint32_t* line);
 /// Clouds and fades go on beside the LCD, even on a line where they have a gap at the border. A text
 /// box ends on the LCD. Lines on their own cannot tell, so call this with all lines of an LCD.
 void EndBoxes(SideLine* lines, int count);
+
+/// A black circle that closes around the scene goes beyond the borders of the LCD at first. Its arcs in
+/// the corners tell how far. Call this with all lines of an LCD.
+void EndCircle(SideLine* lines, int count);
 
 /// What one sees beside the LCD where the 3D world has nothing to show.
 enum class Empty

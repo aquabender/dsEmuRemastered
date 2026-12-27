@@ -14,7 +14,7 @@
 
 enum { ISLAND, SHORE, SKY, PACK, PAINTED, ROOM, VIEWS };
 enum { ALL, BOX, OWN, CULLS };
-enum { CLEAR, VEIL, DIM, DARK, IRIS, TINT, SPRITES, FILM, NOTE, MAP, STORY, CIRCLE, POCKETS, EFFECTS };
+enum { CLEAR, VEIL, DIM, DARK, IRIS, TINT, SPRITES, FILM, NOTE, MAP, STORY, CIRCLE, POCKETS, SHUTTER, EFFECTS };
 enum { TREE, GEM, BALL, POST };
 
 typedef struct { int view, cull, effect, both, menu, x, turn, gem; } State;
@@ -269,6 +269,8 @@ static void page(int kind) {
         frame(PAGE,8,8,160,176,GOLD); frame(PAGE,174,6,76,58,GOLD);
         say(PAGE,16,16,"BACKPACK",3,FOAM);
         for (int i=0; i<3; i++) frame(PAGE,182,76+i*36,28,28,FOAM);
+    } else if (kind==4) {
+        fill(PAGE,0,0,256,192,RGB(0,0,0));
     } else {
         fill(PAGE,0,0,256,192,RGB(4,8,15));
         say(PAGE,56,24,"MENU",9,FOAM);
@@ -343,7 +345,7 @@ static void number(int x, int y, int value) {
 static void console(const State *s) {
     static const char view[VIEWS][12]={"ISLE","SHORE","2D SKY","BACKPACK","3D PICTURE","DARK ROOM"};
     static const char effect[EFFECTS][12]={"NONE","3D FADE","2D FADE","BRIGHTNESS","WINDOW","TINT",
-        "SPRITES","FILM","TEXT BOX","MAP","STORY","CIRCLE","POCKETS"};
+        "SPRITES","FILM","TEXT BOX","MAP","STORY","CIRCLE","POCKETS","SHUTTER"};
     fill(LCD,0,0,256,192,INK);
     say(LCD,12,12,"PRISM ISLE",4,FOAM);
     say(LCD,12,42,"PLAY ON THE TOUCH SCREEN",2,TEAL);
@@ -365,19 +367,35 @@ static void objects(void) {
     }
 }
 
+// The borders of a round window for every line, a little larger than the LCD is wide.
+static u16 edge[193];
+static void shutter(void) {
+    for (int y=0; y<192; y++) {
+        int half=0;
+        while ((half+1)*(half+1)<=140*140-(y-96)*(y-96)) half++;
+        edge[y]=((half<128?128-half:0)<<8)|(half<127?128+half:255);
+    }
+}
+
 // Registers for the frame that begins now. It shows what was submitted before.
 static void display(const State *s, int upper) {
     // A window cannot include the last column. The pockets leave the first one free as well.
-    const int full=s->effect==FILM||s->effect==POCKETS, window=s->effect==IRIS||full;
-    const int layers=s->menu?0x400:(s->effect==MAP?0x808:0x908)|(s->view==SKY||s->view==PACK?0x400:0)|(window?0x2000:0);
+    const int full=s->effect==FILM||s->effect==POCKETS, round=s->effect==SHUTTER, window=s->effect==IRIS||full||round;
+    const int layers=s->menu?0x400:(s->effect==MAP?0x808:0x908)|(s->view==SKY||s->view==PACK||round?0x400:0)|(window?0x2000:0);
     IO32(0)=0x10005|layers;
     IO16(0x304)=0x20f|(upper?0x8000:0);
-    IO16(0x40)=full?(1<<8)|255:(48<<8)|208;
-    IO16(0x44)=full?192:(24<<8)|168;
-    IO16(0x4a)=s->effect==POCKETS; // outside of it only 3D, or nothing
-    IO16(0x50)=s->effect==DIM?0xff:s->effect==TINT||s->effect==NOTE?0x148:0;
+    IO16(0x40)=round?edge[0]:full?(1<<8)|255:(48<<8)|208;
+    IO16(0x44)=full||round?192:(24<<8)|168;
+    IO16(0x48)=round?0x3b:0x3f;
+    IO16(0x4a)=round?0x24:s->effect==POCKETS; // outside of it a black page, or only 3D, or nothing
+    IO16(0x50)=round?0x209f:s->effect==DIM?0xff:s->effect==TINT||s->effect==NOTE?0x148:0;
     IO16(0x52)=8|(12<<8);
-    IO16(0x54)=8;
+    IO16(0x54)=round?0:8;
+    IO32(0xb8)=0;
+    if (round) { // every line sets the borders of the next one
+        IO32(0xb0)=(unsigned)(edge+1); IO32(0xb4)=0x04000040;
+        IO32(0xb8)=0x92400001;
+    }
     IO16(0x6c)=s->effect==DARK?0x8008:0;
     if (!s->both) {
         IO32(0x1000)=0x10405;
@@ -401,7 +419,7 @@ void start(void) {
         IO16(i)=IO16(i+6)=256; IO16(i+2)=IO16(i+4)=0;
         IO32(i+8)=IO32(i+12)=0;
     }
-    IO16(0x48)=0x3f;
+    shutter();
     objects();
 
     State now={ISLAND,ALL,CLEAR,0,0,0,2,0};
@@ -449,9 +467,10 @@ void start(void) {
         }
         touched=contact;
         if (changed) { hud(&now); px=-1; }
-        if (now.view==SKY) page(1);
-        if (now.view==PACK) page(2);
         if (now.menu) page(3);
+        else if (now.effect==SHUTTER) page(4);
+        else if (now.view==SKY) page(1);
+        else if (now.view==PACK) page(2);
         if (now.both) painted=0; // the capture needs the bank
         else if (!painted && (now.view==PAINTED || now.effect==STORY || now.effect==CIRCLE)) { paint(); painted=1; }
         if (both && !now.both) { REG(u8,0x04000242)=0x84; IO32(0x64)=0; }

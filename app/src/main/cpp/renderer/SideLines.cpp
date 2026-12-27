@@ -1,5 +1,9 @@
 #include "SideLines.h"
 
+#include <algorithm>
+#include <cmath>
+#include <vector>
+
 namespace Twinleaf
 {
 namespace
@@ -10,6 +14,38 @@ constexpr uint32_t Color = 0x3F3F3F;
 
 int mode(uint32_t effect) { return effect >> 24 & 0xF; }
 SidePixel flat(uint32_t color) { return {color, 0, uint32_t(SidePixel::Flat) << 24}; }
+
+struct Point { double X, Y; };
+
+/// The circle that is closest to some points, or one without a size if there is none.
+struct Circle
+{
+    double X = 0, Y = 0, Radius = 0;
+
+    explicit Circle(const std::vector<Point>& points)
+    {
+        // Least squares for x * x + y * y = a * x + b * y + c.
+        double xx = 0, xy = 0, yy = 0, x = 0, y = 0, n = double(points.size()), xz = 0, yz = 0, z = 0;
+        for (const Point& at : points)
+        {
+            const double square = at.X * at.X + at.Y * at.Y;
+            xx += at.X * at.X, xy += at.X * at.Y, yy += at.Y * at.Y, x += at.X, y += at.Y;
+            xz += at.X * square, yz += at.Y * square, z += square;
+        }
+        const auto det = [](double a, double b, double c, double d, double e, double f, double g, double h, double i)
+        {
+            return a * (e * i - f * h) - b * (d * i - f * g) + c * (d * h - e * g);
+        };
+        const double whole = det(xx, xy, x, xy, yy, y, x, y, n);
+        if (std::abs(whole) < 1) return; // all in one line
+        X = det(xz, xy, x, yz, yy, y, z, y, n) / whole / 2;
+        Y = det(xx, xz, x, xy, yz, y, x, z, n) / whole / 2;
+        Radius = std::sqrt(std::max(0.0, det(xx, xy, xz, xy, yy, yz, x, y, z) / whole + X * X + Y * Y));
+    }
+
+    /// Whether a point is on it, give or take two pixels.
+    bool Has(const Point& at) const { return std::abs(std::hypot(at.X - X, at.Y - Y) - Radius) <= 2; }
+};
 }
 
 SideLine ReadSides(const uint32_t* line)
@@ -49,10 +85,16 @@ SideLine ReadSides(const uint32_t* line)
 
     const auto read = [&](SideEnd& end, int border, int step)
     {
-        // The world goes on beside the LCD if a window only trims its border a little.
-        const auto empty = [&](int x) { return mode(effect[x]) > SidePixel::Blend && top[x] >> 24 == PureBackdrop; };
+        // Nothing is here, or a window shows black here instead of the world. The world goes on beside
+        // the LCD if a window only trims its border a little.
+        const auto empty = [&](int x)
+        {
+            return mode(effect[x]) > SidePixel::Blend
+                && (top[x] >> 24 == PureBackdrop || (effect[x] & SidePixel::Windowed && !(top[x] & Color)));
+        };
         int trimmed = 0;
-        while (trimmed <= SideEnd::MaxHidden && empty(border + trimmed * step)) trimmed++;
+        while (trimmed < Lcd && empty(border + trimmed * step)) trimmed++;
+        end.Closed = uint8_t(std::min(trimmed, 255));
         const bool closed = trimmed > SideEnd::MaxHidden;
         if (!closed && mode(effect[border + trimmed * step]) <= SidePixel::Blend)
         {
@@ -109,6 +151,46 @@ void EndBoxes(SideLine* lines, int count)
             if (left * 2 < to - from) lines[i].Left.Pixel = lines[i].Left.Clear;
             if (right * 2 < to - from) lines[i].Right.Pixel = lines[i].Right.Clear;
         }
+    }
+}
+
+void EndCircle(SideLine* lines, int count)
+{
+    constexpr int Enough = 8; // lines in one corner of the LCD. Corners that are only round have less.
+
+    // Where a line changes from black to the view is a point of the circle, seen from the middle.
+    std::vector<Point> points;
+    int corners[4] = {};
+    for (int y = 0; y < count; y++)
+    {
+        const SideEnd &left = lines[y].Left, &right = lines[y].Right;
+        if (left.Closed + right.Closed >= Lcd) continue; // all black
+        const auto add = [&](const SideEnd& end, double x)
+        {
+            if (end.Closed <= SideEnd::MaxHidden || end.Pixel.Top & Color) return;
+            points.push_back({x, y + 0.5 - count / 2.0});
+            corners[(x > 0) + 2 * (y >= count / 2)]++;
+        };
+        add(left, left.Closed - Lcd / 2.0);
+        add(right, Lcd / 2.0 - right.Closed);
+    }
+    if (*std::max_element(corners, corners + 4) < Enough) return;
+
+    // A game may set the next step of the circle a little late, when the LCD already draws its first
+    // line. So leave out what does not fit, and look again.
+    const size_t most = points.size() * 9 / 10;
+    const Circle rough(points);
+    points.erase(std::remove_if(points.begin(), points.end(), [&](const Point& at) { return !rough.Has(at); }), points.end());
+    const Circle circle(points);
+    if (size_t(std::count_if(points.begin(), points.end(), [&](const Point& at) { return circle.Has(at); })) < most) return;
+
+    for (int y = 0; y < count; y++)
+    {
+        const double down = y + 0.5 - count / 2.0 - circle.Y;
+        const double half = std::sqrt(std::max(0.0, circle.Radius * circle.Radius - down * down));
+        const auto reach = [&](double beyond) { return uint8_t(std::clamp(std::lround(beyond - Lcd / 2.0), 0L, 255L)); };
+        lines[y].Left.Reach = reach(half - circle.X);
+        lines[y].Right.Reach = reach(half + circle.X);
     }
 }
 

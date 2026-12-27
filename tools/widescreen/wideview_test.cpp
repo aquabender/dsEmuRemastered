@@ -3,7 +3,9 @@
 #include <array>
 #include <cmath>
 #include <cstdlib>
+#include <functional>
 #include <stdio.h>
+#include <utility>
 #include <vector>
 
 #include "SideLines.h"
@@ -652,6 +654,72 @@ void boxes()
     for (const SideLine& line : lines) CHECK((line.Left.Pixel.Effect & SidePixel::MirrorOverlay) && (line.Right.Pixel.Effect & SidePixel::MirrorOverlay));
 }
 
+/// The world through a window that is as wide in every line as the function says. The DS counts its
+/// borders from 0 to 255, so it cannot include the last column. All around it is black.
+std::array<SideLine, 192> through(const std::function<std::pair<double, double>(double)>& window)
+{
+    std::array<SideLine, 192> lines;
+    for (int y = 0; y < 192; y++)
+    {
+        const auto border = [](double x) { return int(std::clamp(std::round(x), 0., 255.)); };
+        const auto [from, to] = window(y + 0.5);
+        lines[y] = Line().Fill(0, 256, SidePixel::Flat, Line::Layer, 0, SidePixel::Windowed)
+            .Fill(border(from), std::max(border(from), border(to)), SidePixel::Blend, 0, Line::Backdrop | 0x3F0000).Read();
+    }
+    EndBoxes(lines.data(), 192);
+    EndCircle(lines.data(), 192);
+    return lines;
+}
+
+void circles()
+{
+    // The border between black and the view goes on beside the LCD where it left it.
+    int beyond = 0;
+    for (const double radius : {150., 140., 130., 127., 100.}) for (const double x : {128., 115., 150.}) for (const double y : {96., 80.})
+    for (const int late : {0, 2}) // so many lines still have the step before
+    {
+        const auto half = [&](double line, double r) { return std::sqrt(std::max(0., r * r - (line - y) * (line - y))); };
+        const auto lines = through([&](double line)
+        {
+            const double r = line < late ? radius + 11 : radius;
+            return std::pair(x - half(line, r), x + half(line, r));
+        });
+        for (int i = late; i < 192; i++)
+        {
+            for (const auto& [end, reach] : {std::pair(lines[i].Left, half(i + 0.5, radius) - x), std::pair(lines[i].Right, half(i + 0.5, radius) + x - 256)})
+            {
+                if (end.Closed > SideEnd::MaxHidden) CHECK(end.Pixel.Effect == SidePixel::Flat << 24 && !(end.Pixel.Top & 0xFFFFFF) && !end.Open);
+                else CHECK(end.Hidden == end.Closed && std::abs(end.Reach - std::max(0., reach)) < 3);
+                beyond += end.Closed <= SideEnd::MaxHidden && end.Reach > 8;
+            }
+        }
+    }
+    CHECK(beyond > 2000);
+
+    // Other shapes do not say how they go on: bars, a frame with round corners, and a curtain.
+    const auto isWide = [](const auto& lines)
+    {
+        return std::all_of(lines.begin(), lines.end(), [](const SideLine& line) { return line.Left.Reach == 255 && line.Right.Reach == 255; });
+    };
+    CHECK(isWide(through([](double y) { return y > 24 && y < 168 ? std::pair(0., 255.) : std::pair(0., 0.); })));
+    for (const double corner : {6., 12., 16., 30., 60.}) CHECK(isWide(through([&](double y)
+    {
+        const double into = std::max(0., corner - std::min(y, 192 - y)), cut = corner - std::sqrt(corner * corner - into * into);
+        return std::pair(cut, 256 - cut);
+    })));
+    CHECK(isWide(through([](double) { return std::pair(60., 190.); })));
+    CHECK(isWide(through([](double y) { return std::pair(y / 2, 255.); })));
+
+    // A black menu in a window is a surface, and one in other colors ends on the LCD.
+    SideLine line = Line().Fill(0, 256, SidePixel::Blend, 0).Fill(200, 256, SidePixel::Flat, Line::Layer, 0, SidePixel::Windowed).Read();
+    CHECK(!line.Right.Open && line.Right.Pixel.Effect == SidePixel::Flat << 24 && line.Left.Open);
+    line = Line().Fill(0, 256, SidePixel::Blend, 0).Fill(200, 256, SidePixel::Flat, Line::Layer | 1, 0, SidePixel::Windowed).Read();
+    CHECK(!line.Right.Open && line.Right.Pixel.Effect == SidePixel::Blend << 24);
+    // So does the black border of a picture that is no window.
+    line = Line().Fill(0, 256, SidePixel::Blend, 0).Fill(200, 256, SidePixel::Flat, Line::Layer).Read();
+    CHECK(!line.Right.Open && line.Right.Pixel.Effect == SidePixel::Blend << 24);
+}
+
 /// How many pictures the sides stay after everything has changed to these numbers.
 int lasting(int open, int bands, Empty empty = Empty::Plain)
 {
@@ -693,6 +761,7 @@ int main()
     solids();
     lines();
     boxes();
+    circles();
     switches();
     printf("%d of %d checks passed\n", checks - failures, checks);
     return failures != 0;

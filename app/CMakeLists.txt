@@ -32,10 +32,10 @@ target_sources(core PRIVATE
 )
 target_include_directories(core PRIVATE ${CORE-LIB}/src)
 
-# Widescreen has to see every polygon, vblank and finished frame, and a wide view also moves the cut
-# at the border. These core files are built from a copy with a few added lines. Each addition follows
-# a text that must occur exactly once, so a changed core stops the build here instead of silently
-# losing it.
+# Widescreen has to see every polygon, vblank and finished frame. A wide view also moves the cut at
+# the border and has to know where a window of the DS hides the 3D layer. These core files are built
+# from a copy with a few added lines. Each addition follows a text that must occur exactly once, so a
+# changed core stops the build here instead of silently losing it.
 function(add_line_after code text line)
     string(FIND "${${code}}" "${text}" first)
     string(FIND "${${code}}" "${text}" last REVERSE)
@@ -88,6 +88,14 @@ add_line_after(geometry "    // reject the polygon if it's not going to fit in p
 add_line_after(geometry "            vtx->HiresPosition[0] = posX & 0x1FFF;"
         "            Twinleaf::WideView::Place(*vtx, Viewport);")
 use_extended_copy(core src GPU3D.cpp "${geometry}")
+
+file(READ ${CORE-LIB}/src/GPU2D_Soft.cpp layers)
+string(REPLACE "\r\n" "\n" layers "${layers}")
+add_line_after(layers "                    BGOBJLine[512+i] = 0x07000000;"
+        "                    // SidePixel::Windowed: the 3D layer is on, but a window hides it here.
+                    if ((CurUnit->DispCnt & 0x0108) == 0x0108 && !(WindowMask[i] & 0x01))
+                        BGOBJLine[512+i] |= 0x20000000;")
+use_extended_copy(core src GPU2D_Soft.cpp "${layers}")
 
 file(READ ${CORE-LIB}/src/android/renderer/FrameQueue.cpp frames)
 string(REPLACE "\r\n" "\n" frames "${frames}")
