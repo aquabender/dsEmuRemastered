@@ -188,9 +188,14 @@ void EndCircle(SideLine* lines, int count)
     {
         const double down = y + 0.5 - count / 2.0 - circle.Y;
         const double half = std::sqrt(std::max(0.0, circle.Radius * circle.Radius - down * down));
-        const auto reach = [&](double beyond) { return uint8_t(std::clamp(std::lround(beyond - Lcd / 2.0), 0L, 255L)); };
-        lines[y].Left.Reach = reach(half - circle.X);
-        lines[y].Right.Reach = reach(half + circle.X);
+        const auto cut = [](SideEnd& end, double beyond)
+        {
+            const long reach = std::lround(beyond - Lcd / 2.0);
+            if (reach < 0) end.Hidden = 0; // the circle hides these pixels, so they stay black
+            end.Reach = uint8_t(std::clamp(reach, 0L, 255L));
+        };
+        cut(lines[y].Left, half - circle.X);
+        cut(lines[y].Right, half + circle.X);
     }
 }
 

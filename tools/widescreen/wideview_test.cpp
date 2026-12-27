@@ -674,7 +674,7 @@ std::array<SideLine, 192> through(const std::function<std::pair<double, double>(
 void circles()
 {
     // The border between black and the view goes on beside the LCD where it left it.
-    int beyond = 0;
+    int beyond = 0, inside = 0;
     for (const double radius : {150., 140., 130., 127., 100.}) for (const double x : {128., 115., 150.}) for (const double y : {96., 80.})
     for (const int late : {0, 2}) // so many lines still have the step before
     {
@@ -689,12 +689,15 @@ void circles()
             for (const auto& [end, reach] : {std::pair(lines[i].Left, half(i + 0.5, radius) - x), std::pair(lines[i].Right, half(i + 0.5, radius) + x - 256)})
             {
                 if (end.Closed > SideEnd::MaxHidden) CHECK(end.Pixel.Effect == SidePixel::Flat << 24 && !(end.Pixel.Top & 0xFFFFFF) && !end.Open);
-                else CHECK(end.Hidden == end.Closed && std::abs(end.Reach - std::max(0., reach)) < 3);
+                else CHECK(std::abs(end.Reach - std::max(0., reach)) < 3);
+                // The view fills up what a window trims, but not what the circle hides.
+                if (end.Closed <= SideEnd::MaxHidden && std::abs(reach) > 1.5) CHECK(end.Hidden == (reach > 0 ? end.Closed : 0));
                 beyond += end.Closed <= SideEnd::MaxHidden && end.Reach > 8;
+                inside += end.Closed > 0 && end.Closed <= SideEnd::MaxHidden && reach < -1.5;
             }
         }
     }
-    CHECK(beyond > 2000);
+    CHECK(beyond > 2000 && inside > 200);
 
     // Other shapes do not say how they go on: bars, a frame with round corners, and a curtain.
     const auto isWide = [](const auto& lines)

@@ -131,6 +131,8 @@ def main():
     check('a closing circle goes on beside the LCD', all(visible([*range(570, 598), *range(1322, 1350)], rows))
           and not any(visible([*range(482, 560), *range(1360, 1438)], rows)) and not any(visible(SIDES, range(80))))
     check('there is no dark line between the LCD and the rest of the circle', all(visible(range(1310, 1322), rows)))
+    # Higher up it is two or three DS pixels narrower than the LCD.
+    check('the circle has no notch at the old border', not any(visible([*range(580, 605), *range(1315, 1340)], range(91, 95))))
     press(VIEW, 5)
     press(EFFECT)
     room = Capture()

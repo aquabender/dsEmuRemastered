@@ -122,7 +122,7 @@ The last eight effects and the last two views are what went wrong in real games 
 - **3D picture.** A painted sky behind the world goes on like in a mirror.
 - **Dark room.** Everything around a small room is black, and only a shelf reaches beyond the LCD. The shelf is whole. Both walls are drawn twice, the second time where the depth is equal, so no gold of the first coat is left. This one is about the renderer and also happens without Wide 3D.
 
-`python -B tools/widescreen/scene_test.py emulator-5554` plays these ten in the simulator and checks the sides. It needs `ANDROID_HOME`, the debug app and a display of 1920×1080 pixels. The first version of Wide 3D fails eight of the first ten checks. The published part 2 of Milestone 6 fails the last five of all fifteen.
+`python -B tools/widescreen/scene_test.py emulator-5554` plays these ten in the simulator and checks the sides. It needs `ANDROID_HOME`, the debug app and a display of 1920×1080 pixels. The first version of Wide 3D fails eight of the first ten checks. The published part 2 of Milestone 6 fails the last six of all sixteen.
 
 ## Off Test
 
