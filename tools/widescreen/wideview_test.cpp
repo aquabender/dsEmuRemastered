@@ -576,6 +576,22 @@ void lines()
     line = Line().Fill(0, 256, SidePixel::Blend, blue, red).Fill(0, 2, SidePixel::Flat, blue).Fill(2, 100, SidePixel::Flat, paper).Read();
     CHECK(!line.Left.Open && line.Right.Open && same(line.Left.Pixel, blue, red, SidePixel::Blend << 24));
 
+    // The pockets in Animal Crossing cover all but one pixel at each border. That is no view.
+    for (const int rest : {1, 4, 5})
+    {
+        line = Line().Fill(0, 256, SidePixel::Blend, blue, red).Fill(rest, 256 - rest, SidePixel::Flat, paper).Read();
+        const bool view = rest > SideEnd::MaxHidden;
+        CHECK(line.Live && line.Left.Open == view && line.Right.Open == view);
+        CHECK(line.Left.Hidden == 0 && same(line.Left.Pixel, blue, red, SidePixel::Blend << 24));
+    }
+    // While they slide in, one border is still open.
+    line = Line().Fill(0, 256, SidePixel::Blend, blue, red).Fill(100, 255, SidePixel::Flat, paper).Read();
+    CHECK(line.Left.Open && !line.Right.Open && same(line.Right.Pixel, blue, red, SidePixel::Blend << 24));
+
+    // Only what is behind the world can give light to it.
+    CHECK(!Line().Fill(0, 256, SidePixel::Plain, 0).Fill(0, 90, SidePixel::Flat, red, red).Read().Lit);
+    CHECK(Line().Fill(0, 256, SidePixel::Plain, 0).Fill(100, 101, SidePixel::Plain, 0, Line::Layer | 1).Read().Lit);
+
     // A line without 3D has nothing to go on with, except a single color.
     line = Line().Fill(0, 256, SidePixel::Flat, red).Read();
     CHECK(!line.Live && same(line.Left.Pixel, red, 0, flat));
@@ -637,26 +653,31 @@ void boxes()
 }
 
 /// How many pictures the sides stay after everything has changed to these numbers.
-int lasting(int open, int bands)
+int lasting(int open, int bands, Empty empty = Empty::Plain)
 {
     SideSwitch sides;
-    if (!sides.Update(384, 48, false)) return -1;
-    for (int i = 0; i < 1000; i++) if (!sides.Update(open, bands, false)) return i;
+    if (!sides.Update(384, 48, empty)) return -1;
+    for (int i = 0; i < 1000; i++) if (!sides.Update(open, bands, empty)) return i;
     return 1000;
 }
 
+bool begins(int open, int bands, Empty empty) { return SideSwitch().Update(open, bands, empty); }
+
 void switches()
 {
-    CHECK(!SideSwitch().Update(384, 11, false) && SideSwitch().Update(384, 12, false));
-    CHECK(!SideSwitch().Update(384, 19, true) && SideSwitch().Update(384, 20, true));
-    CHECK(!SideSwitch().Update(95, 48, false) && SideSwitch().Update(96, 48, false));
+    CHECK(!begins(384, 11, Empty::Plain) && begins(384, 12, Empty::Plain));
+    CHECK(!begins(384, 19, Empty::Painted) && begins(384, 20, Empty::Painted));
+    CHECK(!begins(95, 48, Empty::Plain) && begins(96, 48, Empty::Plain));
+    // In a dark room a single shelf may reach beyond the LCD.
+    CHECK(!begins(384, 0, Empty::Black) && begins(384, 1, Empty::Black) && !begins(95, 48, Empty::Black));
+    CHECK(lasting(384, 1, Empty::Black) == 1000 && lasting(384, 0, Empty::Black) == 15 && lasting(31, 48, Empty::Black) == 0);
     // A camera that turns to the sky keeps the sides. A menu loses them soon.
     CHECK(lasting(384, 4) == 1000 && lasting(32, 48) == 1000);
     CHECK(lasting(384, 3) == 60 && lasting(384, 0) == 15 && lasting(31, 48) == 0);
     // One full picture starts the time again.
     SideSwitch sides;
-    sides.Update(384, 48, true);
-    for (int i = 0; i < 200; i++) CHECK(sides.Update(384, i % 10 ? 0 : 4, true));
+    sides.Update(384, 48, Empty::Painted);
+    for (int i = 0; i < 200; i++) CHECK(sides.Update(384, i % 10 ? 0 : 4, Empty::Painted));
 }
 }
 

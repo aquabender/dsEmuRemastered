@@ -22,7 +22,7 @@ VIEW, EFFECT, LEFT, RIGHT = 100, 96, 21, 22  # Android key codes for DS X, DS B 
 # The 3D LCD on this display. The sides leave out a few pixels where two pictures meet.
 MIDDLE, BORDERS, LCD, HEIGHT = 960, (600, 1320), range(600, 1320), 540
 SIDES = [*range(482, 598), *range(1322, 1438)]
-GOLD, ROSE = (255, 190, 65), (255, 97, 113)
+GOLD, ROSE, WOOD = (255, 190, 65), (255, 97, 113), (148, 89, 48)
 passed = failed = 0
 
 
@@ -95,7 +95,7 @@ def main():
     # Above the trees one sees the lighthouse at the left border and nothing but sky at the right one.
     twins = [(painted.at(border - 1 - step, 76), painted.at(border + step, 76)) for border in BORDERS for step in range(3, 110)]
     check('a sky painted as one 3D picture goes on like in a mirror', sum(like(*pair) for pair in twins) >= len(twins) - 4)
-    press(VIEW)
+    press(VIEW, 2)
 
     press(EFFECT, 6)
     sprites, found = Capture(), []
@@ -122,6 +122,13 @@ def main():
     check('a larger circle opens the sides', lit(Capture()) > .9)
     press(LEFT, 9)
     check('nothing is beside a small circle', lit(Capture()) == 0)
+    press(EFFECT)
+    check('nothing is beside a menu that leaves one column of the world at each border', lit(Capture()) == 0)
+    press(VIEW, 5)
+    press(EFFECT)
+    room = Capture()
+    shelf = room.area(range(1322, 1375), range(145, 195))
+    check('a shelf in a dark room goes on beside the LCD', all(like(pixel, WOOD) for pixel in shelf) and lit(room) < .2)
 
     shell(f'am force-stop {APP}')
     print(f'{passed} of {passed + failed} checks passed')

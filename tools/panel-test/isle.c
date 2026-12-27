@@ -12,9 +12,9 @@
 #define SAND RGB(29,25,16)
 #define GRASS RGB(9,22,10)
 
-enum { ISLAND, SHORE, SKY, PACK, PAINTED, VIEWS };
+enum { ISLAND, SHORE, SKY, PACK, PAINTED, ROOM, VIEWS };
 enum { ALL, BOX, OWN, CULLS };
-enum { CLEAR, VEIL, DIM, DARK, IRIS, TINT, SPRITES, FILM, NOTE, MAP, STORY, CIRCLE, EFFECTS };
+enum { CLEAR, VEIL, DIM, DARK, IRIS, TINT, SPRITES, FILM, NOTE, MAP, STORY, CIRCLE, POCKETS, EFFECTS };
 enum { TREE, GEM, BALL, POST };
 
 typedef struct { int view, cull, effect, both, menu, x, turn, gem; } State;
@@ -205,6 +205,17 @@ static void pack(const State *s) {
     GX(0x40)=0; prism(0,0,FIX(-4),FIX(1),s->turn+4);
 }
 
+// A small room with nothing but black around it. Only the shelf reaches beyond the LCD.
+static void room(const State *s) {
+    lens(); GX(0x10)=2; GX(0x15)=0;
+    GX(0x40)=0;
+    quad(RGB(9,6,4),RGB(20,14,9),FIX(-1.5),FIX(1.5),FIX(-1),FIX(-6),FIX(-1),FIX(-3.4));
+    board(RGB(16,14,18),FIX(-6),0,FIX(-1),FIX(1.5),FIX(2.4));
+    board(RGB(18,11,6),FIX(-4),FIX(2.2),FIX(.4),FIX(.4),FIX(.9));
+    board(GOLD,FIX(-3.99),FIX(2.2),FIX(.8),FIX(.36),FIX(.06));
+    prism(0,FIX(-.4),FIX(-4.4),FIX(.3),s->turn);
+}
+
 // Black with a round hole, like at the end of a film. The mask covers the area around the hole and
 // four areas the rest. It is not quite in the middle, so it leaves the LCD at one border first.
 static void circle(int radius) {
@@ -224,6 +235,7 @@ static void submit(const State *s, int view) {
     GX(0x29)=(31<<16)|(3<<6); // opaque, two-sided
     if (view==ISLAND) isle(&now);
     else if (view==PACK) pack(&now);
+    else if (view==ROOM) room(&now);
     else shore(&now);
     GX(0x41)=0;
     if (s->effect==VEIL) {
@@ -288,6 +300,11 @@ static int torn(int y) {
 static void hud(const State *s) {
     static const char cull[3][4]={"ALL","BOX","OWN"};
     if (s->effect==TINT) { fill(HUD,0,0,256,192,ROSE); return; }
+    if (s->effect==POCKETS) {
+        fill(HUD,0,0,256,192,GOLD);
+        for (int i=0; i<48; i++) disc(HUD,16+(i&7)*32,16+(i>>3)*32,8,FOAM);
+        return;
+    }
     fill(HUD,0,0,256,192,0);
     if (s->effect==MAP) {
         for (int y=0; y<MAPEND; y++) {
@@ -324,9 +341,9 @@ static void number(int x, int y, int value) {
 }
 
 static void console(const State *s) {
-    static const char view[VIEWS][12]={"ISLE","SHORE","2D SKY","BACKPACK","3D PICTURE"};
+    static const char view[VIEWS][12]={"ISLE","SHORE","2D SKY","BACKPACK","3D PICTURE","DARK ROOM"};
     static const char effect[EFFECTS][12]={"NONE","3D FADE","2D FADE","BRIGHTNESS","WINDOW","TINT",
-        "SPRITES","FILM","TEXT BOX","MAP","STORY","CIRCLE"};
+        "SPRITES","FILM","TEXT BOX","MAP","STORY","CIRCLE","POCKETS"};
     fill(LCD,0,0,256,192,INK);
     say(LCD,12,12,"PRISM ISLE",4,FOAM);
     say(LCD,12,42,"PLAY ON THE TOUCH SCREEN",2,TEAL);
@@ -350,12 +367,14 @@ static void objects(void) {
 
 // Registers for the frame that begins now. It shows what was submitted before.
 static void display(const State *s, int upper) {
-    const int window=s->effect==IRIS||s->effect==FILM;
+    // A window cannot include the last column. The pockets leave the first one free as well.
+    const int full=s->effect==FILM||s->effect==POCKETS, window=s->effect==IRIS||full;
     const int layers=s->menu?0x400:(s->effect==MAP?0x808:0x908)|(s->view==SKY||s->view==PACK?0x400:0)|(window?0x2000:0);
     IO32(0)=0x10005|layers;
     IO16(0x304)=0x20f|(upper?0x8000:0);
-    IO16(0x40)=s->effect==FILM?(1<<8)|255:(48<<8)|208;
-    IO16(0x44)=s->effect==FILM?192:(24<<8)|168;
+    IO16(0x40)=full?(1<<8)|255:(48<<8)|208;
+    IO16(0x44)=full?192:(24<<8)|168;
+    IO16(0x4a)=s->effect==POCKETS; // outside of it only 3D, or nothing
     IO16(0x50)=s->effect==DIM?0xff:s->effect==TINT||s->effect==NOTE?0x148:0;
     IO16(0x52)=8|(12<<8);
     IO16(0x54)=8;
@@ -382,7 +401,7 @@ void start(void) {
         IO16(i)=IO16(i+6)=256; IO16(i+2)=IO16(i+4)=0;
         IO32(i+8)=IO32(i+12)=0;
     }
-    IO16(0x48)=0x3f; IO16(0x4a)=0;
+    IO16(0x48)=0x3f;
     objects();
 
     State now={ISLAND,ALL,CLEAR,0,0,0,2,0};

@@ -282,6 +282,7 @@ void SideCompositor::Use(const u32* const screens[2], int scale, bool fullColor)
         EndBoxes(read, Height);
 
         int live = 0, open = 0, painted = 0;
+        bool lit = WideView::Frame().Lit;
         Screens[i].HiddenLeft = Screens[i].HiddenRight = 0;
         for (int y = 0; y < Height; y++)
         {
@@ -293,9 +294,11 @@ void SideCompositor::Use(const u32* const screens[2], int scale, bool fullColor)
             live += read[y].Live;
             open += left.Open + right.Open;
             painted += read[y].Painted;
+            lit = lit || read[y].Lit;
         }
+        const Empty empty = !lit ? Empty::Black : painted > Height / 2 ? Empty::Painted : Empty::Plain;
         Screens[i].Live = live > 0;
-        Screens[i].Shown = live > 0 && Screens[i].Switch.Update(open, WideView::Frame().Bands, painted > Height / 2);
+        Screens[i].Shown = live > 0 && Screens[i].Switch.Update(open, WideView::Frame().Bands, empty);
     }
 
     glActiveTexture(GL_TEXTURE0 + LineUnit);

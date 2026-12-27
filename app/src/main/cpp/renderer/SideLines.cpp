@@ -6,6 +6,7 @@ namespace
 {
 constexpr int Lcd = 256;
 constexpr uint32_t PureBackdrop = 0x20; // marks a pixel without any layer
+constexpr uint32_t Color = 0x3F3F3F;
 
 int mode(uint32_t effect) { return effect >> 24 & 0xF; }
 SidePixel flat(uint32_t color) { return {color, 0, uint32_t(SidePixel::Flat) << 24}; }
@@ -28,6 +29,7 @@ SideLine ReadSides(const uint32_t* line)
     {
         const int kind = mode(effect[x]);
         result.Live = result.Live || kind <= SidePixel::Blend;
+        result.Lit = result.Lit || (kind <= SidePixel::Blend && (below[x] & Color) != 0);
         uniform = uniform && ((top[x] ^ top[0]) & 0xFFFFFF) == 0;
         if (kind != SidePixel::Overlay) continue;
         overlays++;
@@ -59,9 +61,12 @@ SideLine ReadSides(const uint32_t* line)
         }
 
         const int kind = mode(effect[border]);
-        end.Open = kind <= SidePixel::Blend;
-        end.Covered = kind == SidePixel::Overlay || !end.Open;
-        result.Painted = result.Painted || (end.Open && below[border] >> 24 != PureBackdrop);
+        const bool world = kind <= SidePixel::Blend;
+        int visible = 0;
+        while (visible <= SideEnd::MaxHidden && mode(effect[border + visible * step]) <= SidePixel::Blend) visible++;
+        end.Open = visible > SideEnd::MaxHidden;
+        end.Covered = kind == SidePixel::Overlay || !world;
+        result.Painted = result.Painted || (world && below[border] >> 24 != PureBackdrop);
 
         // Look past everything that ends at the border, like a health bar.
         end.Clear = {0, 0, SidePixel::Plain};
@@ -107,11 +112,11 @@ void EndBoxes(SideLine* lines, int count)
     }
 }
 
-bool SideSwitch::Update(int open, int bands, bool painted)
+bool SideSwitch::Update(int open, int bands, Empty empty)
 {
     // Clearly wide to begin with, clearly not wide to end it.
     if (open < (On ? 32 : 96)) On = false;
-    else if (bands >= (On ? 4 : painted ? 20 : 12))
+    else if (bands >= (empty == Empty::Black ? 1 : On ? 4 : empty == Empty::Painted ? 20 : 12))
     {
         On = true;
         Quiet = 0;

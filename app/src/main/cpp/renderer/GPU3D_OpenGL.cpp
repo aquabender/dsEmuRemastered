@@ -1203,7 +1203,7 @@ void GLRenderer::RenderFrame(GPU& gpu)
 
     // The view may have become wider or narrower at the last vblank.
     SetRenderSettings(BetterPolygons, ScaleFactor);
-    Twinleaf::WideView::OnDraw();
+    Twinleaf::WideView::OnDraw(gpu.GPU3D);
 
     Packs = PackStates.at(this).get();
     Packs->Active = Packs->Textures.BeginFrame(gpu);

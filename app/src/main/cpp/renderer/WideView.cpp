@@ -57,6 +57,7 @@ struct
 } Submitted; // the polygon that the game sends right now
 
 bool TextureIsWide = false; // the picture that the renderer has drawn
+bool TextureIsLit = false;
 int TextureBands = 0;
 std::array<WideGeometry::Reach, 192> TextureReaches;
 FrameInfo Info;
@@ -81,6 +82,14 @@ bool isBehindWorld(const GPU3D& gpu, const Polygon& picture)
         if (WorldBands[i] && *std::max_element(polygon.FinalZ, polygon.FinalZ + polygon.NumVertices) < depth) bands |= WorldBands[i];
     }
     return __builtin_popcountll(bands) >= Enough;
+}
+
+/// Whether one sees a color where the game draws nothing. Fog can give it one.
+bool isLit(const GPU3D& gpu)
+{
+    constexpr u32 Color = 0x7FFF, Alpha = 31 << 16;
+    const bool fogged = (gpu.RenderDispCnt >> 6 & 3) == 2 && (gpu.RenderClearAttr1 & 1 << 15);
+    return (gpu.RenderClearAttr1 & Alpha && gpu.RenderClearAttr1 & Color) || (fogged && gpu.RenderFogColor & Color);
 }
 
 /// A picture behind the world is a sky. It goes on like in a mirror, and so does a veil in front of
@@ -109,7 +118,7 @@ void Reset()
     Building = Finished = {};
     UsedPolygons = UsedCorners = 0;
     Submitted = {};
-    TextureIsWide = false;
+    TextureIsWide = TextureIsLit = false;
     TextureBands = 0;
     TextureReaches = {};
     Info = {};
@@ -134,7 +143,7 @@ int SidesOf(const void* frame)
 
 int OnFrameStart(int width)
 {
-    Info = {TextureIsWide, TextureBands, TextureReaches.data(), false};
+    Info = {TextureIsWide, TextureBands, TextureIsLit, TextureReaches.data(), false};
     ShownSides = Info.Wide ? 1 : 0;
     return Info.Wide ? width * WideGeometry::Width / WideGeometry::Lcd : width;
 }
@@ -257,9 +266,10 @@ bool OnPolygon(int index, const Vertex* corners, int count, int first)
 
 int DrawnSide() { return Active ? WideGeometry::Side : 0; }
 
-void OnDraw()
+void OnDraw(const GPU3D& gpu)
 {
     TextureIsWide = Active;
+    TextureIsLit = isLit(gpu);
     TextureBands = Active ? __builtin_popcountll(Finished.Bands) : 0;
     TextureReaches = Finished.Reaches;
 }

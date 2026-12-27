@@ -62,7 +62,7 @@ bool OnPolygon(int index, const melonDS::Vertex* corners, int count, int first);
 /// DS pixels beside the LCD in the pictures that are drawn from now on: 0 or Side.
 int DrawnSide();
 /// The renderer draws the last finished picture now.
-void OnDraw();
+void OnDraw(const melonDS::GPU3D& gpu);
 /// The renderer is gone and its picture with it.
 void OnRendererGone();
 /// The game keeps a copy of the picture on screen.
@@ -73,6 +73,7 @@ struct FrameInfo
 {
     bool Wide = false;     ///< the frame and the 3D picture have sides
     int Bands = 0;         ///< see WideGeometry::Bands, counted
+    bool Lit = false;      ///< the 3D picture has a color other than black where the game draws nothing
     /// For each of the 192 lines, how much of the sides shows the 3D picture. The rest is black.
     const WideGeometry::Reach* Reaches = nullptr;
     bool Captured = false;

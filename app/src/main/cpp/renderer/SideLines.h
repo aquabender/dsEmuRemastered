@@ -23,12 +23,14 @@ struct SidePixel
 struct SideEnd
 {
     SidePixel Pixel;      ///< goes on there
-    bool Open = false;    ///< the 3D layer reaches this border, so nothing in front of it ends there
+    bool Open = false;    ///< the 3D layer reaches this border, by more than MaxHidden pixels
     uint8_t Hidden = 0;   ///< pixels at this border that a window hides, up to MaxHidden
     bool Covered = false; ///< the cover of the line reaches this border. See SideLine.
     SidePixel Clear;      ///< for Pixel without the cover
 
-    /// Films in Phantom Hourglass hide one pixel at each border. More than this is a real window.
+    /// Films in Phantom Hourglass hide one pixel at each border. More than this is a real window. The
+    /// other way round, the pockets in Animal Crossing cover all but one pixel at each border, because
+    /// a window of the DS cannot include the last one.
     static constexpr int MaxHidden = 4;
 };
 
@@ -37,6 +39,7 @@ struct SideLine
     SideEnd Left, Right;
     bool Live = false;    ///< the 3D layer is on this line
     bool Painted = false; ///< a 2D layer is behind it at a border
+    bool Lit = false;     ///< something behind it is not black
     bool Covered = false; ///< most of it is behind a layer that one can see through, like clouds, a fade or a text box
 };
 
@@ -47,14 +50,21 @@ SideLine ReadSides(const uint32_t* line);
 /// box ends on the LCD. Lines on their own cannot tell, so call this with all lines of an LCD.
 void EndBoxes(SideLine* lines, int count);
 
+/// What one sees beside the LCD where the 3D world has nothing to show.
+enum class Empty
+{
+    Black,   ///< like an LCD without sides, so the smallest thing there may show
+    Plain,   ///< a color
+    Painted, ///< a 2D background, which is only a mirror image there
+};
+
 /// Decides whether an LCD shows its sides. A scene at the limit would flicker without this.
 class SideSwitch
 {
 public:
     /// Call for every picture with live 3D. Open counts the borders that 3D reaches, up to 384.
-    /// Bands counts the parts of the sides with something to see, up to 48. With a painted
-    /// background it takes more of them, because the background beside the LCD is only a mirror image.
-    bool Update(int open, int bands, bool painted);
+    /// Bands counts the parts of the sides with something to see, up to 48.
+    bool Update(int open, int bands, Empty empty);
 
 private:
     bool On = false;
