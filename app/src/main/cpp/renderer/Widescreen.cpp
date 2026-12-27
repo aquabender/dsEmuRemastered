@@ -93,7 +93,7 @@ void OnVBlank(melonDS::NDS& nds, bool finished)
     {
         std::lock_guard<std::mutex> lock(RequestLock);
         if (Used) Patch.Restore(memory);
-        Enabled = RequestedShape > 1;
+        Enabled = !RequestedPatch.Empty();
         // Turning it off keeps the patch, because a rewind can still bring its numbers back. The
         // measurement also goes on, because the game may use its wide camera until the next scene.
         if (Enabled)

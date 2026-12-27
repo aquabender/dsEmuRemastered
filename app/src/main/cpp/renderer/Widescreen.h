@@ -5,6 +5,9 @@
 // matrix says how much wider than 4:3 it has to be shown for circles to stay round. The screen
 // follows this measurement only. A flat menu, a film scene or a game that has not read the new
 // ratio yet therefore always keeps its right shape.
+//
+// Wide 3D uses the first half too, for games that would leave out what lies beside the LCD.
+// Such a patch only moves the limits of the game's own view, so nothing is shown in another shape.
 #pragma once
 
 #include <cstdint>
@@ -31,6 +34,8 @@ public:
 
     WidePatch() = default;
     explicit WidePatch(std::vector<Group> groups) : Groups(std::move(groups)) {}
+
+    bool Empty() const { return Groups.empty(); }
 
     /// Writes the wide numbers and returns whether any group is in place.
     template <typename Memory> bool Apply(const Memory& memory) const { return Write(memory, &WideValue::Wide); }
@@ -93,7 +98,8 @@ enum State { Off, Waiting, Classic, Wide };
 
 /// App: starts a new session with the feature off. No game may be running.
 void Reset();
-/// App: a shape above 1 turns the patch on, 1 turns it off. Takes effect at the next vblank.
+/// App: turns the patch on, or off if it is empty. The game's picture gets this much wider by it.
+/// Takes effect at the next vblank.
 void Set(WidePatch patch, float shape);
 /// App: the memory now comes from a saved state.
 void MemoryReplaced();

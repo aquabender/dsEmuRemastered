@@ -53,7 +53,7 @@ object MelonEmulator {
 
     external fun setHorizonWide(enabled: Boolean)
 
-    /** See [me.magnum.melonds.profiles.Widescreen]. A [shape] of 1 turns the patch off. */
+    /** See [me.magnum.melonds.profiles.Widescreen]. Without [values] the game keeps its own view. */
     external fun setWidescreen(values: IntArray, shape: Float)
 
     external fun getWidescreenState(): Int

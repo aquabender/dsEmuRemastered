@@ -81,10 +81,29 @@ The last fault is older than this project. It is in the core of melonDS too.
 
 None of the fixes is made for one game. They go by what a game draws, and the app does not ask which game is running. Other games can still show faults of their own, because only these two have been tried.
 
+## Update 3
+
+On 2026-12-27 the owner tried update 2 on their Thor. One thing about Wide 3D was still wrong: "Bushes and trees still kinda disappear when I go to certain positions in zelda phantom hourglass."
+
+This one is not a fault of the app's drawing. The game itself leaves out what lies outside of its own 4:3 view, with a margin that is too small for a wide view:
+
+| In Phantom Hourglass | The game sends | With update 3 |
+| --- | --- | --- |
+| What stands on the map: trees, bushes, rocks, pieces of walls | Its own view and one square of the map more on each side | Three squares more on each side |
+| Characters, animals and things that move | What touches its own 4:3 view | What touches the 16:9 view |
+
+So a tree near the left border was missing until most of it should have been visible. The emulator never got it, and no rule about drawing can bring it back.
+
+The app now has a second list of numbers, [wide3d.txt](../app/src/main/assets/wide3d.txt). Each line belongs to one version of one game and names the places in memory where the game keeps the limits of its own view. While Wide 3D is on, the app moves them outwards. That uses the tested way of [Milestone 4](MILESTONE-4.md): the numbers are only written if everything around them is what the list expects, Off and Original put the game's own numbers back, saved states never contain the others, and hardcore mode does not allow them. The numbers are this project's own work.
+
+**This is the first part of Wide 3D that is made for one game.** The way is the same for every game, the numbers are not. Each game has its own rule for what it sends, so each needs its own line, and finding it takes a copy of that game. The list has one commercial game so far, Phantom Hourglass (USA). Its European and Japanese versions are not covered. A game without a line works as before.
+
+[Prism Isle](../tools/panel-test/README.md#prism-isle) has a limit of the same kind and a line of its own, so the test needs no commercial game.
+
 ## Limits to expect
 
 - In Phantom Hourglass a closing circle can be cut straight at the old border by up to six pixels for one game frame, a thirtieth of a second.
 - A circle that is made with a window is only known from its arcs on the LCD. While it just touches the left and right border, its edge can look a little straight there. If the black around a circle is a plain 2D layer without a window, the sides stay bright until the circle has left the borders. Neither of the two tested games does that.
-- A game decides which objects it sends. If it leaves out what lies outside 4:3, the sides are partly empty there, or things pop in late. The app cannot see that from the outside.
+- A game decides which objects it sends. If it leaves out what lies outside 4:3, the sides are partly empty there, or things pop in late. The app cannot see that from the outside. [Update 3](#update-3) moves this limit, but only in games that are on its list.
 - The DS draws at most 2,048 polygons per frame. The sides only get what the middle leaves over, so a full scene loses objects at the sides first.
 - Only 3D gets wider. Fully 2D games gain nothing.

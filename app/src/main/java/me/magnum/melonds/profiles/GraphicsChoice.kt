@@ -24,7 +24,7 @@ data class GraphicsChoice(
     private val anyGame: Boolean = false,
 ) {
     val wide get() = horizon && !original
-    /** The wider view that this game should use, if any. */
+    /** The numbers that a wider view needs in the memory of this game, if any. */
     val wideView get() = view.takeIf { !original }
     /** Whether the emulator should draw more of the 3D world by itself. */
     val wideWorld get() = anyGame && !original
@@ -35,7 +35,7 @@ data class GraphicsChoice(
             horizon = HorizonCamera.enabled(profile),
             // Packs draw through the scaled 3D renderer.
             pack = profile.assetPackId?.takeIf { canScale }?.let { PackRef(profile.game, it) },
-            view = widescreen?.get(profile[Field.widescreen]),
+            view = widescreen?.run { get(Widescreen.effective(profile[Field.widescreen], best, canScale)) },
             anyGame = canScale && profile[Field.widescreen] == Widescreen.ANY_GAME && !HorizonCamera.enabled(profile),
         )
     }

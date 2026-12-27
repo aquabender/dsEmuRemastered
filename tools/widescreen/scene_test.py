@@ -13,11 +13,14 @@ import sys
 import time
 from pathlib import Path
 
-ROM = Path(__file__).resolve().parents[1] / 'panel-test/Isle.nds'
+ROOT = Path(__file__).resolve().parents[2]
+ROM = ROOT / 'tools/panel-test/Isle.nds'
+LIST = ROOT / 'app/src/main/assets/wide3d.txt'
 ADB = str(Path(os.environ['ANDROID_HOME'], 'platform-tools/adb'))
 APP = 'io.github.aquabender.twinleaf.dev'
 FOLDER = '/storage/emulated/0/Download/DS'
-VIEW, EFFECT, LEFT, RIGHT = 100, 96, 21, 22  # Android key codes for DS X, DS B and the D-pad
+PLACE = f'/storage/emulated/0/Android/data/{APP}/files/saves/Isle.ml9'  # where the scene was left
+VIEW, EFFECT, LIMIT, RESET, LEFT, RIGHT = 100, 96, 99, 97, 21, 22  # Android key codes for DS X, B, Y, A and the D-pad
 
 # The 3D LCD on this display. The sides leave out a few pixels where two pictures meet.
 MIDDLE, BORDERS, LCD, HEIGHT = 960, (600, 1320), range(600, 1320), 540
@@ -72,7 +75,26 @@ def lit(capture):
     return sum(max(pixel) > 0 for pixel in pixels) / len(pixels)
 
 
+def limit():
+    """Where the app's list says that this build of the scene keeps the limit of its own view."""
+    header = ROM.read_bytes()[:0x160]
+    version = f"{header[12:16].decode()}-{int.from_bytes(header[0x15e:], 'little'):04X} "
+    line = next((line for line in LIST.read_text().splitlines() if line.startswith(version)), None)
+    if not line:
+        sys.exit(f'{LIST.name} has no line for this build of the scene. tools/panel-test/build.py --isle prints it.')
+    return int(line[len(version):].split(':')[0], 16) - 0x02000000
+
+
+def memory(state):
+    """The main memory of the DS in a saved state."""
+    at = 16
+    while state[at:at + 4] != b'NDSG':
+        at += int.from_bytes(state[at + 4:at + 8], 'little')
+    return state[at + 20:]
+
+
 def main():
+    number = limit()
     if shell('getprop ro.kernel.qemu') != '1' and shell('getprop ro.boot.qemu') != '1':
         sys.exit('This is not a simulator.')
     digest = hashlib.sha256(ROM.read_bytes()).hexdigest()
@@ -80,7 +102,7 @@ def main():
                           'values': {'scale3d': 4, 'widescreen': 3, 'layout': 1}})
     adb('push', str(ROM), f'{FOLDER}/Isle.nds')
     # Without the place where the scene was left, it starts from the beginning.
-    shell(f'am force-stop {APP}; rm -f /storage/emulated/0/Android/data/{APP}/files/saves/Isle.ml9')
+    shell(f'am force-stop {APP}; rm -f {PLACE}')
     shell(f"run-as {APP} sh -c 'cat > shared_prefs/game_profiles.xml'",
           input=f'<map><string name="{digest}">{profile.replace(chr(34), "&quot;")}</string></map>')
     shell(f'am start -W -a {APP}.LAUNCH_ROM -n {APP}/me.magnum.melonds.ui.emulator.EmulatorActivity --es PATH {FOLDER}/Isle.nds')
@@ -140,6 +162,16 @@ def main():
     check('a shelf in a dark room goes on beside the LCD', all(like(pixel, WOOD) for pixel in shelf) and lit(room) < .2)
     walls = room.area([*range(676, 794), *range(1126, 1244)], range(70, 375))
     check('the second coat of a wall covers the first one', not any(like(pixel, GOLD) for pixel in walls))
+
+    press(RESET)
+    press(LIMIT, 2)
+    check('a game that looks no further than 4:3 leaves things out', Capture().area(SIDES) != beside)
+    press(LIMIT)
+    check('nothing is missing if the app knows this limit', Capture().area(SIDES) == beside)
+    shell('input keyevent HOME')  # leaving the app saves the state of the scene
+    time.sleep(3)
+    check('a saved state holds the own limit of the game',
+          memory(adb('exec-out', 'cat', PLACE))[number:number + 4] == bytes.fromhex('1000a0e3'))
 
     shell(f'am force-stop {APP}')
     print(f'{passed} of {passed + failed} checks passed')

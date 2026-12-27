@@ -51,6 +51,25 @@ void patches()
     patch.Restore(memory);
     CHECK(memory.Writes == 0);
     CHECK(!WidePatch().Apply(memory));
+    CHECK(WidePatch().Empty() && !patch.Empty());
+}
+
+/// Wide 3D moves the limits inside of instructions. The rest of an instruction only has to be the right one.
+void limits()
+{
+    const WidePatch patch({{{0x02000010, 0x0A01, 0x0EBF}, {0x02000012, 0xE3A0, 0xE3A0}}});
+    Memory memory{{{0x02000010, 0x0A01}, {0x02000012, 0xE3A0}}};
+    CHECK(patch.Apply(memory) && memory.Writes == 1 && memory.Cells[0x02000010] == 0x0EBF);
+    CHECK(patch.Apply(memory) && memory.Writes == 1);
+    patch.Restore(memory);
+    CHECK(memory.Writes == 2 && memory.Cells[0x02000010] == 0x0A01);
+
+    // Another part of the game is loaded there.
+    memory.Cells[0x02000012] = 0xE1A0;
+    memory.Writes = 0;
+    CHECK(!patch.Apply(memory));
+    patch.Restore(memory);
+    CHECK(memory.Writes == 0 && memory.Cells[0x02000010] == 0x0A01);
 }
 
 struct Camera
@@ -169,6 +188,7 @@ void pictures()
 int main()
 {
     patches();
+    limits();
     shapes();
     pictures();
     printf("%d of %d checks passed\n", checks - failures, checks);

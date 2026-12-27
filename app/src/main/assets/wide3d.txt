@@ -1,0 +1,15 @@
+# Numbers for Wide 3D. Many games do not send what a DS would not show, so it is missing beside the
+# picture. Each line is one version of one game, named by its game code and the checksum in its ROM
+# header, followed by the numbers that hold the limits of the game's own view:
+#   ADDRESS:ORIGINAL>WIDE
+# Addresses are in main memory. All values are 16-bit and hexadecimal. Values joined by commas are
+# only written together, while every one of them still has a known value. A value that stays the same
+# is there to recognize this part of the game.
+# These numbers are this project's own work. They come from copies that its owner supplied for tests.
+
+# The Legend of Zelda: Phantom Hourglass (USA). The first group is where the camera sets the planes that
+# decide which characters and things are visible, the second where the game draws what stands on the map.
+AZEE-4D56 02087080:0A01>0EBF,02087082:E3A0>E3A0,02087084:CA15>CA15,02087086:EBFD>EBFD 02111C94:0001>0003,02111C96:E280>E280,02111C98:B001>B003,02111C9A:E243>E243,02111C9C:8001>8001,02111C9E:E281>E281
+
+# Prism Isle, this project's test scene. tools/panel-test/build.py prints the line for a new build of it.
+TLIE-8A6D 020066C4:0010>0016,020066C6:E3A0>E3A0

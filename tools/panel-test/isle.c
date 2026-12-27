@@ -1,5 +1,5 @@
 // Prism Isle. The 3D world is on the touch LCD and is played with the pen, like in many adventure
-// games. The program knows nothing about the emulator and has no number that a patch could change.
+// games. The program knows nothing about the emulator, and no number in it makes its view wider.
 // It shows everything a wider view has to cope with. README.md lists the inputs.
 #include "shapes.h"
 #define HUD ((volatile u16 *)0x06000000)  // engine A, in front of the 3D layer
@@ -13,7 +13,7 @@
 #define GRASS RGB(9,22,10)
 
 enum { ISLAND, SHORE, SKY, PACK, PAINTED, ROOM, VIEWS };
-enum { ALL, BOX, OWN, CULLS };
+enum { ALL, BOX, OWN, LISTED, CULLS };
 enum { CLEAR, VEIL, DIM, DARK, IRIS, TINT, SPRITES, FILM, NOTE, MAP, STORY, CIRCLE, POCKETS, SHUTTER, EFFECTS };
 enum { TREE, GEM, BALL, POST };
 
@@ -42,7 +42,16 @@ static void flat(void) {
     GX(0x10)=0; GX(0x15)=0; GX(0x10)=2; GX(0x15)=0;
 }
 
-// Leaves out what the camera cannot see: not at all, with the box test of the DS, or with its own 4:3 numbers.
+// How far the game itself looks to each side, in twelfths of the view's height. Many games have such a
+// number inside of an instruction, like this. The app knows it from wide3d.txt, see build.py.
+static __attribute__((noinline)) int reach(void) {
+    int value;
+    asm volatile(".global isle_reach\n isle_reach: mov r0, #16\n mov %0, r0" : "=r"(value) : : "r0");
+    return value;
+}
+
+// Leaves out what the camera cannot see: not at all, with the box test of the DS, with its own 4:3 numbers,
+// or with the same numbers when the app knows them.
 static int seen(int cull, int distance, int x, int y, int z, int r, int h) {
     if (cull==BOX) {
         GX(0x40)=0; GX(0x41)=0; // the test takes its attributes from the last list
@@ -54,7 +63,7 @@ static int seen(int cull, int distance, int x, int y, int z, int r, int h) {
         GX(0x40)=0;
         return inside;
     }
-    return cull==ALL || (x<0?-x:x)-r<=mul(distance-z,HALF)*4/3;
+    return cull==ALL || (x<0?-x:x)-r<=mul(distance-z,HALF)*(cull==LISTED?reach():16)/12;
 }
 
 static void ball(int color, int x, int y, int z, int r) {
@@ -317,7 +326,7 @@ static int torn(int y) {
 }
 
 static void hud(const State *s) {
-    static const char cull[3][4]={"ALL","BOX","OWN"};
+    static const char cull[CULLS][4]={"ALL","BOX","OWN","SET"};
     if (s->effect==TINT) { fill(HUD,0,0,256,192,ROSE); return; }
     if (s->effect==POCKETS) {
         fill(HUD,0,0,256,192,GOLD);
@@ -370,7 +379,7 @@ static void console(const State *s) {
     say(LCD,12,84,"X VIEW",2,FOAM); say(LCD,108,84,view[s->view],2,GOLD);
     say(LCD,12,102,"B EFFECT",2,FOAM); say(LCD,108,102,effect[s->effect],2,GOLD);
     say(LCD,12,120,"Y LEAVES OUT",2,FOAM);
-    say(LCD,120,120,s->cull==ALL?"NOTHING":s->cull==BOX?"BY BOX TEST":"ALL BUT 4 BY 3",2,GOLD);
+    say(LCD,120,120,s->cull==ALL?"NOTHING":s->cull==BOX?"BY BOX TEST":s->cull==OWN?"ALL BUT 4 BY 3":"4 BY 3 LISTED",2,GOLD);
     say(LCD,12,144,"SELECT BOTH SCREENS",2,FOAM);
     say(LCD,12,162,"START MENU   A RESET",2,FOAM);
 }

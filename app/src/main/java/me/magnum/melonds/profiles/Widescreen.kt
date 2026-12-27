@@ -10,30 +10,44 @@ import java.io.InputStream
  */
 class WideView(val shape: Float, val numbers: IntArray)
 
-/** The wider views of one version of a game. Not every game can be shown at 16:9. */
-class WidePatch(private val tall: WideView, private val full: WideView?) {
-    /** The highest value of [Field.widescreen] that this game supports. */
-    val best = if (full != null) 2 else 1
+/**
+ * The wider views of one version of a game. Not every game can be shown at 16:9. [world] is for Wide 3D,
+ * where the game keeps its shape and only has to send what lies beside the DS picture.
+ */
+class WidePatch(private val tall: WideView? = null, private val full: WideView? = null, private val world: WideView? = null) {
+    /** The highest value of [Field.widescreen] that this game supports with a patch, or 0. */
+    val best = if (full != null) 2 else if (tall != null) 1 else 0
 
     operator fun get(choice: Int): WideView? = when (choice) {
         1 -> tall
         2 -> full ?: tall
+        Widescreen.ANY_GAME -> world
         else -> null
     }
+
+    fun with(world: WideView?) = WidePatch(tall, full, world)
 
     companion object {
         private val number = Regex("(02[0-3][0-9A-F]{4}[02468ACE]):([0-9A-F]{4})>([0-9A-F]{4})(?:/([0-9A-F]{4}))?")
 
-        /** Reads the numbers of one line in widescreen.txt. */
-        fun parse(text: String): WidePatch {
-            val groups = text.trim().split(' ').map { group ->
+        private class Line(text: String) {
+            private val groups = text.trim().split(' ').map { group ->
                 group.split(',').map { requireNotNull(number.matchEntire(it)) { "Damaged patch: $it" }.groupValues }
             }
+            val hasFull = groups.flatten().map { it[4].isNotEmpty() }.distinct().single()
+
             fun view(shape: Float, column: Int) = WideView(shape, groups.flatMap { group ->
                 listOf(group.size) + group.flatMap { listOf(it[1].toInt(16), it[2].toInt(16), it[column].toInt(16)) }
             }.toIntArray())
-            val hasFull = groups.flatten().map { it[4].isNotEmpty() }.distinct().single()
-            return WidePatch(view(1.2f, 3), if (hasFull) view(4f / 3, 4) else null)
+        }
+
+        /** Reads the numbers of one line in widescreen.txt. */
+        fun parse(text: String) = Line(text).run { WidePatch(view(1.2f, 3), if (hasFull) view(4f / 3, 4) else null) }
+
+        /** Reads the numbers of one line in wide3d.txt. */
+        fun parseWorld(text: String) = Line(text).run {
+            require(!hasFull) { "Wide 3D has only one shape" }
+            view(1f, 3)
         }
     }
 }
@@ -44,7 +58,10 @@ class GameIdentity(val key: GameKey, val version: String?, val widescreen: WideP
 object Widescreen {
     const val HEADER = 0x160
 
-    /** The value of [Field.widescreen] that works without a patch. The emulator draws the 3D world wider by itself. */
+    /**
+     * The value of [Field.widescreen] that works without a patch. The emulator draws the 3D world wider by itself.
+     * Some games leave out what lies beside the DS picture. For those that are known, wide3d.txt moves this limit.
+     */
     const val ANY_GAME = 3
 
     /** The values that a game can use. [best] is that of its patch, or 0 without one. */
@@ -67,11 +84,19 @@ object Widescreen {
         return String(header, 12, 4, Charsets.US_ASCII) + "-%04X".format(checksum)
     }
 
-    /** A damaged line counts as no patch, so the game stays at 4:3. */
-    fun find(lines: Sequence<String>, version: String): WidePatch? =
-        lines.firstOrNull { it.startsWith("$version ") }
-            ?.let { runCatching { WidePatch.parse(it.substringAfter(' ')) }.getOrNull() }
+    /** A damaged line counts as no patch, so the game keeps its own view. */
+    private fun <T> find(lines: Sequence<String>, version: String, parse: (String) -> T): T? =
+        lines.firstOrNull { it.startsWith("$version ") }?.let { runCatching { parse(it.substringAfter(' ')) }.getOrNull() }
 
-    fun find(context: Context, version: String): WidePatch? =
-        context.assets.open("widescreen.txt").bufferedReader().useLines { find(it, version) }
+    fun find(lines: Sequence<String>, version: String) = find(lines, version, WidePatch::parse)
+
+    fun findWorld(lines: Sequence<String>, version: String) = find(lines, version, WidePatch::parseWorld)
+
+    fun find(context: Context, version: String): WidePatch? {
+        fun <T> read(list: String, find: (Sequence<String>, String) -> T) =
+            context.assets.open(list).bufferedReader().useLines { find(it, version) }
+        val patch = read("widescreen.txt", ::find)
+        val world = read("wide3d.txt", ::findWorld) ?: return patch
+        return (patch ?: WidePatch()).with(world)
+    }
 }

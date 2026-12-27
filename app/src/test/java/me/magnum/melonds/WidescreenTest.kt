@@ -19,6 +19,7 @@ import java.io.File
 
 class WidescreenTest {
     private val list = File("src/main/assets/widescreen.txt")
+    private val worldList = File("src/main/assets/wide3d.txt")
     private val key = GameKey("TLRE", "E", 0, "9".repeat(64))
 
     @Test fun aLineBecomesGroupsForBothShapes() {
@@ -62,6 +63,71 @@ class WidescreenTest {
         }
         assertEquals(1, versions.count { it.startsWith("TLRE-") })
         assertTrue(lines.size > 300)
+    }
+
+    @Test fun aLineForWide3dMovesTheLimitsOfTheGame() {
+        val world = WidePatch.parseWorld("02000010:0A01>0EBF,02000012:E3A0>E3A0 02000020:0001>0003")
+        assertArrayEquals(intArrayOf(2, 0x02000010, 0x0A01, 0x0EBF, 0x02000012, 0xE3A0, 0xE3A0, 1, 0x02000020, 1, 3), world.numbers)
+        // The picture keeps its shape.
+        assertEquals(1f, world.shape)
+        val good = "ABCE-12EF 02000010:0A01>0EBF"
+        assertNotNull(Widescreen.findWorld(sequenceOf("# ABCE-12EF is a comment", "", good), "ABCE-12EF"))
+        assertNull(Widescreen.findWorld(sequenceOf(good), "ABCE-12EE"))
+        for (numbers in listOf("", "02000010:0A01", "02000010:0A01>0EBF/0EC0", "04000010:0A01>0EBF", "02000010:0A01>0EBF,")) {
+            assertNull(numbers, Widescreen.findWorld(sequenceOf("ABCE-12EF $numbers"), "ABCE-12EF"))
+        }
+        // It neither adds nor hides one of the other two shapes.
+        for (patch in listOf(WidePatch(), WidePatch.parse("02000010:1555>199A"), WidePatch.parse("02000010:1555>199A/1C72"))) {
+            val both = patch.with(world)
+            assertSame(world, both[Widescreen.ANY_GAME])
+            assertNull(patch[Widescreen.ANY_GAME])
+            assertEquals(patch.best, both.best)
+            for (value in 0..2) assertSame(patch[value], both[value])
+        }
+        assertEquals(0, WidePatch().with(world).best)
+    }
+
+    @Test fun everyLineForWide3dIsReadableAndChangesSomething() {
+        val lines = worldList.readLines().filter { it.isNotEmpty() && !it.startsWith("#") }
+        val versions = lines.map { it.substringBefore(' ') }
+        assertEquals(versions, versions.distinct())
+        for (line in lines) {
+            assertTrue(line, line.matches(Regex("[A-Z0-9]{4}-[0-9A-F]{4} .+")))
+            val numbers = WidePatch.parseWorld(line.substringAfter(' ')).numbers
+            var at = 0
+            val addresses = mutableListOf<Int>()
+            while (at < numbers.size) {
+                val group = (0 until numbers[at]).map { numbers.copyOfRange(at + 1 + 3 * it, at + 4 + 3 * it) }
+                addresses += group.map { it[0] }
+                // Something moves, and something else shows that this is the right place.
+                assertTrue(line, group.any { it[1] != it[2] })
+                assertTrue(line, group.any { it[1] == it[2] })
+                at += 1 + 3 * numbers[at]
+            }
+            assertEquals(line, addresses, addresses.distinct())
+        }
+        assertTrue(versions.any { it.startsWith("AZEE-") })
+        assertEquals(1, versions.count { it.startsWith("TLIE-") })
+    }
+
+    @Test fun theLimitsOnlyMoveWithWide3d() {
+        val world = WidePatch.parseWorld("02000010:0A01>0EBF")
+        val patch = WidePatch.parse("02000010:1555>199A/1C72")
+        val profile = GameProfile.empty(key)
+        fun choice(value: Int, patch: WidePatch, canScale: Boolean = true) =
+            GraphicsChoice.from(profile.copy(overrides = mapOf("widescreen" to value)), canScale, patch)
+        for (known in listOf(WidePatch().with(world), patch.with(world))) {
+            val wide = choice(Widescreen.ANY_GAME, known)
+            assertTrue(wide.wideWorld)
+            assertSame(world, wide.wideView)
+            assertNull(wide.copy(original = true).wideView)
+            // Without OpenGL nothing is drawn beside the LCD, so the game stays as it is.
+            assertNull(choice(Widescreen.ANY_GAME, known, false).wideView)
+            for (value in 0..2) assertNotSame(world, choice(value, known).wideView)
+            assertNull(GraphicsChoice.from(profile, true, known).wideView)
+        }
+        // A choice that the game does not offer means off, like in the menu.
+        for (value in 1..2) assertNull(choice(value, WidePatch().with(world)).wideView)
     }
 
     @Test fun theVersionComesFromTheHeader() {

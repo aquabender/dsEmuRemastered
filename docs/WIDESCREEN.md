@@ -8,7 +8,7 @@ Twinleaf DS can show more of a game's 3D world on the left and right of a 16:9 s
 | What draws the sides | The app | The game itself, with a patch for its exact version |
 | Health bars, maps and text | Keep their shape and stay in the middle | Are stretched with the picture |
 | 3D world on the touch LCD | Gets wider too | Stays 4:3 |
-| What can go wrong | Things are missing at the sides if the game leaves them out | Things appear late at the edges |
+| What can go wrong | Things are missing at the sides if the game leaves them out, see [below](#games-that-leave-things-out) | Things appear late at the edges |
 | Renderer | OpenGL | OpenGL or software |
 
 **Which one?** Try Wide 3D first. If things are missing at the sides and your game is on the list, try 16:9.
@@ -58,7 +58,7 @@ The Legend of Zelda: Phantom Hourglass and Spirit Tracks are played on the touch
 ## What to expect from Wide 3D
 
 - The middle is the picture that the game asked for. It gets 43 more DS pixels on each side, which makes 342×192 or 16:9.
-- A game decides what it sends to the screen. If it leaves out what a DS would not show, things are missing at the sides or appear late there. The app cannot bring them back. How often this happens depends on the game.
+- A game decides what it sends to the screen. If it leaves out what a DS would not show, things are missing at the sides or appear late there. How often this happens depends on the game. For some games the app knows how to prevent it, see [below](#games-that-leave-things-out).
 - Film scenes that are made of 3D get wider like the rest of the game. Menus, videos and 2D scenes stay 4:3 with black sides. The sides open again by themselves.
 - Fades, tints and brightness go on at the sides. A background that is one flat picture goes on like in a mirror, in 2D and in 3D.
 - A picture that hides the whole world, such as a page of a story, has nothing beside it, so the sides are black. When the picture closes in a circle, the circle goes on beside the LCD. In games that make it with a window of the DS, like Animal Crossing, that needs [update 2](MILESTONE-5.md#update-2).
@@ -66,6 +66,16 @@ The Legend of Zelda: Phantom Hourglass and Spirit Tracks are played on the touch
 - Games with 3D on both LCDs get sides on both of them. A game that only shows a stored copy of its 3D picture stays 4:3.
 - Save states work with and without it, and their small pictures show the DS picture.
 - The app draws a third more. If a game gets slower, choose a lower 3D resolution.
+
+### Games that leave things out
+
+A game that draws only what fits into 4:3 keeps the limits of its view somewhere in its memory. If they are known, the app moves them outwards while Wide 3D is on, and the game sends what stands at the sides too. You do not have to do anything for it.
+
+| Game | Since |
+| --- | --- |
+| The Legend of Zelda: Phantom Hourglass (USA) | [Update 3](MILESTONE-5.md#update-3) |
+
+This works for one exact version of a game. All other games work as before. Another game needs numbers of its own, and finding them takes a copy of that game.
 
 ## What to expect from 16:10 and 16:9
 
@@ -226,6 +236,7 @@ A DS game sends the hardware more of its world than fits on the LCD, and the har
 - The 2D layers stay on the LCD. Their fades, tints and windows go on beside it.
 - If the game keeps a copy of the picture, it gets the middle.
 - What lies only at the sides uses the memory for polygons that the LCD leaves over, and it costs the game no time.
+- Many games do not even send what a DS would not show. [wide3d.txt](../app/src/main/assets/wide3d.txt) holds the places in memory where such a game keeps the limits of its view, one line per version. The app moves them in the same careful way as it uses the [patches](#patches). The list is this project's own work and does not come from TWiLight Menu++.
 - A flat 3D picture at a border of the LCD ends there, and the game has nothing more to show of it. So the app looks at the rest of the scene. If the picture is behind the world, or one can see through it, it goes on beside the LCD. If such pictures hide at least two thirds of a border, that side is black. One can look past anything smaller, like a button.
 - A 2D layer that covers most of a line goes on beside it, like clouds or a tint, unless it ends before the border on most of its lines, like a text box. Up to four empty pixels at a border count as a trimmed or torn edge, and the world goes on there.
 - The other way round, a menu that covers the LCD often leaves one column of the world at the right border, because a window of the DS cannot include the last column. So a border only counts as open if more than four pixels of the world are visible there.

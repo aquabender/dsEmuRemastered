@@ -275,6 +275,16 @@ On 2026-12-26 the owner asked for tests of Wide 3D with more games that have no 
 - The debug APK for all three processor types is built from 7948412d with the unchanged signing key and installs over part 2 of Milestone 6. The local package is `../Milestone-5-update-2/`. The owner approved it, and it was published on 2026-12-27 as [twinleaf-m5-update-2-debug](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m5-update-2-debug), tagged at 7f87cf84. The public files are byte-identical to the tested ones.
 - No report from a Thor yet. The houses of the neighbors, walks in the rain and fishing were not seen.
 
+### Update 3 · what a game leaves out
+
+On 2026-12-27 the owner tried update 2 on their Thor. In Phantom Hourglass bushes and trees still disappear at certain positions.
+
+- **Reason:** the game leaves out what lies outside of its own 4:3 view, so the emulator never gets it. Characters and things go through a test against the four sides of the view, and the map is only drawn one square beyond the old picture.
+- The app moves both limits outwards while Wide 3D is on, with the patch runner of Milestone 4. The numbers are in the new list `app/src/main/assets/wide3d.txt`, one line per version of a game. `Widescreen.kt` reads it, `GraphicsChoice` uses it only with Wide 3D, and `Widescreen.cpp` now also runs with numbers that do not change the shape of the picture.
+- The way works for any game, the numbers only for one version. Phantom Hourglass (USA) is the only commercial game on the list.
+- A log of every polygon in four walks, 840 pictures: before, trees, bushes and an animal came and went beside the LCD in three of them. Now nothing does, except on the pictures where the game changes its map. The same holds for eight more places. No picture reaches the 2,048 polygons of the DS, and the game runs at the same pace.
+- Prism Isle has a fourth choice for what it leaves out, with a limit that is on the list. `tools/widescreen/scene_test.py` has three new checks for it. The published build fails one of them, the new build passes all 19. 145 native checks and 14 JVM tests of the lists pass.
+
 ## Milestone 6 · one menu for everything
 
 On 2026-12-26 the owner asked for the look and the features of a [video](https://www.youtube.com/watch?v=MwtOv53ZTH8) about another DS emulator. [MILESTONE-6.md](MILESTONE-6.md) lists what it shows, what exists already, the rules and the order of the work. The remaining Milestone 3 topics are part of that order.

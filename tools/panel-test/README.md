@@ -88,7 +88,7 @@ A change to the scene or the toolchain can move the numbers or change the header
 
 Run `python tools/panel-test/build.py --isle` with the same NDK. Copy **Isle.nds** to the DS folder. This scene tests widescreen without a patch. The other five ROMs are unchanged by it.
 
-The 3D world is on the touch LCD and is played with the pen, like in many adventure games. The program knows nothing about the emulator and has no ratio that a patch could change. The upper LCD names the current view and effect.
+The 3D world is on the touch LCD and is played with the pen, like in many adventure games. The program knows nothing about the emulator, and no number in it makes its view wider. The upper LCD names the current view and effect.
 
 | Input | Effect |
 | --- | --- |
@@ -96,7 +96,7 @@ The 3D world is on the touch LCD and is played with the pen, like in many advent
 | D-pad, L, R | Moves the camera sideways |
 | DS X | Next view: island, shore, a 2D sky behind 3D trees, backpack, a sky painted as one 3D picture, a dark room |
 | DS B | Next effect: none, 3D fade, 2D fade, screen brightness, a window that cuts out the middle, a 2D tint, and then sprites, film, text box, map, story, circle, pockets and shutter |
-| DS Y | What the game leaves out: nothing, what fails the box test of the DS, or what its own 4:3 test calls invisible |
+| DS Y | What the game leaves out: nothing, what fails the box test of the DS, what its own 4:3 test calls invisible, or the same with a limit that the app knows |
 | DS Select | 3D on both LCDs, each drawn every other frame and kept with display capture |
 | DS Start | Opens and closes a flat menu |
 | DS A | Returns to the starting frame |
@@ -108,6 +108,7 @@ What a wider view has to get right:
 - The sky of the shore is one flat 3D picture that is exactly as wide as the LCD. The 3D fade is another one.
 - The backpack is a flat 2D page. It stays 4:3.
 - With its own 4:3 test the game leaves out most of what stands in the sides. The emulator cannot bring that back.
+- With the last choice of DS Y the game does the same, but the limit is one number inside of an instruction, and [wide3d.txt](../../app/src/main/assets/wide3d.txt) names it. Nothing is missing then. The build script finds the address and prints the line. If a change to the scene or the toolchain moves it, copy the new line to the list.
 
 The last eight effects and the last two views are what went wrong in real games with earlier versions of Wide 3D:
 
@@ -122,7 +123,7 @@ The last eight effects and the last two views are what went wrong in real games 
 - **3D picture.** A painted sky behind the world goes on like in a mirror.
 - **Dark room.** Everything around a small room is black, and only a shelf reaches beyond the LCD. The shelf is whole. Both walls are drawn twice, the second time where the depth is equal, so no gold of the first coat is left. This one is about the renderer and also happens without Wide 3D.
 
-`python -B tools/widescreen/scene_test.py emulator-5554` plays these ten in the simulator and checks the sides. It needs `ANDROID_HOME`, the debug app and a display of 1920×1080 pixels. The first version of Wide 3D fails eight of the first ten checks. The published part 2 of Milestone 6 fails the last six of all sixteen.
+`python -B tools/widescreen/scene_test.py emulator-5554` plays these ten and the known limit in the simulator and checks the sides. It needs `ANDROID_HOME`, the debug app and a display of 1920×1080 pixels. The first version of Wide 3D fails eight of the first ten checks. The published part 2 of Milestone 6 fails the next six. The published update 2 of Milestone 5 fails only the check with the known limit.
 
 ## Off Test
 
