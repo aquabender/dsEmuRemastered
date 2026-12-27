@@ -29,7 +29,7 @@ The steps for older builds below use the names of the old menu. This is where th
 
 ### Continue where you left off
 
-The next time you open a game, it goes on at the same spot. It does not matter how you left it: **Games → Stop**, Home, sleep, another game, or swiping the app away. It is in the [part 2 pre-release](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m6-part-2-debug). **It is tested in the simulator, but not confirmed on a Thor yet.**
+The next time you open a game, it goes on at the same spot. It does not matter how you left it: **Games → Stop**, Home, sleep, another game, or swiping the app away. The owner of this project has tried it on a Thor. It worked, except for one start that said it could not go on. [The fix](docs/MILESTONE-6.md#continue-where-you-left-off) is done and comes with the next pre-release.
 
 ![A game that goes on, the question about a changed save file, the card in the States tab and the switch in the System tab](docs/avd/continue.jpg)
 
@@ -52,7 +52,7 @@ This was tested in the simulator with made-up achievements and a stand-in for th
 
 **Wide 3D** shows more of the 3D world on the left and right of any DS game that has one, also if the game is played on the touch screen. The app draws the extra part itself. Health bars, maps and text keep their shape, touch stays exact, and the ROM is not changed. The [widescreen guide](docs/WIDESCREEN.md) explains the limits.
 
-The first version had wrong sides in The Legend of Zelda: Phantom Hourglass, as the owner of this project reported from a Thor. [Update 1](docs/MILESTONE-5.md#update-1) fixes the faults that showed up with that game in the simulator. The owner has confirmed them on a Thor, on land in this game. [Update 2](docs/MILESTONE-5.md#update-2) fixes what showed up with Animal Crossing: Wild World. It is published too, but not confirmed on a Thor yet. **No other commercial game has been tested.**
+The first version had wrong sides in The Legend of Zelda: Phantom Hourglass, as the owner of this project reported from a Thor. [Update 1](docs/MILESTONE-5.md#update-1) fixes the faults that showed up with that game in the simulator. The owner has confirmed them on a Thor, on land in this game. [Update 2](docs/MILESTONE-5.md#update-2) fixes what showed up with Animal Crossing: Wild World, and the owner has confirmed that on a Thor as well. In Phantom Hourglass trees and bushes still vanished at some places. [Update 3](docs/MILESTONE-5.md#update-3) is about that. It is tested in the simulator and comes with the next pre-release. **No other commercial game has been tested.**
 
 ![Prism Isle at 4:3 and with Wide 3D](docs/avd/isle-compare.jpg)
 

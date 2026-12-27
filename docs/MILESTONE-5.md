@@ -1,6 +1,6 @@
 # Milestone 5 · Widescreen without a patch
 
-**Status: approved by the owner on 2026-12-25, built, tested in the simulator and published. On 2026-12-26 the owner reported wrong sides in Phantom Hourglass on their Thor. [Update 1](#update-1) fixes them. It was published the same day as a [pre-release](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m5-update-1-debug) and the owner confirmed the fixes on their Thor, on land. [Update 2](#update-2) fixes what showed up with Animal Crossing: Wild World on 2026-12-27. It was published the same day as a [pre-release](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m5-update-2-debug). It is tested in the simulator only, and there is no report from a Thor yet.** The results are in the test reports of the [first version](TESTS.md#milestone-5--widescreen-without-a-patch), of [update 1](TESTS.md#milestone-5-update-1--phantom-hourglass) and of [update 2](TESTS.md#milestone-5-update-2--animal-crossing).
+**Status: approved by the owner on 2026-12-25, built, tested in the simulator and published. On 2026-12-26 the owner reported wrong sides in Phantom Hourglass on their Thor. [Update 1](#update-1) fixes them. It was published the same day as a [pre-release](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m5-update-1-debug) and the owner confirmed the fixes on their Thor, on land. [Update 2](#update-2) fixes what showed up with Animal Crossing: Wild World on 2026-12-27. It was published the same day as a [pre-release](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m5-update-2-debug), and the owner confirmed it on their Thor, except for trees and bushes that vanish in Phantom Hourglass. [Update 3](#update-3) fixes that. It is tested in the simulator only and not published yet.** The results are in the test reports of the [first version](TESTS.md#milestone-5--widescreen-without-a-patch), of [update 1](TESTS.md#milestone-5-update-1--phantom-hourglass), of [update 2](TESTS.md#milestone-5-update-2--animal-crossing) and of [update 3](TESTS.md#milestone-5-update-3--a-lost-place-and-missing-trees).
 
 The goal is a wider 3D view in games that have no widescreen patch, on the touch LCD as well as on the upper one. The owner asked for it with The Legend of Zelda: Phantom Hourglass, which shows its 3D world on the touch LCD.
 
@@ -45,7 +45,7 @@ The Thor's upper panel is 16:9 and has room for it. The lower panel is almost sq
 | No flicker with 3D on both LCDs, in fades and in menus | Yes |
 | Save states, rewind, reset, sleep and wake, HD packs and R3 work with it | Yes |
 | The other test games are pixel-identical to before with the feature off, and frame pacing does not change | Yes. The pacing was compared while other programs used the PC |
-| The owner tries it on the Thor, with Phantom Hourglass if they have it | First version: the sides are wrong on land, and the game is fine with widescreen off. Update 1: [passed on land](TESTS.md#thor-verification-4). The Temple of the Ocean King, other islands and the sea are open |
+| The owner tries it on the Thor, with Phantom Hourglass if they have it | First version: the sides are wrong on land, and the game is fine with widescreen off. Update 1: [passed on land](TESTS.md#thor-verification-4). Update 2: [passed](TESTS.md#thor-verification-7), except for trees and bushes that vanish. The Temple of the Ocean King, other islands, the sea and update 3 are open |
 
 ## Update 1
 
@@ -103,6 +103,7 @@ The app now has a second list of numbers, [wide3d.txt](../app/src/main/assets/wi
 ## Limits to expect
 
 - In Phantom Hourglass a closing circle can be cut straight at the old border by up to six pixels for one game frame, a thirtieth of a second.
+- In the dream at the end of the first film of Phantom Hourglass, a thin stripe of blue sky stands at the far left and right. The tunnel of the game ends there, four DS pixels before the edge of the wide picture. Update 2 shows the same.
 - A circle that is made with a window is only known from its arcs on the LCD. While it just touches the left and right border, its edge can look a little straight there. If the black around a circle is a plain 2D layer without a window, the sides stay bright until the circle has left the borders. Neither of the two tested games does that.
 - A game decides which objects it sends. If it leaves out what lies outside 4:3, the sides are partly empty there, or things pop in late. The app cannot see that from the outside. [Update 3](#update-3) moves this limit, but only in games that are on its list.
 - The DS draws at most 2,048 polygons per frame. The sides only get what the middle leaves over, so a full scene loses objects at the sides first.

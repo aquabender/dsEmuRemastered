@@ -533,7 +533,7 @@ They supplied no captures or measurements. The sides in Phantom Hourglass were p
 
 ## Milestone 6, part 2 · a game goes on where it was left
 
-App code [65cf159e](https://github.com/aquabender/dsEmuRemastered/commit/65cf159e), step 4 of [Milestone 6](MILESTONE-6.md#continue-where-you-left-off). APK SHA-256 `de384631897563a58315c4e7ce120a7da09015eea8128e1a7a3e9884fc4f8541`, same signer as before. Both files in the [published pre-release](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m6-part-2-debug) were read back from their public links and match the tested files. **Everything here comes from the simulator. There is no report from a Thor yet.**
+App code [65cf159e](https://github.com/aquabender/dsEmuRemastered/commit/65cf159e), step 4 of [Milestone 6](MILESTONE-6.md#continue-where-you-left-off). APK SHA-256 `de384631897563a58315c4e7ce120a7da09015eea8128e1a7a3e9884fc4f8541`, same signer as before. Both files in the [published pre-release](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m6-part-2-debug) were read back from their public links and match the tested files. **Everything here comes from the simulator, except for the [last section](#thor-verification-6).**
 
 ### Automated checks
 
@@ -615,7 +615,9 @@ The last fault is older than this project. The emulator sent the type and the da
 
 ### Thor verification
 
-Open. These are the checks to ask for:
+The owner tried this on their Thor on 2026-12-27, with the build of [update 2](#milestone-5-update-2--animal-crossing), which contains it. Everything was good except for one start: "I opened zelda phantom hourglass and it says could not be continued from where I left off but then I closed and reopened it and it worked from where I had just closed it, the save state worked though." [Update 3](#milestone-5-update-3--a-lost-place-and-missing-trees) fixes that. No measurements were reported.
+
+These were the checks:
 
 1. The update installs over the previous build, and saves, states and settings are still there.
 2. Play one of your own games, press **L3** and **Stop**, and open it again. It goes on at the same spot, with sound.
@@ -628,7 +630,7 @@ Open. These are the checks to ask for:
 
 ## Milestone 5, update 2 · Animal Crossing
 
-App code [7948412d](https://github.com/aquabender/dsEmuRemastered/commit/7948412d). The owner asked for tests of Wide 3D with more games that have no patch, and supplied their own copy of Animal Crossing: Wild World, USA version, code ADME, revision 1, header checksum 5744. The game, its saves and states and all pictures from it stay outside of the repository. APK SHA-256 `7ea8711026d064712093105139a6e3fa8b959e57bcc1f222585188a4ca4245ff`, same signer as before. All three files in the [published pre-release](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m5-update-2-debug) were read back from the public links, and their hashes match. **Everything here comes from the simulator. There is no report from a Thor.** [Milestone 5](MILESTONE-5.md#update-2) lists the four faults and the fixes.
+App code [7948412d](https://github.com/aquabender/dsEmuRemastered/commit/7948412d). The owner asked for tests of Wide 3D with more games that have no patch, and supplied their own copy of Animal Crossing: Wild World, USA version, code ADME, revision 1, header checksum 5744. The game, its saves and states and all pictures from it stay outside of the repository. APK SHA-256 `7ea8711026d064712093105139a6e3fa8b959e57bcc1f222585188a4ca4245ff`, same signer as before. All three files in the [published pre-release](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m5-update-2-debug) were read back from the public links, and their hashes match. **Everything here comes from the simulator, except for the [last section](#thor-verification-7).** [Milestone 5](MILESTONE-5.md#update-2) lists the four faults and the fixes.
 
 ### Automated checks
 
@@ -708,7 +710,12 @@ All runs held 60 frames per second, and the update is not slower. Earlier runs o
 
 ### Thor verification
 
-Open. The build was published on 2026-12-27. The owner has this list, and the release notes have it with the same numbers. Checks 8 to 11 are still open from [part 2 of Milestone 6](#milestone-6-part-2--a-game-goes-on-where-it-was-left).
+The owner tried this build on their Thor on 2026-12-27, with the list below. They named two faults, both in Phantom Hourglass, and wrote "Everything else is good". No measurements were reported.
+
+- The first start of the game said that it could not go on. The second start did, and loading a state worked.
+- "Bushes and trees still kinda disappear when I go to certain positions in zelda phantom hourglass."
+
+[Update 3](#milestone-5-update-3--a-lost-place-and-missing-trees) fixes both. Checks 8 to 11 belong to [part 2 of Milestone 6](#milestone-6-part-2--a-game-goes-on-where-it-was-left).
 
 Animal Crossing, with **Display → Widescreen → Wide 3D** and the touch picture on the upper screen, which **R3** does:
 
@@ -729,3 +736,82 @@ Any game:
 9. The same with Home, with sleep, and by swiping the app away.
 10. Save inside a game and swipe the app away right after that. The next start should ask nothing, and the save should be there.
 11. Does **Reset** in the Games tab start the game from the beginning?
+
+## Milestone 5, update 3 · a lost place and missing trees
+
+App code [3ac0ad51](https://github.com/aquabender/dsEmuRemastered/commit/3ac0ad51). The owner reported two faults with Phantom Hourglass from their Thor, see the end of [update 2](#milestone-5-update-2--animal-crossing). The reasons and the fixes are in [Milestone 5](MILESTONE-5.md#update-3) for the trees and in [Milestone 6](MILESTONE-6.md#continue-where-you-left-off) for the start that could not go on. APK SHA-256 `6475d2ddc37c497f4bdc18946ccd1a701d1ff5d8b0d4ddd85d9d0325210438d6`, same signer as before. The build is not published yet. **Everything here comes from the simulator. There is no report from a Thor.**
+
+### Automated checks
+
+- The app builds for arm64-v8a, armeabi-v7a and x86_64. All 62 JVM tests and all 15 instrumentation tests passed. New are three tests of the list for Wide 3D and seven of the storage for the place of a game. No shader has changed.
+- `tools/widescreen/test_widescreen.py` runs 145 checks of the patch runner, six more than before, and the 90,750 of the wide view. All passed, and so did the 86 of `tools/states/test_states.py`.
+- `tools/widescreen/scene_test.py` has three new checks. Prism Isle can now leave out what lies beside the LCD with a limit of its own, and the app has that limit on its list. All 19 passed. The published update 2 fails one of them.
+- All 46 checks of `tools/menu/menu_test.py` passed.
+- `tools/states/resume_test.py` now has 70 checks. All passed, once with the saves in the app's own folder and once with the saves next to the games. New are the parts `crash` with 11 checks and `kill` with three, which end the app in the first seconds and at twelve moments while it saves. The part `broken` now also puts a folder in the way of the file.
+- Isle.nds has SHA-256 `dabf19e43110a0bf44f93a33f0249d957220aac8cd0ec97ba3329e905fb35a3e`. The other test scenes have not changed.
+- The native checks and the comparisons of both games below were made with the build before this one, from 324f176c, and with builds of the same code that also write a log. Its native part, assets and resources are byte-identical to this build. Since then only Kotlin code that saves the place of a game has changed.
+
+### The place of a game
+
+The message on the Thor means that the app found a place it could not use, or that it did not trust it. The simulator shows two ways to get there with the published build. Which one it was on the Thor cannot be told from here.
+
+| Check | Published update 2 | This build |
+| --- | --- | --- |
+| The app is ended while it saves, at six moments from 0.05 to 0.075 seconds after Home, twice each, Prism Gallery | **The place is lost** five times. The file has 0 or 765,952 bytes instead of 19 million | None is lost, also not at six more moments up to 0.115 seconds. At one of them the file in the folder of the states was cut off, and the game went on from the app's own copy |
+| The same at twelve moments from 0 to 0.6 seconds | None is lost. The simulator writes the file in a few hundredths of a second, so only few moments hit it. With slower storage it would be more | None is lost. The place before counts for about the first 0.1 seconds, then the new one |
+| The app is ended at nine moments from 0 to 0.5 seconds after Home, the owner's copy of Phantom Hourglass | Not repeated | It goes on each time |
+| The app is ended within three seconds after a game went on, without a crash | **The next start refuses the place** and says that it could not go on | The next start goes on |
+| The app crashes within these three seconds | The next start begins from the start of the game, with the same message | The app asks: Continue or Start over |
+| The folder of the states does not take the file | The next start begins from the start of the game | The app keeps it in its own storage, goes on from there and delivers it the next time |
+| Test builds with a slow folder of the states | Not tested | With 1.5 seconds more, all 55 checks of the parts `leave`, `timing`, `launcher`, `broken`, `crash` and `kill` passed. With 6.5 seconds more, a game that was opened again at once went on five times out of five |
+
+- Stopping a game takes as long as before, six runs each on this PC: 228 to 346 ms with the published build, 193 to 343 ms with this one and 243 to 334 ms with the folder that takes 1.5 seconds longer.
+- An update of the app while a game is open is not the reason. After three ways of doing that, from part 2 of Milestone 6 to update 2, Phantom Hourglass went on.
+- A place that the published build has cut off stays damaged. So the message can come up one more time after this update.
+
+### Trees and bushes in Phantom Hourglass
+
+A build with a recorder wrote down every polygon the game sends. It is not in the app.
+
+| Check | Result |
+| --- | --- |
+| Four walks, 840 pictures | With the game's own limits, trees, bushes and an animal came and went beside the LCD in three of them. With the moved limits nothing did, except where the game changes to another part of the island. The picture is black there |
+| Eight more places | The same |
+| 30 saved places | At most 1,015 of the 2,048 polygons of the DS. None was lost |
+| Pace in five places, 240 pictures each | The same as before. The game draws a new picture every two or three frames of the DS, also without Wide 3D |
+| Wide 3D switched off and on again in the running game | The game sends 694 to 701 polygons, then 635 to 637, then 695 to 699 |
+| Bushes cut with the sword, then a walk until they are out of the picture and back | They stay cut |
+| The first film with all its cuts, 110 pictures | Nothing at the sides that should not be there, apart from one thing that update 2 shows too: in the dream at the end, a thin stripe of sky stands at the far left and right |
+| A saved state | It holds the game's own numbers |
+
+### Both games again
+
+| Check | Result |
+| --- | --- |
+| Animal Crossing, 28 saved places beside update 2 | The same, apart from things that move |
+| Phantom Hourglass, 61 saved places beside update 2 | The LCD picture is the same, apart from things that move. The sides differ only where the game now sends more |
+| A log of every change at the sides, 92 saved places in both games | One change when a place is loaded, none after it, except for the bars of a film scene that slide in |
+| The same log during walks at eight places and through the first film | In 3,720 pictures of walks and 9,600 of the film, the bars of three film scenes slide in. Nothing else changes |
+
+### Older features
+
+| Check | Result |
+| --- | --- |
+| Gallery, Horizon, Isle, Prism and Road with 3D at 4× and widescreen off | Identical to update 2, pixel by pixel |
+| Panel Test | Only its running frame counter differs |
+| Crashes | None, apart from those that the test makes on purpose |
+
+### Not tested
+
+- Other islands, the Temple of the Ocean King and the sea in Phantom Hourglass. The sea has a way of drawing of its own, and its limits have not been looked for.
+- The European and the Japanese version. They have no line in the list, so they work as before.
+- A crash on Android 10 or older, where the app cannot tell it from being ended.
+
+### Thor verification
+
+Open. These are the checks to ask for, with the same numbers as in the package:
+
+1. Phantom Hourglass with Wide 3D: walk past trees and bushes, above all at the places where they vanished before.
+2. Leave a game with Home, with Stop, with sleep and by swiping the app away, and open it again, several times. It goes on each time.
+3. Does the game still run at full speed?
+4. On other islands, in the Temple of the Ocean King or out at sea: is anything missing at the sides?

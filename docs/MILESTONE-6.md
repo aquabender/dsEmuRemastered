@@ -1,6 +1,6 @@
 # Milestone 6 · One menu for everything
 
-**Status: steps 1 to 3 are done and published as a [pre-release](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m6-part-1-debug), and the owner confirmed them on their Thor. Step 4 is done, tested in the simulator and published as [part 2](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m6-part-2-debug), but not confirmed on a Thor yet. Steps 5 and 6 are open.** On 2026-12-26 the owner asked for the look and the features of [this video](https://www.youtube.com/watch?v=MwtOv53ZTH8), which introduces another DS emulator. It is the guide for this milestone and the ones after it.
+**Status: steps 1 to 3 are done and published as a [pre-release](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m6-part-1-debug), and the owner confirmed them on their Thor. Step 4 is done and published as [part 2](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m6-part-2-debug). The owner confirmed it on their Thor, except for one start that could not go on. The fix is tested in the simulator and not published yet. Steps 5 and 6 are open.** On 2026-12-26 the owner asked for the look and the features of [this video](https://www.youtube.com/watch?v=MwtOv53ZTH8), which introduces another DS emulator. It is the guide for this milestone and the ones after it.
 
 ## What the video shows
 
@@ -74,7 +74,7 @@ The order can change if the owner wants something sooner.
 - **What it is.** A save state of its own with a picture, `<game>.ml9` beside the other states.
 - **When it is saved.** When a game is stopped, and whenever the app leaves the screen: Home, sleep, another app or another game. After that Android can end the app at any time.
 - **Swiping the app away.** Android ends the app about a tenth of a second later, which is too soon. `SavingReceiver` keeps it alive until everything is saved. It needs no permission and no notification.
-- **If the app is ended while it saves.** The new state first goes to the app's own storage, which is fast, and replaces the old one there only when it is complete. From there it is copied to the folder of the states, which can be slow or full. Until it has arrived, the copy in the app's own storage counts. So there is always one whole state, the new one or the one before.
+- **If the app is ended while it saves.** The new state first goes to the app's own storage, which is fast, and replaces the old one there only when it is complete. From there it is copied to the folder of the states, which can be slow or full. The game closes without waiting for that. Until the state has arrived, the copy in the app's own storage counts. So there is always one whole state, the new one or the one before.
 - **The save file.** By itself the emulator core writes it one or two seconds after the game has saved. Now it is also written as soon as the app leaves the screen, before the state. The two always agree then.
 - **At the next start.** The app checks that the state is complete, has the right format and belongs to this ROM and this GBA slot. If not, the game starts from the beginning, and a short message says so.
 - **Another save file.** A state brings its own copy of the save memory along, and loading it replaces the save file. If the two differ, the app asks which one to use. It compares the content and not the date, so a copied or restored file is only a reason to ask if it has something else in it.
@@ -92,4 +92,4 @@ The order can change if the owner wants something sooner.
 | Nothing is cut off at 400 dp, on the simulated Thor panels and at 16:9 | Done. At 400 dp a long maker name is shortened, and pages scroll |
 | Old profiles load, and the older test scenes look the same as before | Done, ten pictures are identical |
 | A game goes on where it was left, however it was left, and no save is lost | Done in the simulator, see the [test report](TESTS.md#milestone-6-part-2--a-game-goes-on-where-it-was-left) |
-| The owner tries it on the Thor | Steps 1 to 3: [passed](TESTS.md#thor-verification-5). Step 4: open |
+| The owner tries it on the Thor | Steps 1 to 3: [passed](TESTS.md#thor-verification-5). Step 4: [passed except for one start](TESTS.md#thor-verification-6), and the fix is open |
