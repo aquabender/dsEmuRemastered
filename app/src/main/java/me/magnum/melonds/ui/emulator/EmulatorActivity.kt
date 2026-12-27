@@ -107,6 +107,7 @@ import me.magnum.melonds.ui.emulator.ui.PendingSubmissionsDialog
 import me.magnum.melonds.ui.layouteditor.model.LayoutTarget
 import me.magnum.melonds.ui.theme.MelonTheme
 import java.text.DateFormat
+import java.util.Date
 import javax.inject.Inject
 
 @AndroidEntryPoint
@@ -574,6 +575,10 @@ class EmulatorActivity : AppCompatActivity() {
                         is EmulatorState.SaveFileChanged -> {
                             showLoadingState()
                             showSaveFileChangedDialog(it)
+                        }
+                        is EmulatorState.CrashedLastTime -> {
+                            showLoadingState()
+                            showCrashedLastTimeDialog(it)
                         }
                         EmulatorState.Stopping -> { /* The last picture stays until the activity closes */ }
                         is EmulatorState.RunningRom,
@@ -1136,25 +1141,37 @@ class EmulatorActivity : AppCompatActivity() {
     }
 
     private fun showSaveFileChangedDialog(question: EmulatorState.SaveFileChanged) {
-        val format = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT)
-        val left = question.left?.let(format::format) ?: "?"
+        val left = describe(question.left)
         val message = if (question.saved == null) {
             getString(R.string.save_file_missing_message, left)
         } else {
-            getString(R.string.save_file_changed_message, left, format.format(question.saved))
+            getString(R.string.save_file_changed_message, left, describe(question.saved))
         }
-        activeOverlays.addActiveOverlay(EmulatorOverlay.SAVE_FILE_CHANGED_DIALOG)
+        askWhetherToContinue(R.string.save_file_changed, message, first = R.string.use_save_file to false,
+            second = R.string.continue_game to true, question.answer)
+    }
+
+    private fun showCrashedLastTimeDialog(question: EmulatorState.CrashedLastTime) {
+        val message = getString(R.string.crashed_last_time_message, describe(question.left))
+        askWhetherToContinue(R.string.crashed_last_time, message, first = R.string.continue_game to true,
+            second = R.string.start_over to false, question.answer)
+    }
+
+    private fun describe(date: Date?) = date?.let(DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT)::format) ?: "?"
+
+    /** A pad starts on [first], so that has to be the answer that replaces nothing. */
+    private fun askWhetherToContinue(title: Int, message: String, first: Pair<Int, Boolean>, second: Pair<Int, Boolean>, answer: (Boolean?) -> Unit) {
+        activeOverlays.addActiveOverlay(EmulatorOverlay.CONTINUE_DIALOG)
         AlertDialog.Builder(this)
-            .setTitle(R.string.save_file_changed)
+            .setTitle(title)
             .setMessage(message)
-            .setPositiveButton(R.string.use_save_file) { _, _ -> question.answer(false) }
-            .setNegativeButton(R.string.continue_game) { _, _ -> question.answer(true) }
-            .setOnCancelListener { question.answer(null) }
-            .setOnDismissListener { activeOverlays.removeActiveOverlay(EmulatorOverlay.SAVE_FILE_CHANGED_DIALOG) }
+            .setPositiveButton(first.first) { _, _ -> answer(first.second) }
+            .setNegativeButton(second.first) { _, _ -> answer(second.second) }
+            .setOnCancelListener { answer(null) }
+            .setOnDismissListener { activeOverlays.removeActiveOverlay(EmulatorOverlay.CONTINUE_DIALOG) }
             .show()
             .apply { setCanceledOnTouchOutside(false) }
             .getButton(AlertDialog.BUTTON_POSITIVE).apply {
-                // A pad starts on the answer that replaces nothing.
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) isFocusedByDefault = true
                 requestFocus()
             }

@@ -1,7 +1,10 @@
 package me.magnum.melonds.impl
 
+import android.content.Context
 import android.graphics.Bitmap
 import android.net.Uri
+import android.os.ParcelFileDescriptor.AutoCloseOutputStream
+import androidx.core.net.toUri
 import androidx.documentfile.provider.DocumentFile
 import me.magnum.melonds.common.uridelegates.UriHandler
 import me.magnum.melonds.domain.model.rom.Rom
@@ -10,9 +13,13 @@ import me.magnum.melonds.domain.repositories.SaveStatesRepository
 import me.magnum.melonds.domain.repositories.SettingsRepository
 import me.magnum.melonds.extensions.nameWithoutExtension
 import me.magnum.melonds.ui.emulator.exceptions.SaveSlotLoadException
+import java.io.File
+import java.io.IOException
+import java.io.RandomAccessFile
 import java.util.*
 
 class FileSystemSaveStatesRepository(
+    private val context: Context,
     private val settingsRepository: SettingsRepository,
     private val saveStateScreenshotProvider: SaveStateScreenshotProvider,
     private val uriHandler: UriHandler
@@ -35,6 +42,9 @@ class FileSystemSaveStatesRepository(
                 saveStateSlots[slotNumber] = slot.copy(screenshot = screenshotUri)
             }
         }
+        if (getWaitingState(rom, SaveStateSlot.LEFT_OFF_SLOT) != null) {
+            saveStateSlots[SaveStateSlot.LEFT_OFF_SLOT] = getRomLeftOffSlot(rom)
+        }
 
         return saveStateSlots.toList()
     }
@@ -44,17 +54,21 @@ class FileSystemSaveStatesRepository(
     override fun getRomLeftOffSlot(rom: Rom) = getRomSlot(rom, SaveStateSlot.LEFT_OFF_SLOT)
 
     private fun getRomSlot(rom: Rom, number: Int): SaveStateSlot {
-        val document = getRomSaveStateDocument(rom, number)
-        val slot = SaveStateSlot(number, document != null, document?.let { Date(it.lastModified()) }, null)
+        val date = getWaitingState(rom, number)?.lastModified() ?: getRomSaveStateDocument(rom, number)?.lastModified()
+        val slot = SaveStateSlot(number, date != null, date?.let(::Date), null)
         val screenshotUri = saveStateScreenshotProvider.getRomSaveStateScreenshotUri(rom, slot)
         return slot.copy(screenshot = screenshotUri)
     }
 
     override fun getRomSaveStateUri(rom: Rom, saveState: SaveStateSlot): Uri {
+        return getWaitingState(rom, saveState.slot)?.toUri() ?: getRomSaveStateFolderUri(rom, saveState.slot)
+    }
+
+    private fun getRomSaveStateFolderUri(rom: Rom, slot: Int): Uri {
         val saveStateDirectoryDocument = getSaveStateDirectoryDocument(rom) ?: throw SaveSlotLoadException("Could not create parent directory document")
 
         val romFileName = getRomFileNameWithoutExtension(rom) ?: throw SaveSlotLoadException("Could not determine ROM file name")
-        val saveStateName = "$romFileName.ml${saveState.slot}"
+        val saveStateName = "$romFileName.ml$slot"
         val saveStateFile = saveStateDirectoryDocument.findFile(saveStateName)
 
         val uri = if (saveStateFile != null) {
@@ -64,6 +78,43 @@ class FileSystemSaveStatesRepository(
         }
 
         return uri
+    }
+
+    // The user chooses the folder of the states. It can be slow, and a file there is cut off while it is being replaced.
+    // So the state where a game was left is first written to the app's own storage. It waits there until it is complete
+    // in the folder, and as long as it does, it is the one that counts.
+
+    private val waitingStates = File(context.noBackupFilesDir, "left_off")
+
+    private fun getWaitingFile(rom: Rom) = File(waitingStates, "${rom.uri.hashCode()}.state")
+
+    private fun getWaitingState(rom: Rom, slot: Int) = getWaitingFile(rom).takeIf { slot == SaveStateSlot.LEFT_OFF_SLOT && it.isFile }
+
+    override suspend fun saveRomLeftOffState(rom: Rom, save: suspend (Uri) -> Boolean): Boolean {
+        val unfinished = File(waitingStates, "unfinished")
+        val state = getWaitingFile(rom)
+        try {
+            waitingStates.mkdirs()
+            if (!save(unfinished.toUri())) return false
+            RandomAccessFile(unfinished, "rw").use { it.fd.sync() }
+            if (!unfinished.renameTo(state)) return false
+        } catch (_: IOException) {
+            return false
+        } finally {
+            unfinished.delete()
+        }
+
+        try {
+            val target = context.contentResolver.openFileDescriptor(getRomSaveStateFolderUri(rom, SaveStateSlot.LEFT_OFF_SLOT), "wt")
+            AutoCloseOutputStream(target).use { output ->
+                state.inputStream().use { it.copyTo(output, 1 shl 20) }
+                output.fd.sync()
+            }
+            state.delete()
+        } catch (_: Exception) {
+            // The folder is full or gone. The state can wait.
+        }
+        return true
     }
 
     override fun setRomSaveStateScreenshot(rom: Rom, saveState: SaveStateSlot, screenshot: Bitmap) {
@@ -78,6 +129,7 @@ class FileSystemSaveStatesRepository(
         if (!saveState.exists) {
             return
         }
+        getWaitingState(rom, saveState.slot)?.delete()
 
         val saveStateDirectoryDocument = getSaveStateDirectoryDocument(rom) ?: throw SaveSlotLoadException("Could not create parent directory document")
         val romFileName = getRomFileNameWithoutExtension(rom) ?: throw SaveSlotLoadException("Could not determine ROM file name")

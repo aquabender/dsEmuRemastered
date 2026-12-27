@@ -94,8 +94,8 @@ object MelonModule {
 
     @Provides
     @Singleton
-    fun provideSaveStatesRepository(settingsRepository: SettingsRepository, saveStateScreenshotProvider: SaveStateScreenshotProvider, uriHandler: UriHandler): SaveStatesRepository {
-        return FileSystemSaveStatesRepository(settingsRepository, saveStateScreenshotProvider, uriHandler)
+    fun provideSaveStatesRepository(@ApplicationContext context: Context, settingsRepository: SettingsRepository, saveStateScreenshotProvider: SaveStateScreenshotProvider, uriHandler: UriHandler): SaveStatesRepository {
+        return FileSystemSaveStatesRepository(context, settingsRepository, saveStateScreenshotProvider, uriHandler)
     }
 
     @Provides

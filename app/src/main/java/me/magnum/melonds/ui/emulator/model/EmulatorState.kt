@@ -15,6 +15,9 @@ sealed class EmulatorState {
      * [answer] takes whether to continue, which replaces the save file. Null leaves everything as it is and closes the game.
      */
     data class SaveFileChanged(val left: Date?, val saved: Date?, val answer: (Boolean?) -> Unit) : EmulatorState()
+
+    /** The app crashed the last time when it went on where the game was left at [left]. [answer] is the same as above. */
+    data class CrashedLastTime(val left: Date?, val answer: (Boolean?) -> Unit) : EmulatorState()
     data class ValidatingFirmware(val consoleType: ConsoleType) : EmulatorState()
     data object LoadingFirmware : EmulatorState()
     data class RunningRom(val rom: Rom) : EmulatorState()

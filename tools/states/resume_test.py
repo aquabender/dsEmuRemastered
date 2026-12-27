@@ -1,6 +1,7 @@
 """Leaves a game in every way there is and checks how it goes on at the next start.
 
-Usage: python -B tools/states/resume_test.py <adb serial of a simulator> [--beside] [leave] [save] [write] [broken] [timing] [launcher]
+Usage: python -B tools/states/resume_test.py <adb serial of a simulator> [--beside] [leave] [save] [write] [broken] [crash] [kill]
+       [timing] [launcher]
 Needs ANDROID_HOME, the debug app and one display of 1920x1080 (adb shell wm size 1920x1080).
 It plays three scenes, which `python tools/panel-test/build.py` builds with --gallery, --isle and --off. It replaces their
 states and save files, so it refuses to run on a real device.
@@ -15,7 +16,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'tools/menu'))
 import menu_test
-from menu_test import A, APP, B, DOWN, FOLDER, L3, RIGHT, SAVES, Capture, Screen, adb, check, gamepad, has_sound, press, setting, shell, until
+from menu_test import A, APP, B, DOWN, FOLDER, L3, RIGHT, SAVES, Capture, Screen, adb, check, gamepad, has_sound, press, shell, until
 
 BESIDE = '--beside' in sys.argv
 if BESIDE:
@@ -28,6 +29,8 @@ ACTIVITY = f'{APP}/me.magnum.melonds.ui.emulator.EmulatorActivity'
 HOME, OVERVIEW, SLEEP, WAKE, PALETTE, DS_X = 3, 187, 223, 224, 99, 100
 BANNERS = {'teal': (20, 93, 101), 'crimson': (150, 28, 44), 'gold': (207, 150, 36)}  # in the order of the palette button
 ISLE = (8, 24, 56)
+# A real pad, because Android's dialogs ignore the key events of `input`. The first press only shows where the cursor is.
+PAD_A, PAD_LEFT = [(1, 304, 1), .06, (1, 304, 0), .4], [(3, 16, -1), .06, (3, 16, 0), .4]
 
 
 def scene():
@@ -59,8 +62,24 @@ def start(game='Gallery', options='-W', before='', after=''):
 
 
 def close():
-    """Ends the app at once, like a crash or Android's own cleaning up. It gets no chance to save anything."""
+    """Ends the app at once, like Android's own cleaning up. It gets no chance to save anything."""
     shell(f'am force-stop {APP}')
+
+
+def break_down():
+    """Makes the app crash. The core handles wrong addresses itself, so this is what abort() does."""
+    shell(f'run-as {APP} kill -ABRT $(pidof {APP})')
+    until(lambda: not shell(f'pidof {APP} || true'))
+
+
+def watched():
+    """Whether the app has noted that a game is about to go on. It does that until the game runs."""
+    return 'name="rom"' in shell(f'run-as {APP} cat shared_prefs/crash_watch.xml 2>/dev/null || true')
+
+
+def waiting():
+    """The places that have not arrived in the folder of the states."""
+    return shell(f'run-as {APP} ls no_backup/left_off 2>/dev/null || true').splitlines()
 
 
 def fresh():
@@ -68,7 +87,7 @@ def fresh():
     shell('rm -f ' + ' '.join(f'{SAVES}/{game}.{kind}' for game in GAMES for kind in ('ml?', 'sav')))
     prefer('use_rom_dir', f'<boolean name="use_rom_dir" value="{str(BESIDE).lower()}" />')
     switch(True)
-    prefer('continuing_rom')
+    shell(f'run-as {APP} rm -rf no_backup/left_off shared_prefs/crash_watch.xml')
 
 
 def prefer(name, line=''):
@@ -129,7 +148,7 @@ def leave():
     start()
     check('a game without a place starts from the beginning', shows('teal'))
     palette()
-    check('Stop saves the place', shows('crimson') and stop() and place())
+    check('Stop saves the place', shows('crimson') and stop() and place() and not waiting())
     start()
     check('and the next start goes on from there', shows('crimson'))
 
@@ -154,8 +173,11 @@ def leave():
     shell(f'rm {PLACE}')
     pictures('-delete')
     press(OVERVIEW, wait=1)
-    shell('input swipe 960 600 960 0 120')
-    gone = until(lambda: not shell(f'pidof {APP} || true'))
+    for _ in range(3):  # A swipe can miss while the overview is still opening. Then the game just goes on.
+        shell('input swipe 960 600 960 0 120')
+        gone = until(lambda: not shell(f'pidof {APP} || true'), 4)
+        if gone:
+            break
     check('swiping the app away in the overview saves the place', gone and place() and pictures())
     press(HOME)
     start()
@@ -242,13 +264,12 @@ def write():
     write_save('')
     start()
     check('an empty save file is a reason to ask, too', until(lambda: Screen().has('missing or empty')))
-    button, left = [(1, 304, 1), .06, (1, 304, 0), .4], [(3, 16, -1), .06, (3, 16, 0), .4]
-    gamepad(*button, *button)
+    gamepad(*PAD_A, *PAD_A)
     check('a pad that only presses A replaces nothing', shows('teal') and save() == b'', scene(), save())
     close()
     start()
     until(lambda: Screen().has('missing or empty'))
-    gamepad(*left, *left, *button)
+    gamepad(*PAD_LEFT, *PAD_LEFT, *PAD_A)
     check('a pad can continue, too', shows('crimson') and until(lambda: save() == 'B'), scene(), save())
 
 
@@ -282,18 +303,15 @@ def broken():
     check('a state of another game: the game starts from the beginning', shows('teal'))
     close()
 
-    shell(f'cp {SAVES}/good.state {PLACE}')
+    shell(f'rm {PLACE}; mkdir {PLACE}; cp {SAVES}/good.state {PLACE}/')  # a folder in the way
     start()
-    until(lambda: setting('continuing_rom'), 4)
-    close()
-    check('an app that ends right after the start leaves a mark', setting('continuing_rom'))
+    shows('teal')
+    palette()
+    check('a folder that does not take the place: Stop works', shows('crimson') and stop() and waiting())
     start()
-    check('then the next start does without the place', shows('teal'))
-    check('and takes the mark away', until(lambda: not setting('continuing_rom')))
-    close()
-    start()
-    check('the one after that tries it again', shows('crimson'))
-    check('and takes the mark away once the game runs', until(lambda: not setting('continuing_rom')))
+    check('and the game goes on all the same', shows('crimson'))
+    shell(f'rm -r {PLACE}')
+    check('the next place arrives there', stop() and until(place) and not waiting())
     close()
 
     switch(False)
@@ -308,6 +326,82 @@ def broken():
     close()
     switch(True)
     shell(f'rm {SAVES}/good.state')
+
+
+def crash():
+    fresh()
+    start()
+    shows('teal')
+    palette()
+    stop()
+    before = place()
+
+    def right_after_the_start(happens):
+        start()
+        noted = until(watched, 4)
+        happens()
+        return noted
+    ended = right_after_the_start(close)
+    start()
+    check('an app that is ended right after the start is no reason to ask', ended and shows('crimson'))
+    check('the note is gone once the game runs', until(lambda: not watched()))
+    close()
+
+    def asks():
+        return until(lambda: Screen().has('The app crashed the last time', 'CONTINUE', 'START OVER'))
+    crashed = right_after_the_start(break_down)
+    start()
+    check('a crash right after the start is one', crashed and asks())
+    press(4)
+    check('Back leaves everything as it is', until(lambda: not running()) and place() == before)
+    start()
+    check('so the next start asks again', asks())
+    gamepad(*PAD_A, *PAD_A)
+    check('a pad starts on Continue, and the game goes on', shows('crimson') and until(lambda: not watched()))
+    palette()
+    check('and it is not frozen', shows('gold'))
+    close()
+    right_after_the_start(break_down)
+    start()
+    asks()
+    Screen().tap('START OVER')
+    check('Start over starts from the beginning', shows('teal') and not watched())
+    palette()
+    check('and the place from then on counts', stop() and place() != before)
+    start()
+    check('without another question', shows('crimson'))
+    shell('logcat -c')  # both crashes are part of the test
+
+
+def kill():
+    """Ends the app hard at many moments while it saves. Neither the new place nor the one before may be lost."""
+    fresh()
+    start()
+    shows('teal')
+    palette()
+    stop()
+    start()
+    now, new, moments = 'crimson', [], (0, .04, .08, .1, .12, .14, .16, .18, .2, .24, .3, .6)
+    for moment in moments:
+        if not shows(now):
+            break
+        other = 'gold' if now == 'crimson' else 'crimson'
+        for _ in range(1 if other == 'gold' else 2):  # past teal, which would look like a start from the beginning
+            palette()
+        if not shows(other):
+            break
+        shell(f'input keyevent {HOME}; sleep {moment}; am force-stop {APP}')
+        rest = waiting()
+        start()
+        until(lambda: scene() in BANNERS)
+        found = scene()
+        if found == 'teal':
+            break
+        print(f'      {moment:.2f} s after Home: the {"new" if found == other else "old"} place', *rest)
+        new.append(found == other)
+        now = found
+    check('no place is lost, whenever the app is ended', len(new) == len(moments), new)
+    check('and after a moment it is the new one', new[-2:] == [True, True], new)
 
 
 def timing():
@@ -402,7 +496,8 @@ def main():
         adb('push', str(ROOT / f'tools/panel-test/{game}.nds'), f'{FOLDER}/{game}.nds')
     shell(f"am force-stop {APP}; run-as {APP} sh -c 'echo \"<map></map>\" > shared_prefs/game_profiles.xml'")
     menu_test.write('thor_dual', '<boolean name="enabled" value="true" /><boolean name="oled" value="false" />')
-    parts = {'leave': leave, 'save': save_file, 'write': write, 'broken': broken, 'timing': timing, 'launcher': launcher}
+    parts = {'leave': leave, 'save': save_file, 'write': write, 'broken': broken, 'crash': crash, 'kill': kill, 'timing': timing,
+             'launcher': launcher}
     try:
         for name in sys.argv[2:] or parts:
             shell('logcat -c')

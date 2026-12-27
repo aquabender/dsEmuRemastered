@@ -17,12 +17,6 @@ interface SettingsRepository {
     fun getFastForwardSpeedMultiplier(): Float
     fun isRewindEnabled(): Boolean
     fun isContinueWhereLeftOffEnabled(): Boolean
-
-    /**
-     * The game that is going on from its last place right now. It stays here if the app does not survive that,
-     * so that the next start can do without. Otherwise such a game could never be opened again.
-     */
-    var continuingRom: Uri?
     fun isSustainedPerformanceModeEnabled(): Boolean
 
     fun getRomSearchDirectories(): Array<Uri>

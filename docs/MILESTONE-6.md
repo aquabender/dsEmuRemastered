@@ -74,10 +74,11 @@ The order can change if the owner wants something sooner.
 - **What it is.** A save state of its own with a picture, `<game>.ml9` beside the other states.
 - **When it is saved.** When a game is stopped, and whenever the app leaves the screen: Home, sleep, another app or another game. After that Android can end the app at any time.
 - **Swiping the app away.** Android ends the app about a tenth of a second later, which is too soon. `SavingReceiver` keeps it alive until everything is saved. It needs no permission and no notification.
+- **If the app is ended while it saves.** The new state first goes to the app's own storage, which is fast, and replaces the old one there only when it is complete. From there it is copied to the folder of the states, which can be slow or full. Until it has arrived, the copy in the app's own storage counts. So there is always one whole state, the new one or the one before.
 - **The save file.** By itself the emulator core writes it one or two seconds after the game has saved. Now it is also written as soon as the app leaves the screen, before the state. The two always agree then.
 - **At the next start.** The app checks that the state is complete, has the right format and belongs to this ROM and this GBA slot. If not, the game starts from the beginning, and a short message says so.
 - **Another save file.** A state brings its own copy of the save memory along, and loading it replaces the save file. If the two differ, the app asks which one to use. It compares the content and not the date, so a copied or restored file is only a reason to ask if it has something else in it.
-- **A safeguard.** If the app ends within three seconds after going on, the next start does without the state. So a broken one cannot lock anybody out of a game.
+- **After a crash.** If the app crashes within three seconds after going on, the state can be the reason. So the next start asks whether to try it again or to start over, and nobody is locked out of a game. From Android 11 on the system tells the app how it ended the last time. Swiping it away or Android's own cleaning up is no crash, and the game simply goes on. Older versions cannot tell the difference, so there the app asks in both cases.
 - **A game that switches the DS off** starts from the beginning the next time.
 - **Not in hardcore mode,** which allows no states. **Not in DSi mode,** because a state does not hold the internal storage of a DSi.
 

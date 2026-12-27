@@ -10,6 +10,12 @@ interface SaveStatesRepository {
     fun getRomQuickSaveStateSlot(rom: Rom): SaveStateSlot
     fun getRomLeftOffSlot(rom: Rom): SaveStateSlot
     fun getRomSaveStateUri(rom: Rom, saveState: SaveStateSlot): Uri
+
+    /**
+     * Replaces the state where the game was left. [save] writes the new one to a file. The old one stays until that is
+     * complete, because Android can end the app at any time. If this returns false, the old one is still there.
+     */
+    suspend fun saveRomLeftOffState(rom: Rom, save: suspend (Uri) -> Boolean): Boolean
     fun setRomSaveStateScreenshot(rom: Rom, saveState: SaveStateSlot, screenshot: Bitmap)
     fun deleteRomSaveStateScreenshot(rom: Rom, saveState: SaveStateSlot)
     fun deleteRomSaveState(rom: Rom, saveState: SaveStateSlot)

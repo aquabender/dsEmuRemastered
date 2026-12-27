@@ -79,6 +79,7 @@ import me.magnum.melonds.domain.repositories.SettingsRepository
 import me.magnum.melonds.domain.services.EmulatorManager
 import me.magnum.melonds.impl.emulator.EmulatorSession
 import me.magnum.melonds.impl.layout.UILayoutProvider
+import me.magnum.melonds.impl.system.CrashWatch
 import me.magnum.melonds.ui.emulator.component.RetroAchievementsSubmissionHandler
 import me.magnum.melonds.ui.emulator.exceptions.SaveSlotLoadException
 import me.magnum.melonds.ui.emulator.model.EmulatorState
@@ -118,6 +119,7 @@ class EmulatorViewModel @Inject constructor(
     private val layoutsRepository: LayoutsRepository,
     private val backgroundsRepository: BackgroundRepository,
     private val saveStatesRepository: SaveStatesRepository,
+    private val crashWatch: CrashWatch,
     private val screenshotFrameBufferProvider: ScreenshotFrameBufferProvider,
     private val uiLayoutProvider: UILayoutProvider,
     private val emulatorManager: EmulatorManager,
@@ -274,6 +276,8 @@ class EmulatorViewModel @Inject constructor(
         if (_emulatorState.value == EmulatorState.Stopping) return@withLock
         launched?.takeIf { it !== this }?.endGame()
         launched = this
+        // An activity that is already closed may have left a state on its way to a slow folder.
+        waitForSaving()
         launch()
     }
 
@@ -342,14 +346,19 @@ class EmulatorViewModel @Inject constructor(
             return true
         }
 
-        val survived = settingsRepository.continuingRom != rom.uri
-        val fit = if (survived) emulatorManager.compareState(place.state) else MelonEmulator.StateFit.NONE
-        val continues = when (fit) {
-            MelonEmulator.StateFit.NONE -> false
-            MelonEmulator.StateFit.SAME_SAVE -> true
-            MelonEmulator.StateFit.OTHER_SAVE -> mayReplaceSaveFile(rom, place) ?: return false
+        val fit = emulatorManager.compareState(place.state)
+        val crashed = onDisk { crashWatch.hasCrashed(rom) } == true
+        val continues = when {
+            fit == MelonEmulator.StateFit.NONE -> false
+            crashed && !(ask { EmulatorState.CrashedLastTime(place.date, it) } ?: return false) -> false
+            fit == MelonEmulator.StateFit.SAME_SAVE -> true
+            else -> {
+                // A state brings its own copy of the save file along, and this is another one.
+                val saved = emulatorManager.getSaveFileDate(rom)
+                ask { EmulatorState.SaveFileChanged(place.date, saved, it) } ?: return false
+            }
         }
-        onDisk { settingsRepository.continuingRom = if (continues) rom.uri else null }
+        onDisk { if (continues) crashWatch.begin(rom) else crashWatch.end() }
         followScreen()
         val started = emulatorManager.startRom(if (continues) place.state else null)
 
@@ -360,16 +369,15 @@ class EmulatorViewModel @Inject constructor(
         }
         if (continues) sessionCoroutineScope.launch {
             delay(3.seconds)
-            onDisk { settingsRepository.continuingRom = null }
+            onDisk { crashWatch.end() }
         }
         return true
     }
 
-    /** A state brings its own copy of the save file along. If that is another one, the user has to choose. Null is neither. */
-    private suspend fun mayReplaceSaveFile(rom: Rom, place: Place): Boolean? {
+    /** Waits for the user's answer to [question], whether to go on where the game was left. Null is neither. */
+    private suspend fun ask(question: ((Boolean?) -> Unit) -> EmulatorState): Boolean? {
         val answer = CompletableDeferred<Boolean?>()
-        val saved = emulatorManager.getSaveFileDate(rom)
-        _emulatorState.value = EmulatorState.SaveFileChanged(place.date, saved) { answer.complete(it) }
+        _emulatorState.value = question { answer.complete(it) }
         return answer.await().also { _emulatorState.value = EmulatorState.LoadingRom }
     }
 
@@ -402,19 +410,16 @@ class EmulatorViewModel @Inject constructor(
     }
 
     private suspend fun savePlace(rom: Rom, picture: Bitmap?) {
-        val slot = SaveStateSlot(SaveStateSlot.LEFT_OFF_SLOT, true, null, null)
-        val saved = onDisk { emulatorManager.saveState(saveStatesRepository.getRomSaveStateUri(rom, slot)) }
-        if (saved == true) {
-            onDisk {
-                settingsRepository.continuingRom = null
+        val saved = onDisk { saveStatesRepository.saveRomLeftOffState(rom, emulatorManager::saveState) }
+        onDisk {
+            crashWatch.end()
+            if (saved == true) {
+                val slot = SaveStateSlot(SaveStateSlot.LEFT_OFF_SLOT, true, null, null)
                 saveStatesRepository.deleteRomSaveStateScreenshot(rom, slot)
                 if (picture != null) saveStatesRepository.setRomSaveStateScreenshot(rom, slot, picture)
             }
-        } else {
-            // Half a state is of no use.
-            onDisk { saveStatesRepository.deleteRomSaveState(rom, slot) }
-            _toastEvent.tryEmit(ToastEvent.StateSaveFailed)
         }
+        if (saved != true) _toastEvent.tryEmit(ToastEvent.StateSaveFailed)
     }
 
     private fun forgetPlace(rom: Rom) {
