@@ -628,7 +628,7 @@ Open. These are the checks to ask for:
 
 ## Milestone 5, update 2 · Animal Crossing
 
-App code [7948412d](https://github.com/aquabender/dsEmuRemastered/commit/7948412d). The owner asked for tests of Wide 3D with more games that have no patch, and supplied their own copy of Animal Crossing: Wild World, USA version, code ADME, revision 1, header checksum 5744. The game, its saves and states and all pictures from it stay outside of the repository. APK SHA-256 `7ea8711026d064712093105139a6e3fa8b959e57bcc1f222585188a4ca4245ff`, same signer as before. **This build is not published, and everything here comes from the simulator. There is no report from a Thor.** [Milestone 5](MILESTONE-5.md#update-2) lists the four faults and the fixes.
+App code [7948412d](https://github.com/aquabender/dsEmuRemastered/commit/7948412d). The owner asked for tests of Wide 3D with more games that have no patch, and supplied their own copy of Animal Crossing: Wild World, USA version, code ADME, revision 1, header checksum 5744. The game, its saves and states and all pictures from it stay outside of the repository. APK SHA-256 `7ea8711026d064712093105139a6e3fa8b959e57bcc1f222585188a4ca4245ff`, same signer as before. All three files in the [published pre-release](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m5-update-2-debug) were read back from the public links, and their hashes match. **Everything here comes from the simulator. There is no report from a Thor.** [Milestone 5](MILESTONE-5.md#update-2) lists the four faults and the fixes.
 
 ### Automated checks
 
@@ -708,13 +708,24 @@ All runs held 60 frames per second, and the update is not slower. Earlier runs o
 
 ### Thor verification
 
-Open. The build is not published yet. These are the checks to ask for:
+Open. The build was published on 2026-12-27. The owner has this list, and the release notes have it with the same numbers. Checks 8 to 11 are still open from [part 2 of Milestone 6](#milestone-6-part-2--a-game-goes-on-where-it-was-left).
 
-1. The update installs over the previous build, and saves, states and settings are still there.
-2. Animal Crossing with **Display → Widescreen → Wide 3D** and the touch picture on the upper screen, which **R3** does. The world goes on at both sides, and nothing is cut at the old border.
-3. Go through a door. The circle closes and opens over the whole width in its shape.
-4. Open the map and the pockets. The sides turn black at once, without a flash.
-5. Turn the camera in the player's house. No bright stripes are on the walls.
-6. Phantom Hourglass: Link's shadow is always there, and doors look like in step 3.
-7. Does the game run at full speed at the 3D resolution the owner likes?
-8. Places that were not seen here, like the houses of the neighbors, walks in the rain and fishing. If something is wrong, a photo and the place help.
+Animal Crossing, with **Display → Widescreen → Wide 3D** and the touch picture on the upper screen, which **R3** does:
+
+1. Walk through the town. The world goes on at both sides. Nothing is cut at the old border, and nothing flickers there.
+2. Go through doors. The circle closes and opens over the whole width.
+3. Open the map and the pockets. The sides turn black without a flash.
+4. Tap the yellow camera button in the player's house and turn the room. There are no bright stripes on the walls.
+5. Places that were not seen here: the houses of the neighbors, walks in the rain and fishing.
+
+Phantom Hourglass:
+
+6. Link always has his shadow. Doors and film scenes do not flicker.
+
+Any game:
+
+7. Does it run at full speed at the 3D resolution the owner likes?
+8. Press **L3**, then **Stop**, and open the game again. Is it at the same spot, with sound?
+9. The same with Home, with sleep, and by swiping the app away.
+10. Save inside a game and swipe the app away right after that. The next start should ask nothing, and the save should be there.
+11. Does **Reset** in the Games tab start the game from the beginning?

@@ -1,6 +1,6 @@
 # Milestone 5 · Widescreen without a patch
 
-**Status: approved by the owner on 2026-12-25, built, tested in the simulator and published. On 2026-12-26 the owner reported wrong sides in Phantom Hourglass on their Thor. [Update 1](#update-1) fixes them. It was published the same day as a [pre-release](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m5-update-1-debug) and the owner confirmed the fixes on their Thor, on land. [Update 2](#update-2) fixes what showed up with Animal Crossing: Wild World on 2026-12-27. It is tested in the simulator only and not published.** The results are in the test reports of the [first version](TESTS.md#milestone-5--widescreen-without-a-patch), of [update 1](TESTS.md#milestone-5-update-1--phantom-hourglass) and of [update 2](TESTS.md#milestone-5-update-2--animal-crossing).
+**Status: approved by the owner on 2026-12-25, built, tested in the simulator and published. On 2026-12-26 the owner reported wrong sides in Phantom Hourglass on their Thor. [Update 1](#update-1) fixes them. It was published the same day as a [pre-release](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m5-update-1-debug) and the owner confirmed the fixes on their Thor, on land. [Update 2](#update-2) fixes what showed up with Animal Crossing: Wild World on 2026-12-27. It was published the same day as a [pre-release](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m5-update-2-debug). It is tested in the simulator only, and there is no report from a Thor yet.** The results are in the test reports of the [first version](TESTS.md#milestone-5--widescreen-without-a-patch), of [update 1](TESTS.md#milestone-5-update-1--phantom-hourglass) and of [update 2](TESTS.md#milestone-5-update-2--animal-crossing).
 
 The goal is a wider 3D view in games that have no widescreen patch, on the touch LCD as well as on the upper one. The owner asked for it with The Legend of Zelda: Phantom Hourglass, which shows its 3D world on the touch LCD.
 
@@ -78,6 +78,8 @@ The owner asked for tests with more games that have no patch, and supplied their
 ![Prism Isle in the published build and with update 2](avd/isle-sides-2.jpg)
 
 The last fault is older than this project. It is in the core of melonDS too.
+
+None of the fixes is made for one game. They go by what a game draws, and the app does not ask which game is running. Other games can still show faults of their own, because only these two have been tried.
 
 ## Limits to expect
 

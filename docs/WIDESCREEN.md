@@ -18,7 +18,7 @@ Twinleaf DS can show more of a game's 3D world on the left and right of a 16:9 s
 | Game | Result |
 | --- | --- |
 | The Legend of Zelda: Phantom Hourglass (USA), Wide 3D | The first version had wrong sides on land. The owner of this project reported it from a Thor. [Update 1](MILESTONE-5.md#update-1) fixes the faults that showed up in the simulator between the start of the game and the mountain cave. The owner has confirmed the fixes on a Thor, on land. The Temple of the Ocean King, other islands and the sea have not been reported |
-| Animal Crossing: Wild World (USA, Rev 1), Wide 3D | Tested in the simulator only, with the owner's own copy: the town at night and by day, the beach, the town hall, the museum, two shops and the player's house. Four faults showed up, and [update 2](MILESTONE-5.md#update-2) fixes them. Update 2 is not published yet. Nobody has reported this game from a Thor |
+| Animal Crossing: Wild World (USA, Rev 1), Wide 3D | Tested in the simulator only, with the owner's own copy: the town at night and by day, the beach, the town hall, the museum, two shops and the player's house. Four faults showed up, and [update 2](MILESTONE-5.md#update-2) fixes them. Nobody has reported this game from a Thor yet |
 | All others | Not tested |
 
 The patches come from [TWiLight Menu++](https://github.com/DS-Homebrew/TWiLightMenu), where their authors made them for the 16:10 screen of the 3DS. The project's own scenes for both ways are Prism Isle and Prism Road.

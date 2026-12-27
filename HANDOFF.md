@@ -9,7 +9,7 @@ The owner asked for tests of Wide 3D with more games that have no patch, and sup
 - **In a black scene the smallest thing opens the sides,** so nothing is cut at the old border in dark rooms.
 - **A surface that is drawn a second time at the same depth is complete.** The OpenGL renderer now allows the same difference in depth as the DS. This also brings back shadows in Phantom Hourglass, with widescreen on and off.
 
-This is tested in the simulator only and **not published**. The newest release is [part 2 of Milestone 6](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m6-part-2-debug), where a game goes on where it was left. It has no report from the Thor yet either. The menu with tabs from part 1 and update 1 of Milestone 5 are confirmed on the owner's Thor.
+This is tested in the simulator only. The owner approved it, and it was published on 2026-12-27 as [twinleaf-m5-update-2-debug](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m5-update-2-debug), the newest release. There is no report from the Thor on it yet, and none on [part 2 of Milestone 6](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m6-part-2-debug), where a game goes on where it was left. The menu with tabs from part 1 and update 1 of Milestone 5 are confirmed on the owner's Thor.
 
 The owner wants the look and the features of a [video](https://www.youtube.com/watch?v=MwtOv53ZTH8) about another DS emulator. [docs/MILESTONE-6.md](docs/MILESTONE-6.md) has the plan.
 
@@ -17,27 +17,27 @@ The owner wants the look and the features of a [video](https://www.youtube.com/w
 
 The app code is at 7948412d on `thor-dual-screen`. Later commits only change documents.
 
-Changed since the last release, which is built from 65cf159e:
+Changed in this release. The one before is built from 65cf159e:
 
 - **C++:** in `app/src/main/cpp/renderer/`: `SideLines.cpp` and `SideLines.h` (what a line of the LCD says about the space beside it, `EndCircle`, `SideSwitch`), `SideCompositor.cpp` (uses it), `WideView.cpp` and `WideView.h` (whether a scene has a color where the game draws nothing), `GPU3D_OpenGL.cpp` (`WithMargin`).
 - **CMake:** `app/CMakeLists.txt` adds a line to the copy of the core's `GPU2D_Soft.cpp`. It marks where a window hides the 3D layer.
 - **Kotlin, JNI, Gradle, shaders and resources:** no change.
 - **Tests:** `tools/panel-test/isle.c` and its README, `tools/widescreen/scene_test.py`, `tools/widescreen/wideview_test.cpp`.
 
-Going on where a game was left, in the last release:
+Going on where a game was left, in the release before:
 
 - **C++ and JNI:** `app/src/main/cpp/StateFit.cpp` and `StateFit.h` compare a state with the loaded game. `MelonDSAndroidJNI.cpp` starts a game from a state, writes the save files at once and guards the shutdown. `EmulatorMessageQueueJNI.cpp` sends each message in one piece.
 - **Kotlin:** `ui/emulator/EmulatorViewModel.kt` (`startRom`, `save`, `endGame`, `launchAlone`), `EmulatorActivity.kt`, `EmulatorMenu.kt`, `SavingReceiver.kt`, `impl/FileSystemSaveStatesRepository.kt`, `impl/emulator/AndroidEmulatorManager.kt`, `impl/emulator/EmulatorMessageQueue.kt`, `impl/emulator/SramProvider.kt`.
 
 ## 3. Build status
 
-Passing for arm64-v8a, armeabi-v7a and x86_64. APK SHA-256 `7ea8711026d064712093105139a6e3fa8b959e57bcc1f222585188a4ca4245ff`, same signer as before, versionCode 40, built from 7948412d. The local package is `../Milestone-5-update-2/`. It is not published.
+Passing for arm64-v8a, armeabi-v7a and x86_64. APK SHA-256 `7ea8711026d064712093105139a6e3fa8b959e57bcc1f222585188a4ca4245ff`, same signer as before, versionCode 40, built from 7948412d. The local package is `../Milestone-5-update-2/`. The files of the release were read back from the public links, and their hashes match.
 
 Passed with this APK: 59 JVM tests, 8 instrumentation tests, 139, 90,750 and 86 native checks, 16 checks of `scene_test.py`, 46 of `menu_test.py`, and 58 of `resume_test.py` for each of two save folders. See the [test report](docs/TESTS.md#milestone-5-update-2--animal-crossing).
 
 ## 4. Known bugs and open points
 
-- There is no report from the Thor about part 2 of Milestone 6, the patches of Milestone 4 or this build. The checks to ask for are [here](docs/TESTS.md#thor-verification-6) for part 2 and [here](docs/TESTS.md#thor-verification-7) for this build.
+- There is no report from the Thor about part 2 of Milestone 6, the patches of Milestone 4 or this build. The owner has [this list](docs/TESTS.md#thor-verification-7) of checks for this build and part 2.
 - In Phantom Hourglass the sides are confirmed on the Thor on land. The Temple of the Ocean King, the sea and everything later are open. Animal Crossing was only seen in the simulator, without the neighbors' houses, walks in the rain and fishing. No other commercial game has been run.
 - In Phantom Hourglass a closing circle can be cut straight at the old border by up to six pixels for one game frame. In Animal Crossing the circle is only known from its arcs on the LCD, so its edge can look a little straight while it just touches the left and right border. A game that draws the black around its circle as a plain 2D layer would keep bright sides until the circle has left the borders. Neither of the two games does that.
 - A game that leaves out what lies beside the LCD has gaps there, or things appear late, like single small trees at the horizon in Animal Crossing. The app cannot see that from the outside.
@@ -57,7 +57,7 @@ Passed with this APK: 59 JVM tests, 8 instrumentation tests, 139, 90,750 and 86 
 
 ## 5. Exact next step
 
-1. The owner asked to stop after the test with Animal Crossing, so wait for their word. They have been asked whether this build should become a pre-release. Ask before every release. A yes counts for one build only.
+1. The owner tests this release on their Thor. They have a [list of eleven checks](docs/TESTS.md#thor-verification-7), which is also in the release notes: seven for Wide 3D and four for going on where a game was left. Ask for the result before you start the next part, unless they ask for that part themself. Ask before every release. A yes counts for one build only.
 2. If the owner reports from the Thor, act on that first. For the sides, start with `SideLines.cpp`. For going on after a game was left, start with `EmulatorViewModel.kt`. For the menu, start with `ui/menu/TabbedMenu.kt` (pad, touch, panels) and `EmulatorMenu.kt` (content).
 3. After that comes step 5 of [the plan](docs/MILESTONE-6.md#steps): the library with cards, and the same tabs for a game that is not running. The parts in `ui/menu/` are made for that. Start with `ui/romlist/RomListFragment.kt` and `LibraryPanels.kt`. `profiles/ProfileActivity.kt` goes away at the end.
 
@@ -98,7 +98,7 @@ The Python lines need the simulator. The last four also need the installed app a
 
 ### Publishing a release
 
-Only when the owner asks. `gh` is not installed on this PC, so every release since part 3 of Milestone 3 was published with a git push and a [one-off GitHub Actions job](https://github.com/aquabender/dsEmuRemastered/actions/runs/52003539585):
+Only when the owner asks. `gh` is not installed on this PC, so every release since part 3 of Milestone 3 was published with a git push and a [one-off GitHub Actions job](https://github.com/aquabender/dsEmuRemastered/actions/runs/52048978061):
 
 1. Make a new Git repository outside this one with `core.autocrlf` set to false. Add the release files, SHA256.txt, notes.md and a workflow with `permissions: contents: write`.
 2. Let the workflow run on pushes to a temporary branch such as `publish/m6-part-2`. It runs `sha256sum --check --strict SHA256.txt`, then `gh release create <tag> --repo "$GITHUB_REPOSITORY" --target <commit> --prerelease --title <title> --notes-file notes.md <files>` with `GH_TOKEN: ${{ github.token }}`.
