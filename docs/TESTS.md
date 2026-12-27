@@ -625,3 +625,96 @@ Open. These are the checks to ask for:
 6. **Reset** in the Games tab starts from the beginning.
 7. If you start games from another launcher, start a second game from there while the first one is still open.
 8. Does stopping or starting a game feel slow?
+
+## Milestone 5, update 2 · Animal Crossing
+
+App code [7948412d](https://github.com/aquabender/dsEmuRemastered/commit/7948412d). The owner asked for tests of Wide 3D with more games that have no patch, and supplied their own copy of Animal Crossing: Wild World, USA version, code ADME, revision 1, header checksum 5744. The game, its saves and states and all pictures from it stay outside of the repository. APK SHA-256 `7ea8711026d064712093105139a6e3fa8b959e57bcc1f222585188a4ca4245ff`, same signer as before. **This build is not published, and everything here comes from the simulator. There is no report from a Thor.** [Milestone 5](MILESTONE-5.md#update-2) lists the four faults and the fixes.
+
+### Automated checks
+
+- The app builds for arm64-v8a, armeabi-v7a and x86_64. All 59 JVM tests and all eight instrumentation tests passed. No Kotlin code and no shader has changed since part 2 of Milestone 6.
+- `tools/widescreen/test_widescreen.py` now runs 90,750 checks of the wide view. New are menus that leave one column of the world, circles in 30 combinations of size and place, a circle between the bars of a film scene, text boxes of 56 widths on such a bar, and dark scenes. All passed, and so did the 139 checks of the patch runner.
+- `tools/widescreen/scene_test.py` has six new checks with the pockets, the closing circle and the dark room of [Prism Isle](../tools/panel-test/README.md#prism-isle). All 16 passed. The published part 2 of Milestone 6 fails exactly these six.
+- The other checks passed again: 86 of `tools/states/test_states.py`, 46 of `tools/menu/menu_test.py`, and 58 of `tools/states/resume_test.py` for each of two save folders.
+- Isle.nds has SHA-256 `e32dff802e57622707fb76829a30e1e87d2bf1e4614460e7d86990bd3a5f78bb`. The other test scenes have not changed.
+
+### Animal Crossing in the simulator
+
+Twinleaf33 (x86_64) with `-gpu host`, OpenGL ES 3.1, 3D at 4×. Both LCDs were on one display of 1920×1080 pixels, with the touch LCD on top. The game was played from its first start to a saved game, on a winter night and on the next day. Then the saved town was started again on a day in June. A recorder saved every finished picture at doors and menus. It is not in the app.
+
+| Place | Result |
+| --- | --- |
+| Title scene and arrival in the taxi | The world goes on at both sides. In the taxi there is a thin black wedge at the far right, because the game has no car there |
+| Town at night and by day: shops, gate, river, bridge, pond, cliff, beach and sea, with a neighbor walking by | Right. Sometimes a single small tree at the horizon appears or vanishes beside the LCD, because the game leaves it out there |
+| Seven times of day from dawn to night, June, morning mist | Light, sky and mist are the same at the sides |
+| Rain in the title scene | The world is right. Raindrops and snowflakes are 2D, so they stay on the LCD |
+| Town hall, gate house, tailor's shop, Nook's shop, museum | Right, also the dark observatory |
+| The player's house with its free camera, and the attic | Right. The bright wedge of the wall is gone |
+| Doors | The circle goes on beside the LCD in its shape, closing and opening. While it just touches the old border, its edge is a little straight there |
+| Map and pockets | The sides turn black in the same picture in which the menu covers the LCD |
+| Text boxes and choices | They end on the LCD, and the world goes on beside them |
+| Logos and the keyboard for the name | 4:3 with black sides |
+| Saving in bed or with Start, a fresh start and "Continue" | The save file is written, and the title scene shows the own town |
+| Home and back, fast forward, a state saved and loaded | All work with Wide 3D |
+
+29 saved places, 20 at night and 9 by day, were looked at side by side with the software renderer, which draws like a DS. What is on the LCD matches in all of them. Six places were also right with 3D at 1×.
+
+### Phantom Hourglass again
+
+| Check | Result |
+| --- | --- |
+| 31 saved places from the start of the game to the mountain cave, beside the published build | All right. The shadows of Link and the fairy are there where they were missing, and the dark edges of caves fade evenly |
+| Four of these places beside the software renderer | They match |
+| Doors of a house and of a cave, the map and the menu bar, picture by picture | Right, as in the published build. The circle at the house goes on beside the LCD in both |
+
+### Search for flicker
+
+An earlier build of this update took the text box on the black bar of a film scene in Phantom Hourglass for a circle, and the sides flickered with its blinking arrow. Single pictures had not shown that. The build was never published, and 7948412d fixes the fault. After that a build with a log reported every change at the sides, picture by picture. The log is not in the app. With the old rule it shows the fault at once.
+
+| What was played | Pictures | Changes at the sides |
+| --- | ---: | --- |
+| 31 saved places in each of the two games, two to three seconds each | 10,200 | None after a place is loaded |
+| The film at the start of Phantom Hourglass, with all its text boxes and cuts | 2,700 | None |
+| Walks through the town in Animal Crossing by day and by night, and in the museum | 4,140 | None outside. At the door in the museum the circle closes and opens in clean steps |
+| Map, pockets, the question after Start and two talks in Animal Crossing | 3,600 | One when a menu opens and one when it closes |
+| Walking, map, menu bar and a lost fight in Phantom Hourglass | 2,700 | One for each |
+
+### Older features
+
+| Check | Result |
+| --- | --- |
+| Gallery, Horizon, Isle, Prism and Road with 3D at 4× and widescreen off | Identical to the published build, pixel by pixel |
+| Panel Test | Only its running frame counter differs |
+| Crashes | None in any run |
+
+### Pacing
+
+Animal Crossing in front of the player's house at night, 3D at 4×, eight seconds per run, both builds in turn. These are presentation intervals on the main display in milliseconds.
+
+| Run | Mean | p95 | CPU ms per second |
+| --- | ---: | ---: | ---: |
+| Published build, Wide 3D | 16.73, 16.67, 16.66 | 18.75, 18.54, 18.90 | 718, 701, 699 |
+| Update 2, Wide 3D | 16.74, 16.70, 16.70 | 18.35, 19.00, 19.17 | 717, 706, 740 |
+| Published build, 4:3 | 16.67, 16.66 | 18.92, 18.87 | 634, 629 |
+| Update 2, 4:3 | 16.67, 16.67 | 18.76, 18.91 | 624, 670 |
+
+All runs held 60 frames per second, and the update is not slower. Earlier runs on the same day averaged 18.5 to 21.4 ms with both builds, also at 4:3. During some of them the PC was busy with other work. This PC's GPU does the drawing here, so the numbers do not predict the Thor.
+
+### Not tested
+
+- The houses of the neighbors and the café from the inside, the rooms with insects and paintings, walks in rain or snowfall, letters, tools and fishing.
+- Spring and autumn, events, more than one player and online play.
+- Other versions of the game.
+
+### Thor verification
+
+Open. The build is not published yet. These are the checks to ask for:
+
+1. The update installs over the previous build, and saves, states and settings are still there.
+2. Animal Crossing with **Display → Widescreen → Wide 3D** and the touch picture on the upper screen, which **R3** does. The world goes on at both sides, and nothing is cut at the old border.
+3. Go through a door. The circle closes and opens over the whole width in its shape.
+4. Open the map and the pockets. The sides turn black at once, without a flash.
+5. Turn the camera in the player's house. No bright stripes are on the walls.
+6. Phantom Hourglass: Link's shadow is always there, and doors look like in step 3.
+7. Does the game run at full speed at the 3D resolution the owner likes?
+8. Places that were not seen here, like the houses of the neighbors, walks in the rain and fishing. If something is wrong, a photo and the place help.

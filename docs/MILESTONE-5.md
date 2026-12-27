@@ -1,6 +1,6 @@
 # Milestone 5 · Widescreen without a patch
 
-**Status: approved by the owner on 2026-12-25, built, tested in the simulator and published. On 2026-12-26 the owner reported wrong sides in Phantom Hourglass on their Thor. [Update 1](#update-1) fixes them. It was published the same day as a [pre-release](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m5-update-1-debug) and the owner confirmed the fixes on their Thor, on land.** The results are in the test reports of the [first version](TESTS.md#milestone-5--widescreen-without-a-patch) and of [update 1](TESTS.md#milestone-5-update-1--phantom-hourglass).
+**Status: approved by the owner on 2026-12-25, built, tested in the simulator and published. On 2026-12-26 the owner reported wrong sides in Phantom Hourglass on their Thor. [Update 1](#update-1) fixes them. It was published the same day as a [pre-release](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m5-update-1-debug) and the owner confirmed the fixes on their Thor, on land. [Update 2](#update-2) fixes what showed up with Animal Crossing: Wild World on 2026-12-27. It is tested in the simulator only and not published.** The results are in the test reports of the [first version](TESTS.md#milestone-5--widescreen-without-a-patch), of [update 1](TESTS.md#milestone-5-update-1--phantom-hourglass) and of [update 2](TESTS.md#milestone-5-update-2--animal-crossing).
 
 The goal is a wider 3D view in games that have no widescreen patch, on the touch LCD as well as on the upper one. The owner asked for it with The Legend of Zelda: Phantom Hourglass, which shows its 3D world on the touch LCD.
 
@@ -64,9 +64,25 @@ The owner supplied their own copy of the USA version for tests in the simulator.
 
 None of this needs numbers for one game, so other games gain from it too.
 
+## Update 2
+
+The owner asked for tests with more games that have no patch, and supplied their own copy of Animal Crossing: Wild World (USA, Rev 1). It stays outside of the repository too, and it was played in the simulator only. [Prism Isle](../tools/panel-test/README.md#prism-isle) now shows each of these faults without the game:
+
+| In Animal Crossing | Reason | Now |
+| --- | --- | --- |
+| When the map or the pockets opened, the sides showed the world for seven more pictures and then plain blue for nine, a quarter of a second in all | The window of the menu cannot include the last column of the LCD. The app took this one column for an open view | More than four columns count as a view, so the sides turn black together with the LCD |
+| At every door the picture closes in a circle. For six pictures the world stood beside its black corners, with a dark line at the old border | The circle in Phantom Hourglass is a 3D picture. This game makes it with a window of the DS, and the app took the black around it for a part of the display that ends on the LCD | The app works out the circle from its arcs in the corners. It goes on beside the LCD in its shape, when it closes and when it opens |
+| In the dark observatory a bookcase was cut at the old border | The sides only opened if there was a lot to see | If everything around the scene is black, the smallest thing opens them |
+| In the player's house a bright wedge of a wall was left over, most of it beside the LCD. In Phantom Hourglass the shadows of Link and the fairy were missing in places, and the dark edges of caves were jagged | Games draw a surface a second time where the depth is the same. The DS allows a small difference there, and the OpenGL renderer allowed none | The renderer allows the same difference as the DS. This also helps at 4:3, whenever the app draws 3D with OpenGL |
+
+![Prism Isle in the published build and with update 2](avd/isle-sides-2.jpg)
+
+The last fault is older than this project. It is in the core of melonDS too.
+
 ## Limits to expect
 
-- When a circle closes, it can be cut straight at the old border by up to six pixels for one game frame, a thirtieth of a second.
+- In Phantom Hourglass a closing circle can be cut straight at the old border by up to six pixels for one game frame, a thirtieth of a second.
+- A circle that is made with a window is only known from its arcs on the LCD. While it just touches the left and right border, its edge can look a little straight there. If the black around a circle is a plain 2D layer without a window, the sides stay bright until the circle has left the borders. Neither of the two tested games does that.
 - A game decides which objects it sends. If it leaves out what lies outside 4:3, the sides are partly empty there, or things pop in late. The app cannot see that from the outside.
 - The DS draws at most 2,048 polygons per frame. The sides only get what the middle leaves over, so a full scene loses objects at the sides first.
 - Only 3D gets wider. Fully 2D games gain nothing.

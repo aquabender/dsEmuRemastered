@@ -18,6 +18,7 @@ Twinleaf DS can show more of a game's 3D world on the left and right of a 16:9 s
 | Game | Result |
 | --- | --- |
 | The Legend of Zelda: Phantom Hourglass (USA), Wide 3D | The first version had wrong sides on land. The owner of this project reported it from a Thor. [Update 1](MILESTONE-5.md#update-1) fixes the faults that showed up in the simulator between the start of the game and the mountain cave. The owner has confirmed the fixes on a Thor, on land. The Temple of the Ocean King, other islands and the sea have not been reported |
+| Animal Crossing: Wild World (USA, Rev 1), Wide 3D | Tested in the simulator only, with the owner's own copy: the town at night and by day, the beach, the town hall, the museum, two shops and the player's house. Four faults showed up, and [update 2](MILESTONE-5.md#update-2) fixes them. Update 2 is not published yet. Nobody has reported this game from a Thor |
 | All others | Not tested |
 
 The patches come from [TWiLight Menu++](https://github.com/DS-Homebrew/TWiLightMenu), where their authors made them for the 16:10 screen of the 3DS. The project's own scenes for both ways are Prism Isle and Prism Road.
@@ -60,8 +61,8 @@ The Legend of Zelda: Phantom Hourglass and Spirit Tracks are played on the touch
 - A game decides what it sends to the screen. If it leaves out what a DS would not show, things are missing at the sides or appear late there. The app cannot bring them back. How often this happens depends on the game.
 - Film scenes that are made of 3D get wider like the rest of the game. Menus, videos and 2D scenes stay 4:3 with black sides. The sides open again by themselves.
 - Fades, tints and brightness go on at the sides. A background that is one flat picture goes on like in a mirror, in 2D and in 3D.
-- A picture that hides the whole world, such as a page of a story, has nothing beside it, so the sides are black. When the picture closes in a circle, the sides go dark with it.
-- Hearts, text boxes, maps and buttons only exist on the LCD. They end at the border of the 4:3 picture, and one that slides in appears there. The world goes on beside them.
+- A picture that hides the whole world, such as a page of a story, has nothing beside it, so the sides are black. When the picture closes in a circle, the circle goes on beside the LCD. In games that make it with a window of the DS, like Animal Crossing, that needs [update 2](MILESTONE-5.md#update-2).
+- Hearts, text boxes, maps and buttons only exist on the LCD. They end at the border of the 4:3 picture, and one that slides in appears there. The world goes on beside them. The snowflakes and raindrops in Animal Crossing are 2D too.
 - Games with 3D on both LCDs get sides on both of them. A game that only shows a stored copy of its 3D picture stays 4:3.
 - Save states work with and without it, and their small pictures show the DS picture.
 - The app draws a third more. If a game gets slower, choose a lower 3D resolution.
@@ -227,6 +228,9 @@ A DS game sends the hardware more of its world than fits on the LCD, and the har
 - What lies only at the sides uses the memory for polygons that the LCD leaves over, and it costs the game no time.
 - A flat 3D picture at a border of the LCD ends there, and the game has nothing more to show of it. So the app looks at the rest of the scene. If the picture is behind the world, or one can see through it, it goes on beside the LCD. If such pictures hide at least two thirds of a border, that side is black. One can look past anything smaller, like a button.
 - A 2D layer that covers most of a line goes on beside it, like clouds or a tint, unless it ends before the border on most of its lines, like a text box. Up to four empty pixels at a border count as a trimmed or torn edge, and the world goes on there.
+- The other way round, a menu that covers the LCD often leaves one column of the world at the right border, because a window of the DS cannot include the last column. So a border only counts as open if more than four pixels of the world are visible there.
+- A window can close in a black circle around the scene. Its arcs in the corners of the LCD tell how large the circle is, and the sides show the rest of it. Text boxes on the black bars of a film scene have round corners too, so only edges between black and the 3D world count.
+- The sides open when there is enough to see in them. If everything around the scene is black, like around a small room, the smallest thing is enough.
 
 [WideView.h](../app/src/main/cpp/renderer/WideView.h), [WideGeometry.h](../app/src/main/cpp/renderer/WideGeometry.h) and [SideCompositor.h](../app/src/main/cpp/renderer/SideCompositor.h) explain the parts, and [Prism Isle](../tools/panel-test/README.md#prism-isle) is the test scene. The idea of making the world narrower before the cut and drawing it wider again comes from [WideMelon](https://github.com/pruefsumme/widemelon).
 

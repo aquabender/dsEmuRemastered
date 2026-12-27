@@ -1,6 +1,6 @@
 # Twinleaf DS · development log
 
-Branch `thor-dual-screen`. Milestones 1 to 3 part 3 are confirmed on the Thor. Milestone 4 and [Milestone 5](MILESTONE-5.md) are published. The owner found wrong sides in Phantom Hourglass with Milestone 5. [Update 1](MILESTONE-5.md#update-1) fixes them. That and part 1 of [Milestone 6](MILESTONE-6.md), one menu with tabs, are published and confirmed on the Thor. Part 2, a game that goes on where it was left, is published. It and Milestone 4 have no report from the Thor yet. See the latest entries below. Origin is https://github.com/aquabender/dsEmuRemastered.git and upstream is https://github.com/rafaelvcaetano/melonDS-android.git.
+Branch `thor-dual-screen`. Milestones 1 to 3 part 3 are confirmed on the Thor. Milestone 4 and [Milestone 5](MILESTONE-5.md) are published. The owner found wrong sides in Phantom Hourglass with Milestone 5. [Update 1](MILESTONE-5.md#update-1) fixes them. That and part 1 of [Milestone 6](MILESTONE-6.md), one menu with tabs, are published and confirmed on the Thor. Part 2, a game that goes on where it was left, is published. It and Milestone 4 have no report from the Thor yet. [Update 2](MILESTONE-5.md#update-2) of Milestone 5 fixes what showed up with Animal Crossing in the simulator. It is not published. See the latest entries below. Origin is https://github.com/aquabender/dsEmuRemastered.git and upstream is https://github.com/rafaelvcaetano/melonDS-android.git.
 
 ## Starting point
 
@@ -260,6 +260,20 @@ On 2026-12-26 the owner reported from their Thor that Wide 3D is quite buggy in 
 - The debug APK for all three processor types is built from abe10a44. The local package is `../Milestone-5-update-1/`. The owner approved it, and it was published on 2026-12-26 as [twinleaf-m5-update-1-debug](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m5-update-1-debug). The public files are byte-identical to the tested ones.
 - On 2026-12-26 the owner reported from their Thor that the sides are right on land. See [the report](TESTS.md#thor-verification-4). The Temple of the Ocean King, other islands and the sea are still open.
 - **When the report comes:** if something is wrong in a later place, ask for a copy of the save file. If a game leaves out too much at the sides, look for the camera number in the owner's own copy, as in the patches of Milestone 4.
+
+### Update 2 · Animal Crossing
+
+On 2026-12-26 the owner asked for tests of Wide 3D with more games that have no patch. They put their own copy of Animal Crossing: Wild World (USA, Rev 1) into the folder outside of the repository, for tests in the simulator only. The work was done on 2026-12-27, after part 2 of Milestone 6.
+
+- **Faults found:** the sides flashed when the map or the pockets opened, the world stood beside the black corners of a closing circle, a bookcase was cut at the old border in a dark room, and a bright wedge of a wall was left over. The last fault also took away shadows in Phantom Hourglass. [MILESTONE-5.md](MILESTONE-5.md#update-2) has the reasons.
+- **ee62304c** closes the sides behind a menu that covers the LCD, and opens them for the smallest thing in a black scene. One added line in the copy of `GPU2D_Soft.cpp` marks where a window hides the 3D layer.
+- **30e544f2** works out a closing circle from its arcs on the LCD, `EndCircle` in `SideLines.cpp`, and lets it go on beside it. **76e03c79** takes a small notch out of its edge.
+- **7948412d** keeps this rule away from the text boxes of film scenes. Their round corners fit a circle, so the sides flickered in Phantom Hourglass. Single pictures of the 31 saved places had not shown it before. A build with a log of every change at the sides then went through all places, the first film, walks, doors and menus of both games, 23,340 pictures, and found no flicker any more. Nothing with this fault was published.
+- **2457f0c1** gives the OpenGL renderer the margin that the DS has for surfaces at the same depth, `WithMargin` in `GPU3D_OpenGL.cpp`. The core of melonDS has the same fault. This one also shows with widescreen off.
+- Prism Isle has two new effects and a new view for this, and `tools/widescreen/scene_test.py` six new checks. The published build fails these six. The new build passes all 16.
+- 139, 90,750 and 86 native checks, 59 JVM tests, eight instrumentation tests, 46 checks of the menu and 58 of going on pass. 31 saved places in Phantom Hourglass and 29 in Animal Crossing are right. See the [test report](TESTS.md#milestone-5-update-2--animal-crossing).
+- The debug APK for all three processor types is built from 7948412d with the unchanged signing key and installs over part 2 of Milestone 6. The local package is `../Milestone-5-update-2/`. **It is not published.** The owner has to say yes first.
+- No report from a Thor yet. The houses of the neighbors, walks in the rain and fishing were not seen.
 
 ## Milestone 6 · one menu for everything
 

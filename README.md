@@ -52,7 +52,7 @@ This was tested in the simulator with made-up achievements and a stand-in for th
 
 **Wide 3D** shows more of the 3D world on the left and right of any DS game that has one, also if the game is played on the touch screen. The app draws the extra part itself. Health bars, maps and text keep their shape, touch stays exact, and the ROM is not changed. The [widescreen guide](docs/WIDESCREEN.md) explains the limits.
 
-The first version had wrong sides in The Legend of Zelda: Phantom Hourglass, as the owner of this project reported from a Thor. [Update 1](docs/MILESTONE-5.md#update-1) fixes the faults that showed up with that game in the simulator. The owner has confirmed them on a Thor, on land in this game. **No other commercial game has been tested.**
+The first version had wrong sides in The Legend of Zelda: Phantom Hourglass, as the owner of this project reported from a Thor. [Update 1](docs/MILESTONE-5.md#update-1) fixes the faults that showed up with that game in the simulator. The owner has confirmed them on a Thor, on land in this game. [Update 2](docs/MILESTONE-5.md#update-2) fixes what showed up with Animal Crossing: Wild World. It is tested in the simulator only and is not in a pre-release yet. **No other commercial game has been tested.**
 
 ![Prism Isle at 4:3 and with Wide 3D](docs/avd/isle-compare.jpg)
 
@@ -60,7 +60,7 @@ The first version had wrong sides in The Legend of Zelda: Phantom Hourglass, as 
 2. Open **Prism Isle**. The island is on the lower screen. Press **L3 → L1** for Graphics, change **Widescreen** to Wide 3D and choose **Save & play**.
 3. Press **R3**. The island should fill the upper screen, with a white ball, trees and a post on each side. The three hearts keep their shape and place.
 4. Tap the gems in the middle of the upper screen. The one you tap should turn white.
-5. DS X changes the view and DS B the effect. DS Start opens a flat menu, which should be 4:3. DS Select shows 3D on both screens. Nothing should flicker. The last six effects are what went wrong in the first version. They should look like the lower pictures [here](docs/avd/isle-sides.jpg).
+5. DS X changes the view and DS B the effect. DS Start opens a flat menu, which should be 4:3. DS Select shows 3D on both screens. Nothing should flicker. The effects from Sprites to Circle are what went wrong in the first version. They should look like the lower pictures [here](docs/avd/isle-sides.jpg).
 6. **Original** in Graphics returns to 4:3. **Use profile** brings the wide picture back.
 7. Try your own games the same way. For Phantom Hourglass or Spirit Tracks, press **R3** so that the touch picture is on the upper screen. Look for things that are missing, cut or smeared at the sides, or appear late there.
 
