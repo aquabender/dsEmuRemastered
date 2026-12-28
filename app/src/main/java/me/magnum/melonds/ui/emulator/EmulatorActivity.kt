@@ -74,6 +74,7 @@ import me.magnum.melonds.impl.layout.SecondaryDisplaySelector
 import me.magnum.melonds.impl.layout.ThorSettings
 import me.magnum.melonds.impl.layout.panel
 import me.magnum.melonds.impl.system.AppForegroundStateObserver
+import me.magnum.melonds.impl.system.CrashReport
 import me.magnum.melonds.parcelables.RomParcelable
 import me.magnum.melonds.ui.common.rom.EmulatorLaunchValidatorDelegate
 import me.magnum.melonds.ui.emulator.component.EmulatorOverlayTracker
@@ -731,7 +732,7 @@ class EmulatorActivity : AppCompatActivity() {
                     showExternalDisplay(peer)
                 } catch (error: RuntimeException) {
                     // Whatever the reason is, the game goes on with both screens on this panel.
-                    android.util.Log.w("Twinleaf", "The second panel is not available", error)
+                    CrashReport.problem("The second panel is not available", error)
                     detachPeer()
                 }
             }

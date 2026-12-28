@@ -16,19 +16,21 @@ import java.util.Date
 /**
  * Why the app ended all of a sudden, for its owner to pass on. Android keeps a record of that, also when the app is updated.
  * The record has all about a crash in native code and about an app that hangs. It leaves out where an exception came from,
- * so the app notes that itself.
+ * so the app notes that itself. It also notes a [problem] that it got over, such as a panel that it cannot use.
  */
 class CrashReport(private val context: Context) {
-    class Crash(val time: Date, val kind: String, private val read: () -> String?) {
+    class Record(val title: String, val time: Date, val kind: String, private val read: () -> String?) {
         /** Reads the whole record, so this takes a moment. */
         fun details() = runCatching(read).getOrElse { "The record cannot be read: $it" }.orEmpty().trim()
             .ifEmpty { "Android did not keep any details." }
     }
 
     private val note = File(context.filesDir, "last_crash.txt")
+    private val problemNote = File(context.filesDir, "last_problem.txt")
 
-    /** From now on, an exception that nobody catches leaves a note. Everything else goes on as before. */
+    /** From now on, an exception that nobody catches leaves a note, and so does each [problem]. Everything else goes on as before. */
     fun watch() {
+        watching = this
         val others = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, error ->
             runCatching { note.writeText("Process ${Process.myPid()}, thread ${thread.name}\n${Log.getStackTraceString(error)}") }
@@ -37,16 +39,24 @@ class CrashReport(private val context: Context) {
     }
 
     /** The last crash, if it was in the past seven days. */
-    fun last(): Crash? = (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) recorded() else noted())
-        ?.takeIf { System.currentTimeMillis() - it.time.time < 7 * 24 * 60 * 60 * 1000L }
+    fun lastCrash() = (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) recorded() else noted())?.takeIf(::isRecent)
 
-    private fun noted() = if (note.exists()) Crash(Date(note.lastModified()), IN_THE_APP, note::readText) else null
+    /** The last [problem], if it was in the past seven days. */
+    fun lastProblem(): Record? {
+        if (!problemNote.exists()) return null
+        val text = problemNote.readText()
+        return Record("Last problem", Date(problemNote.lastModified()), text.substringBefore('\n')) { text.substringAfter('\n') }.takeIf(::isRecent)
+    }
+
+    private fun isRecent(record: Record) = System.currentTimeMillis() - record.time.time < 7 * 24 * 60 * 60 * 1000L
+
+    private fun noted() = if (note.exists()) Record("Last crash", Date(note.lastModified()), IN_THE_APP, note::readText) else null
 
     @RequiresApi(Build.VERSION_CODES.R)
-    private fun recorded(): Crash? {
+    private fun recorded(): Record? {
         val exits = context.getSystemService<ActivityManager>()?.getHistoricalProcessExitReasons(null, 0, 0).orEmpty()
         return exits.firstNotNullOfOrNull { exit ->
-            fun crash(kind: String, read: () -> String?) = Crash(Date(exit.timestamp), kind, read)
+            fun crash(kind: String, read: () -> String?) = Record("Last crash", Date(exit.timestamp), kind, read)
             when (exit.reason) {
                 ApplicationExitInfo.REASON_CRASH -> crash(IN_THE_APP) {
                     // The note can be from another crash.
@@ -72,23 +82,30 @@ class CrashReport(private val context: Context) {
         .redirectErrorStream(true).start().inputStream.bufferedReader().use { it.readText() }
 
     /** All that somebody needs who looks for the reason. */
-    fun text(crash: Crash): String {
+    fun text(record: Record): String {
         val format = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.MEDIUM)
         val app = context.packageManager.getPackageInfo(context.packageName, 0)
         return listOf(
             "Twinleaf DS ${app.versionName}, installed ${format.format(Date(app.lastUpdateTime))}",
             "${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE}",
-            "Crash: ${format.format(crash.time)}. ${crash.kind}",
+            "${record.title}: ${format.format(record.time)}. ${record.kind}",
             "",
-            crash.details(),
+            record.details(),
         ).joinToString("\n")
     }
 
-    internal companion object {
+    companion object {
         private const val IN_THE_APP = "An error in the app"
+        @Volatile private var watching: CrashReport? = null
+
+        /** Something went wrong, and the app goes on without it. The owner may only see that a panel stays black, so this says why. */
+        fun problem(what: String, error: Throwable) {
+            Log.w("Twinleaf", what, error)
+            watching?.run { runCatching { problemNote.writeText("$what\n${Log.getStackTraceString(error)}") } }
+        }
 
         /** The thread that crashed and where it was, out of Android's record of a crash in native code. */
-        fun describeTombstone(record: ByteArray): String {
+        internal fun describeTombstone(record: ByteArray): String {
             val crash = ProtoMessage(record)
             val signal = crash.messages(10).firstOrNull()
             val thread = crash.messages(16).firstOrNull { it.number(1) == crash.number(6) }?.messages(2)?.firstOrNull()
@@ -108,7 +125,7 @@ class CrashReport(private val context: Context) {
         }
 
         /** What the threads that matter did when the app hung, out of the list of all threads. */
-        fun describeHang(record: String): String {
+        internal fun describeHang(record: String): String {
             val threads = record.replace("\r\n", "\n").split("\n\n")
             return listOf("main", "FrameRenderThread", "EmulatorThread").mapNotNull { name ->
                 threads.map(String::trimStart).firstOrNull { it.startsWith("\"$name\" ") }?.lines()?.take(40)?.joinToString("\n")

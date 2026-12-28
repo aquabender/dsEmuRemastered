@@ -586,20 +586,20 @@ internal abstract class GameMenu(
         }
         if (findingGame) return
         action("All settings", "Folders, system files, achievements, layouts and more", settingsScreen(null))
-        lastCrash?.let { crash ->
-            action("Last crash", "${describe(crash.time)}  ·  ${crash.kind}", Press("Show") { show(crash) })
+        for (record in listOfNotNull(lastCrash, reports.lastProblem())) {
+            action(record.title, "${describe(record.time)}  ·  ${record.kind}", Press("Show") { show(record) })
         }
     }
 
-    private val crashes = CrashReport(host)
-    private val lastCrash by lazy { crashes.last() }
+    private val reports = CrashReport(host)
+    private val lastCrash by lazy { reports.lastCrash() }
 
     /** What somebody who looks for the reason needs to know. The owner sees all of it before it goes anywhere. */
-    private fun show(crash: CrashReport.Crash) {
+    private fun show(record: CrashReport.Record) {
         // The lower panel does not lie under a window that is open on the upper one.
         if (host.hasWindowFocus()) scope.launch {
-            val text = withContext(Dispatchers.IO) { crashes.text(crash) }
-            AlertDialog.Builder(host).setTitle("Last crash").setMessage(text)
+            val text = withContext(Dispatchers.IO) { reports.text(record) }
+            AlertDialog.Builder(host).setTitle(record.title).setMessage(text)
                 .setPositiveButton("Share") { _, _ ->
                     host.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), null))
                 }

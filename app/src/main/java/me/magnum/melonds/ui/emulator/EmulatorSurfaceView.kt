@@ -5,12 +5,12 @@ import android.opengl.EGLSurface
 import android.opengl.GLES30
 import android.os.SystemClock
 import android.util.AttributeSet
-import android.util.Log
 import android.util.Size
 import android.view.Surface
 import android.view.SurfaceHolder
 import android.view.SurfaceView
 import me.magnum.melonds.domain.model.render.PresentFrameWrapper
+import me.magnum.melonds.impl.system.CrashReport
 import me.magnum.melonds.ui.emulator.model.RuntimeRendererConfiguration
 import me.magnum.melonds.ui.emulator.render.EmulatorRenderer
 import me.magnum.melonds.ui.emulator.render.GlContext
@@ -97,7 +97,7 @@ class EmulatorSurfaceView(context: Context, attrs: AttributeSet? = null) : Surfa
             failures = 0
         } catch (error: Exception) {
             // A panel that cannot be drawn on must not end the game. It gets a fresh start in a moment, and longer breaks each time.
-            if (failures++ == 0) Log.w("Twinleaf", "Drawing on panel ${display?.displayId} failed", error)
+            if (failures++ == 0) CrashReport.problem("Drawing on panel ${display?.displayId} failed", error)
             leaveWindow(glContext)
             if (error !is GlContext.GlContextException) isRendererReady = false
             nextTry = SystemClock.uptimeMillis() + minOf(100L * failures, 2000L)

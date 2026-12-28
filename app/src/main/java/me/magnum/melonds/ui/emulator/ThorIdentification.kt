@@ -11,6 +11,7 @@ import androidx.appcompat.app.AlertDialog
 import me.magnum.melonds.impl.layout.Panel
 import me.magnum.melonds.impl.layout.ThorSettings
 import me.magnum.melonds.impl.layout.panel
+import me.magnum.melonds.impl.system.CrashReport
 
 /** The host owns all focus. Only temporary non-focusable labels go on candidate displays. */
 class ThorIdentification(
@@ -41,7 +42,7 @@ class ThorIdentification(
                 label.show()
                 labels.add(label)
             } catch (error: RuntimeException) {
-                android.util.Log.w("Twinleaf", "Panel ${display.displayId} is not available", error)
+                CrashReport.problem("Panel ${display.displayId} is not available", error)
                 return@forEachIndexed
             }
             options += "▲ This panel above $symbol  ${peer.name}"

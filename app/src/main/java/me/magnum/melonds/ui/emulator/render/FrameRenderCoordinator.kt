@@ -3,11 +3,11 @@ package me.magnum.melonds.ui.emulator.render
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.Message
-import android.util.Log
 import androidx.core.os.bundleOf
 import me.magnum.melonds.MelonDSAndroidInterface
 import me.magnum.melonds.MelonEmulator
 import me.magnum.melonds.domain.model.render.PresentFrameWrapper
+import me.magnum.melonds.impl.system.CrashReport
 import me.magnum.melonds.ui.emulator.EmulatorSurfaceView
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -107,7 +107,8 @@ class FrameRenderCoordinator {
                 left.countDown()
             }
             if (waits == true && !left.await(LEAVE_WINDOW_TIMEOUT_MS, TimeUnit.MILLISECONDS)) {
-                Log.w("Twinleaf", "The drawing thread is still busy with a window that goes away")
+                val place = stackTrace
+                CrashReport.problem("The drawing thread is still busy with a panel that goes away", IllegalStateException().apply { stackTrace = place })
             }
         }
 

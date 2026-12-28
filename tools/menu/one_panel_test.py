@@ -546,7 +546,7 @@ def both():
 
 
 # Android writes this into its log when it takes away a window that something still draws into. "Drawing on panel" is from the app itself.
-HELD = 'freed while being dequeued|unknown buffer|disconnect failed|disconnect: not connected|Drawing on panel|still busy with a window'
+HELD = 'freed while being dequeued|unknown buffer|disconnect failed|disconnect: not connected|Drawing on panel|still busy with a panel'
 
 
 def drawn():
@@ -614,6 +614,7 @@ def stuck():
     """A debugger holds the thread that draws while the panels are switched. Nothing else may wait for it, or Android ends the game."""
     app = lambda: shell(f'pidof {m.APP} || true').strip()
     place = 'me.magnum.melonds.ui.emulator.EmulatorSurfaceView.doFrame'
+    shell(f'am clear-exit-info --user all {m.APP}; run-as {m.APP} rm -f files/last_problem.txt')
     shell('settings put global hide_error_dialogs 1; settings put global overlay_display_devices 1240x1080/320')
     time.sleep(2)
     try:
@@ -658,6 +659,10 @@ def stuck():
             press(B, wait=1)
             pictures = drawn()
             check(f'stuck: {name}: and it goes on afterwards', len(pictures) == 1 + single and min(pictures) > 20, pictures)
+        m.system_tab().tap('Show', wait=1.2)
+        said = m.report(Screen())
+        check('stuck: the System tab says later what the thread was busy with', 'Last problem' in said and 'still busy with a panel' in said
+              and f'\tat {place}' in said, said[:400])
     finally:
         shell('settings delete global overlay_display_devices; settings delete global hide_error_dialogs')
 

@@ -386,21 +386,30 @@ def real_pad():
     check('pad: B goes back to the game', sum(min(pixel) > 90 for pixel in game) < sum(min(pixel) > 90 for pixel in menu) / 2)
 
 
+def system_tab():
+    """Opens the menu at the end of the System tab. A crash or a problem has its row there."""
+    press(L3, wait=1.1)
+    Screen().tap('System')
+    shell('input swipe 960 900 960 200 200; input swipe 960 900 960 200 200')
+    time.sleep(.8)
+    return Screen()
+
+
+def report(screen):
+    """The open report about a crash or a problem."""
+    return next((name for name, _, _ in screen.nodes if name and name.startswith('Twinleaf DS ')), '')
+
+
 def last_crash():
     """Ends the running game in several ways, and looks for what the System tab says about that later."""
     def system():
         play('')
-        press(L3, wait=1.1)
-        Screen().tap('System')
-        shell('input swipe 960 900 960 200 200; input swipe 960 900 960 200 200')
-        time.sleep(.8)
-        return Screen()
+        return system_tab()
 
     def details():
         system().tap('Show', wait=1.2)
         return Screen()
 
-    text = lambda screen: next((name for name, _, _ in screen.nodes if name and name.startswith('Twinleaf DS ')), '')
     process = lambda: shell(f'pidof {APP} || true')
 
     def end(command):
@@ -414,17 +423,17 @@ def last_crash():
     shell('settings put global hide_error_dialogs 1')
     try:
         play('')
-        shell(f'am clear-exit-info --user all {APP}')
+        shell(f'am clear-exit-info --user all {APP}; run-as {APP} rm -f files/last_problem.txt')
         play('')
         press(3, wait=1.5)
         shell(f'am kill {APP}')
         time.sleep(1)
         screen = system()
-        check('no crash: an app that was closed says nothing', screen.has('All settings') and not screen.has('Last crash'))
+        check('no crash: an app that was closed says nothing', screen.has('All settings') and not screen.has('Last crash') and not screen.has('Last problem'))
 
         end(f'am crash {APP}')
         screen = details()
-        said = text(screen)
+        said = report(screen)
         check('crash: an exception is there with its place in the code', 'An error in the app' in said and ', thread main' in said
               and 'shell-induced crash' in said and '\tat android.app.ActivityThread' in said, said[:400])
         screen.tap('SHARE', wait=2)
@@ -432,17 +441,17 @@ def last_crash():
         press(4, wait=1.2)
         check('crash: and then the menu is still open', Screen().has('Last crash', 'All settings'))
         shell(f'run-as {APP} rm files/last_crash.txt')
-        said = text(details())
+        said = report(details())
         check('crash: without its own note, the app finds the exception in the log', 'shell-induced crash' in said, said[:400])
 
         # A running game has its own handler for SIGSEGV, and that ignores one from outside.
         end(f'run-as {APP} kill -ABRT PID')
-        said = text(details())
+        said = report(details())
         check('crash: one in native code has its signal, its thread and its place', 'An error in native code' in said
               and 'Signal 6 (SIGABRT)' in said and '\nThread: ' in said and '\n#00 lib' in said, said[:400])
 
         end(f'run-as {APP} kill -TERM PID')
-        said = text(details())
+        said = report(details())
         check('crash: a game that Android ends is one too', 'It was ended while it was in use' in said and 'SIGNALED' in said, said[:400])
     finally:
         shell(f'settings delete global hide_error_dialogs; am clear-exit-info --user all {APP}')

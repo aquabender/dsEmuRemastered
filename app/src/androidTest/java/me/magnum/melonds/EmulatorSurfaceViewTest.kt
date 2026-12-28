@@ -11,6 +11,7 @@ import android.view.SurfaceHolder
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import me.magnum.melonds.domain.model.render.PresentFrameWrapper
+import me.magnum.melonds.impl.system.CrashReport
 import me.magnum.melonds.ui.emulator.EmulatorSurfaceView
 import me.magnum.melonds.ui.emulator.model.RuntimeRendererConfiguration
 import me.magnum.melonds.ui.emulator.render.EmulatorRenderer
@@ -19,8 +20,10 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.io.File
 import java.lang.reflect.Proxy
 
 /** What happens to the picture when Android takes a window away or refuses one. This thread is the drawing thread. */
@@ -51,9 +54,11 @@ class EmulatorSurfaceViewTest {
     }
 
     private lateinit var view: EmulatorSurfaceView
+    private val instrumentation = InstrumentationRegistry.getInstrumentation()
+    private val reports = CrashReport(instrumentation.targetContext)
 
     init {
-        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        forgetProblem()
         instrumentation.runOnMainSync { view = EmulatorSurfaceView(instrumentation.targetContext) }
         view.setRenderer(renderer)
         view.onWindowGone = { view.leaveWindow(gl) }
@@ -64,7 +69,10 @@ class EmulatorSurfaceViewTest {
         gl.release()
         gl.destroy()
         reader.close()
+        forgetProblem()
     }
+
+    private fun forgetProblem() = File(instrumentation.targetContext.filesDir, "last_problem.txt").delete()
 
     private fun newReader() = ImageReader.newInstance(64, 48, PixelFormat.RGBA_8888, 3)
 
@@ -144,6 +152,8 @@ class EmulatorSurfaceViewTest {
         open()
         renderer.broken = true
         frame()
+        val said = reports.lastProblem()?.let(reports::text).orEmpty()
+        assertTrue(said, said.contains("failed") && said.contains("broken on purpose"))
         renderer.broken = false
         frame()
         assertEquals("not at once", 0, renderer.frames)
