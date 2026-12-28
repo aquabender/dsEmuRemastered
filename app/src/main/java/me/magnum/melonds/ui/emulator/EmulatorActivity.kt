@@ -648,7 +648,7 @@ class EmulatorActivity : AppCompatActivity() {
         getSystemService<DisplayManager>()?.registerDisplayListener(displayListener, null)
         getSystemService<InputManager>()?.registerInputDeviceListener(connectedControllerManager, null)
         connectedControllerManager.startTrackingControllers()
-        frameRenderCoordinator.addSurface(binding.surfaceMain)
+        frameRenderCoordinator.addSurface(binding.surfaceMain, last = true)
     }
 
     @Inject lateinit var gameData: GameData
@@ -730,9 +730,8 @@ class EmulatorActivity : AppCompatActivity() {
                 try {
                     showExternalDisplay(peer)
                 } catch (error: RuntimeException) {
-                    if (error !is WindowManager.InvalidDisplayException && error !is WindowManager.BadTokenException &&
-                        error !is SecurityException && error !is IllegalArgumentException) throw error
-                    android.util.Log.w("Twinleaf", "Presentation unavailable, using stacked LCDs", error)
+                    // Whatever the reason is, the game goes on with both screens on this panel.
+                    android.util.Log.w("Twinleaf", "The second panel is not available", error)
                     detachPeer()
                 }
             }

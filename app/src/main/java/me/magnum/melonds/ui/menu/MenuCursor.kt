@@ -40,10 +40,13 @@ internal class MenuCursor {
         column = places[place]
     }
 
-    /** Stays as close as possible to its old place after a page has changed. An empty page is still loading. */
-    fun fit(sizes: List<Int>) {
+    /**
+     * Goes along with its row after a page has changed. [same] are the rows with the title of that one. Without any, the
+     * cursor stays as close as possible to its old place. An empty page is still loading.
+     */
+    fun fit(sizes: List<Int>, same: List<Int> = emptyList()) {
         if (sizes.isEmpty()) return
-        row = row.coerceIn(-1, sizes.lastIndex)
+        row = same.minByOrNull { abs(it - row) } ?: row.coerceIn(-1, sizes.lastIndex)
         place = place.coerceIn(0, maxOf(0, (sizes.getOrNull(row) ?: 1) - 1))
     }
 }

@@ -12,6 +12,9 @@ class GlContext(sharedEglContext: Long? = null) {
     private var display: EGLDisplay
     private var config: EGLConfig
     private var context: Long
+    /** No panel shows this one. The context stays on it for as long as there is no window to draw on. */
+    private var noWindow: EGLSurface
+    private var current: EGLSurface? = null
 
     init {
         display = EGL14.eglGetDisplay(EGL14.EGL_DEFAULT_DISPLAY)
@@ -29,26 +32,34 @@ class GlContext(sharedEglContext: Long? = null) {
         if (context == 0L) {
             throw GlContextException("Failed to create context: ${EGL14.eglGetError()}")
         }
+        noWindow = EGL14.eglCreatePbufferSurface(display, config, intArrayOf(EGL14.EGL_WIDTH, 1, EGL14.EGL_HEIGHT, 1, EGL14.EGL_NONE), 0)
     }
 
     fun use(surface: EGLSurface) {
         if (!makeCurrent(display.nativeHandle, surface.nativeHandle, context)) {
             throw GlContextException("Failed to make current: ${EGL14.eglGetError()}")
         }
+        current = surface
 
         // Allows immediate buffer swapping without waiting for VSync
         EGL14.eglSwapInterval(display, 0)
     }
 
     fun swapBuffers(surface: EGLSurface) {
-        EGL14.eglSwapBuffers(display, surface)
+        if (!EGL14.eglSwapBuffers(display, surface)) {
+            throw GlContextException("Failed to swap buffers: ${EGL14.eglGetError()}")
+        }
     }
 
     fun release() {
+        current = null
         EGL14.eglMakeCurrent(display, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_CONTEXT)
     }
 
     fun destroy() {
+        if (noWindow != EGL14.EGL_NO_SURFACE) {
+            EGL14.eglDestroySurface(display, noWindow)
+        }
         destroyContext(display.nativeHandle, context)
         EGL14.eglTerminate(display)
         EGL14.eglReleaseThread()
@@ -58,7 +69,12 @@ class GlContext(sharedEglContext: Long? = null) {
     }
 
     fun createWindowSurface(surface: Surface): EGLSurface {
-        val eglSurface = EGL14.eglCreateWindowSurface(display, config, surface, intArrayOf(EGL14.EGL_NONE), 0)
+        val eglSurface = try {
+            EGL14.eglCreateWindowSurface(display, config, surface, intArrayOf(EGL14.EGL_NONE), 0)
+        } catch (error: IllegalArgumentException) {
+            // Android took the window away a moment ago.
+            throw GlContextException("The window is gone: ${error.message}")
+        }
         if (eglSurface == EGL14.EGL_NO_SURFACE) {
             throw GlContextException("Failed to create window surface: ${EGL14.eglGetError()}")
         }
@@ -67,6 +83,10 @@ class GlContext(sharedEglContext: Long? = null) {
     }
 
     fun destroyWindowSurface(eglSurface: EGLSurface) {
+        // EGL keeps a surface for as long as it is current, and the window along with it. So another one takes its place first.
+        if (eglSurface == current) {
+            if (makeCurrent(display.nativeHandle, noWindow.nativeHandle, context)) current = noWindow else release()
+        }
         EGL14.eglDestroySurface(display, eglSurface)
     }
 

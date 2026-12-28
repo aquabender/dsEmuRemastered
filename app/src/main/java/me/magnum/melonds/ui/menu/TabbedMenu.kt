@@ -320,7 +320,10 @@ internal class TabbedMenu(
     private fun show(index: Int, keep: Boolean = false, onTabs: Boolean = false) {
         chosen = index
         folder.chosen = index
-        if (!keep) cursor.start(onTabs)
+        if (!keep) {
+            cursor.start(onTabs)
+            lines = emptyList()
+        }
         fill()
         if (!keep) scroll.scrollTo(0, 0)
     }
@@ -345,8 +348,10 @@ internal class TabbedMenu(
         scroll.removeAllViews()
         scroll.addView(builder.column)
         column = builder.column
+        // A choice can add rows above its own, or take some away. The pad stays on it.
+        val title = lines.getOrNull(cursor.row)?.title
         lines = builder.lines
-        cursor.fit(lines.map { it.stops.size })
+        cursor.fit(lines.map { it.stops.size }, lines.indices.filter { title != null && lines[it].title == title })
         point()
     }
 

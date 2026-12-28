@@ -31,10 +31,10 @@ internal class Press(
 
 /** Builds one page. The pad can reach whatever has a stop in [lines]. */
 internal class PageBuilder(val ui: TwinUi, val width: Int, private val refresh: () -> Unit) {
-    class Line(val view: View, val stops: List<Stop>)
+    class Line(val view: View, val stops: List<Stop>, val title: String? = null)
 
     /** A title with a note. [ask] puts a question in the place of the note, and null brings the note back. */
-    class Words(val view: View, val ask: (String?) -> Unit)
+    class Words(val title: String, val view: View, val ask: (String?) -> Unit)
 
     val column = ui.column()
     val lines = mutableListOf<Line>()
@@ -58,7 +58,7 @@ internal class PageBuilder(val ui: TwinUi, val width: Int, private val refresh: 
         }
         val view = SettingRow(ui, words.view, control)
         column.addView(view, LinearLayout.LayoutParams(-1, -2).apply { setMargins(ui.dp(6), 0, ui.dp(6), 0) })
-        if (stops.isNotEmpty()) lines.add(Line(view, stops.asList()))
+        if (stops.isNotEmpty()) lines.add(Line(view, stops.asList(), words.title))
         afterRow = true
         return view
     }
@@ -72,7 +72,7 @@ internal class PageBuilder(val ui: TwinUi, val width: Int, private val refresh: 
             addView(ui.label(title, 16, ui.ink, true).apply { setPadding(0, 0, 0, 0) })
             addView(below)
         }
-        return Words(view) { question ->
+        return Words(title, view) { question ->
             below.minHeight = below.height
             below.text = question ?: note
             below.setTextColor(if (question == null) ui.soft else ui.red)

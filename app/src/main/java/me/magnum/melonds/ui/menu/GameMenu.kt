@@ -14,6 +14,7 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.Space
 import androidx.activity.ComponentActivity
+import androidx.appcompat.app.AlertDialog
 import androidx.core.content.edit
 import androidx.preference.PreferenceManager
 import kotlinx.coroutines.CancellationException
@@ -32,6 +33,7 @@ import me.magnum.melonds.domain.model.SaveStateSlot
 import me.magnum.melonds.domain.model.rom.Rom
 import me.magnum.melonds.impl.layout.OnePanel
 import me.magnum.melonds.impl.layout.ThorSettings
+import me.magnum.melonds.impl.system.CrashReport
 import me.magnum.melonds.packs.PackManifest
 import me.magnum.melonds.packs.PackRef
 import me.magnum.melonds.parcelables.RomInfoParcelable
@@ -584,6 +586,26 @@ internal abstract class GameMenu(
         }
         if (findingGame) return
         action("All settings", "Folders, system files, achievements, layouts and more", settingsScreen(null))
+        lastCrash?.let { crash ->
+            action("Last crash", "${describe(crash.time)}  ·  ${crash.kind}", Press("Show") { show(crash) })
+        }
+    }
+
+    private val crashes = CrashReport(host)
+    private val lastCrash by lazy { crashes.last() }
+
+    /** What somebody who looks for the reason needs to know. The owner sees all of it before it goes anywhere. */
+    private fun show(crash: CrashReport.Crash) {
+        // The lower panel does not lie under a window that is open on the upper one.
+        if (host.hasWindowFocus()) scope.launch {
+            val text = withContext(Dispatchers.IO) { crashes.text(crash) }
+            AlertDialog.Builder(host).setTitle("Last crash").setMessage(text)
+                .setPositiveButton("Share") { _, _ ->
+                    host.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), null))
+                }
+                .setNegativeButton("Close", null)
+                .show().getButton(AlertDialog.BUTTON_POSITIVE).requestFocus()
+        }
     }
 
     fun importProfile(uri: Uri) = news("Import") { key ->

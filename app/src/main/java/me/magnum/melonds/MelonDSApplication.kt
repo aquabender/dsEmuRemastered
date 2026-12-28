@@ -14,6 +14,7 @@ import kotlinx.coroutines.launch
 import me.magnum.melonds.common.UriFileHandler
 import me.magnum.melonds.common.uridelegates.UriHandler
 import me.magnum.melonds.domain.repositories.SettingsRepository
+import me.magnum.melonds.impl.system.CrashReport
 import me.magnum.melonds.migrations.Migrator
 import javax.inject.Inject
 
@@ -34,6 +35,7 @@ class MelonDSApplication : Application(), Configuration.Provider {
 
     override fun onCreate() {
         super.onCreate()
+        CrashReport(this).watch()
         createNotificationChannels()
         applyTheme()
         performMigrations()

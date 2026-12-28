@@ -40,11 +40,8 @@ class ThorIdentification(
                 })
                 label.show()
                 labels.add(label)
-            } catch (_: WindowManager.InvalidDisplayException) {
-                return@forEachIndexed
-            } catch (_: WindowManager.BadTokenException) {
-                return@forEachIndexed
-            } catch (_: SecurityException) {
+            } catch (error: RuntimeException) {
+                android.util.Log.w("Twinleaf", "Panel ${display.displayId} is not available", error)
                 return@forEachIndexed
             }
             options += "▲ This panel above $symbol  ${peer.name}"

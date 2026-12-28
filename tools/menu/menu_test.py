@@ -1,9 +1,9 @@
 """Drives the menu of a running game in the simulator and checks what each control really does.
 
-Usage: python -B tools/menu/menu_test.py <adb serial of a simulator> [games] [settings] [pad] [panels] [touch]
+Usage: python -B tools/menu/menu_test.py <adb serial of a simulator> [games] [settings] [pad] [panels] [touch] [crash]
 Needs ANDROID_HOME, the debug app and one display of 1920x1080 with 260 dpi (adb shell "wm size 1920x1080; wm density 260").
 It plays Prism Isle and replaces the game profiles, some settings and the panel pairing in the app,
-so it refuses to run on a real device. It takes about three minutes.
+so it refuses to run on a real device. It takes about four minutes.
 """
 import hashlib
 import html
@@ -386,6 +386,68 @@ def real_pad():
     check('pad: B goes back to the game', sum(min(pixel) > 90 for pixel in game) < sum(min(pixel) > 90 for pixel in menu) / 2)
 
 
+def last_crash():
+    """Ends the running game in several ways, and looks for what the System tab says about that later."""
+    def system():
+        play('')
+        press(L3, wait=1.1)
+        Screen().tap('System')
+        shell('input swipe 960 900 960 200 200; input swipe 960 900 960 200 200')
+        time.sleep(.8)
+        return Screen()
+
+    def details():
+        system().tap('Show', wait=1.2)
+        return Screen()
+
+    text = lambda screen: next((name for name, _, _ in screen.nodes if name and name.startswith('Twinleaf DS ')), '')
+    process = lambda: shell(f'pidof {APP} || true')
+
+    def end(command):
+        old = process()
+        shell(command.replace('PID', old))
+        # Android starts the app again if there is still something below the game.
+        until(lambda: process() != old)
+        time.sleep(1)
+
+    # Otherwise Android asks what to do with an app that keeps crashing.
+    shell('settings put global hide_error_dialogs 1')
+    try:
+        play('')
+        shell(f'am clear-exit-info --user all {APP}')
+        play('')
+        press(3, wait=1.5)
+        shell(f'am kill {APP}')
+        time.sleep(1)
+        screen = system()
+        check('no crash: an app that was closed says nothing', screen.has('All settings') and not screen.has('Last crash'))
+
+        end(f'am crash {APP}')
+        screen = details()
+        said = text(screen)
+        check('crash: an exception is there with its place in the code', 'An error in the app' in said and ', thread main' in said
+              and 'shell-induced crash' in said and '\tat android.app.ActivityThread' in said, said[:400])
+        screen.tap('SHARE', wait=2)
+        check('crash: the text can be passed on', 'Chooser' in shell('dumpsys activity activities | grep -i resumed'))
+        press(4, wait=1.2)
+        check('crash: and then the menu is still open', Screen().has('Last crash', 'All settings'))
+        shell(f'run-as {APP} rm files/last_crash.txt')
+        said = text(details())
+        check('crash: without its own note, the app finds the exception in the log', 'shell-induced crash' in said, said[:400])
+
+        # A running game has its own handler for SIGSEGV, and that ignores one from outside.
+        end(f'run-as {APP} kill -ABRT PID')
+        said = text(details())
+        check('crash: one in native code has its signal, its thread and its place', 'An error in native code' in said
+              and 'Signal 6 (SIGABRT)' in said and '\nThread: ' in said and '\n#00 lib' in said, said[:400])
+
+        end(f'run-as {APP} kill -TERM PID')
+        said = text(details())
+        check('crash: a game that Android ends is one too', 'It was ended while it was in use' in said and 'SIGNALED' in said, said[:400])
+    finally:
+        shell(f'settings delete global hide_error_dialogs; am clear-exit-info --user all {APP}')
+
+
 def main():
     if shell('getprop ro.kernel.qemu') != '1' and shell('getprop ro.boot.qemu') != '1':
         sys.exit('This is not a simulator.')
@@ -394,7 +456,7 @@ def main():
     forget_played()
     # Rewind adds a row to the States tab.
     shell(f"run-as {APP} sed -i 's/name=\"enable_rewind\" value=\"true\"/name=\"enable_rewind\" value=\"false\"/' shared_prefs/{APP}_preferences.xml")
-    parts = {'games': games_and_states, 'settings': settings, 'pad': real_pad, 'panels': two_panels, 'touch': touch}
+    parts = {'games': games_and_states, 'settings': settings, 'pad': real_pad, 'panels': two_panels, 'touch': touch, 'crash': last_crash}
     for name in sys.argv[2:] or parts:
         parts[name]()
     shell(f'am force-stop {APP}')

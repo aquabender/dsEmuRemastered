@@ -3,11 +3,14 @@ package me.magnum.melonds.ui.emulator.render
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.Message
+import android.util.Log
 import androidx.core.os.bundleOf
 import me.magnum.melonds.MelonDSAndroidInterface
 import me.magnum.melonds.MelonEmulator
 import me.magnum.melonds.domain.model.render.PresentFrameWrapper
 import me.magnum.melonds.ui.emulator.EmulatorSurfaceView
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 class FrameRenderCoordinator {
 
@@ -15,27 +18,26 @@ class FrameRenderCoordinator {
     private val glContext: GlContext
     private val frameRenderThread = FrameRenderThread()
     private val presentFrameWrapper = PresentFrameWrapper()
-    private val surfacesLock = Any()
-    private val managedSurfaces = mutableListOf<EmulatorSurfaceView>()
-    private val surfacesPendingRemoval = mutableListOf<EmulatorSurfaceView>()
+    /** In the order in which they are drawn. Every change makes a new list, so neither thread has to wait for the other one. */
+    @Volatile private var managedSurfaces = emptyList<EmulatorSurfaceView>()
 
     init {
         glContext = GlContext(MelonDSAndroidInterface.getEmulatorGlContext())
         frameRenderThread.start()
     }
 
-    fun addSurface(surface: EmulatorSurfaceView) {
-        synchronized(surfacesLock) {
-            managedSurfaces.add(surface)
-        }
+    /**
+     * [last] is for the panel of the activity. Its window is there the whole time, so it is the one that stays current
+     * between two frames, whenever the other panel comes or goes.
+     */
+    fun addSurface(surface: EmulatorSurfaceView, last: Boolean = false) {
+        surface.onWindowGone = { frameRenderThread.leaveWindow(surface) }
+        managedSurfaces = if (last) managedSurfaces + surface else listOf(surface) + managedSurfaces
     }
 
     fun removeSurface(surface: EmulatorSurfaceView) {
-        synchronized(surfacesLock) {
-            managedSurfaces.remove(surface)
-            surfacesPendingRemoval.add(surface)
-            frameRenderThread.requestSurfaceDestruction()
-        }
+        managedSurfaces = managedSurfaces - surface
+        frameRenderThread.leaveWindow(surface)
     }
 
     fun renderFrame(frameDeadlineNanos: Long?) {
@@ -50,7 +52,7 @@ class FrameRenderCoordinator {
 
     private inner class FrameRenderThread : HandlerThread("FrameRenderThread") {
 
-        private var handler: Handler? = null
+        @Volatile private var handler: Handler? = null
         @Volatile private var running = true
         private val renderStatistics = RenderStatistics()
 
@@ -82,7 +84,6 @@ class FrameRenderCoordinator {
                 override fun handleMessage(msg: Message) {
                     when (msg.what) {
                         MSG_RENDER_FRAME -> renderFrame(msg.data.getLong(MSG_RENDER_FRAME_FRAME_DEADLINE_NS))
-                        MSG_DESTROY_SURFACES -> destroySurfaces()
                         MSG_STOP -> stopThread()
                     }
                 }
@@ -97,9 +98,17 @@ class FrameRenderCoordinator {
             }
         }
 
-        fun requestSurfaceDestruction() {
-            handler?.removeMessages(MSG_DESTROY_SURFACES)
-            handler?.sendEmptyMessage(MSG_DESTROY_SURFACES)
+        /** Returns when this thread has left the window of [surface]. There is a limit, because the UI thread must never hang. */
+        fun leaveWindow(surface: EmulatorSurfaceView) {
+            if (!running) return
+            val left = CountDownLatch(1)
+            val waits = handler?.postAtFrontOfQueue {
+                surface.leaveWindow(glContext)
+                left.countDown()
+            }
+            if (waits == true && !left.await(LEAVE_WINDOW_TIMEOUT_MS, TimeUnit.MILLISECONDS)) {
+                Log.w("Twinleaf", "The drawing thread is still busy with a window that goes away")
+            }
         }
 
         fun requestStop() {
@@ -111,36 +120,21 @@ class FrameRenderCoordinator {
             if (!running)
                 return
 
-            synchronized(surfacesLock) {
-                val deadline = if (frameDeadlineNanos > 0) {
-                    // Use 2 times the average render duration to be safe. A large margin is required because only the CPU time is being measured and the GPU is performing
-                    // additional work, which is not being measured. As a future improvement, GPU time can be taken into account as well to obtain a more accurate deadline
-                    frameDeadlineNanos - (renderStatistics.getMeanRenderDurationNs() * 2f).toLong()
-                } else {
-                    0L
-                }
-                MelonEmulator.presentFrame(deadline, frameRenderCallback)
+            val deadline = if (frameDeadlineNanos > 0) {
+                // Use 2 times the average render duration to be safe. A large margin is required because only the CPU time is being measured and the GPU is performing
+                // additional work, which is not being measured. As a future improvement, GPU time can be taken into account as well to obtain a more accurate deadline
+                frameDeadlineNanos - (renderStatistics.getMeanRenderDurationNs() * 2f).toLong()
+            } else {
+                0L
             }
-        }
-
-        private fun destroySurfaces() {
-            synchronized(surfacesLock) {
-                surfacesPendingRemoval.forEach {
-                    it.stop(glContext)
-                }
-                surfacesPendingRemoval.clear()
-            }
+            MelonEmulator.presentFrame(deadline, frameRenderCallback)
         }
 
         private fun stopThread() {
             managedSurfaces.forEach {
-                it.stop(glContext)
+                it.leaveWindow(glContext)
             }
-            surfacesPendingRemoval.forEach {
-                it.stop(glContext)
-            }
-            managedSurfaces.clear()
-            surfacesPendingRemoval.clear()
+            managedSurfaces = emptyList()
 
             glContext.release()
             glContext.destroy()
@@ -166,9 +160,10 @@ class FrameRenderCoordinator {
 
     private companion object {
         const val MSG_RENDER_FRAME = 1
-        const val MSG_DESTROY_SURFACES = 2
-        const val MSG_STOP = 3
+        const val MSG_STOP = 2
 
         const val MSG_RENDER_FRAME_FRAME_DEADLINE_NS = "frame-deadline"
+
+        const val LEAVE_WINDOW_TIMEOUT_MS = 1000L
     }
 }

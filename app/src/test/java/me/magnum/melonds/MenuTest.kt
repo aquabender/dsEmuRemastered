@@ -69,6 +69,21 @@ class MenuTest {
         assertEquals(-1 to 0, cursor.at())
     }
 
+    @Test
+    fun `the cursor goes along with its row`() {
+        val cursor = MenuCursor()
+        cursor.vertical(7, List(9) { listOf(100) })
+        assertEquals(7 to 0, cursor.at())
+        cursor.fit(List(6) { 1 }, listOf(3))
+        assertEquals("from one panel to both, the row for the panels is higher up", 3 to 0, cursor.at())
+        cursor.fit(List(9) { 1 }, listOf(7))
+        assertEquals(7 to 0, cursor.at())
+        cursor.fit(List(9) { 1 }, listOf(0, 7, 8))
+        assertEquals("rows can have the same title", 7 to 0, cursor.at())
+        cursor.fit(List(4) { 1 })
+        assertEquals("a row that is gone", 3 to 0, cursor.at())
+    }
+
     private fun header(code: String, unit: Int, capacity: Int, revision: Int) = ByteArray(64).apply {
         code.encodeToByteArray().copyInto(this, 0x0C)
         "01".encodeToByteArray().copyInto(this, 0x10)

@@ -143,6 +143,16 @@ class ExternalPresentation(
         surfaceView.updateRendererConfiguration(newRendererConfiguration)
     }
 
+    /** Android may refuse the window after [onStart], and never calls [onStop] then. */
+    override fun show() {
+        try {
+            super.show()
+        } catch (error: RuntimeException) {
+            frameRenderCoordinator.removeSurface(surfaceView)
+            throw error
+        }
+    }
+
     override fun onStart() {
         super.onStart()
         frameRenderCoordinator.addSurface(surfaceView)

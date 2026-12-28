@@ -1,21 +1,25 @@
 """Checks how both screens share one panel, and the menu beside the game, in the simulator.
 
 Usage: python -B tools/menu/one_panel_test.py <adb serial of a simulator> [places] [corners] [touch] [edges] [cross] [swap] [sticks]
-       [menu] [look] [speed] [away] [wide] [upright] [both] [library]
+       [menu] [look] [speed] [away] [wide] [upright] [both] [switch] [stuck] [library]
 Needs ANDROID_HOME, the debug app and one display of 1920x1080 with 260 dpi
 (adb shell "wm size 1920x1080; wm density 260"). It plays the panel test and replaces the game profiles
 and the panel settings in the app, so it refuses to run on a real device. Each part takes about a minute.
+The part "stuck" needs JAVA_HOME too, for the debugger of the JDK.
 """
 import hashlib
 import html
 import json
+import os
 import re
+import subprocess
 import sys
 import threading
 import time
+from pathlib import Path
 
 import menu_test as m
-from menu_test import A, B, DOWN, L1, L3, LEFT, R1, RIGHT, UP, Screen, check, press, shell, until
+from menu_test import A, B, DOWN, L1, L3, LEFT, R1, RIGHT, UP, Screen, adb, check, press, shell, until
 
 R3 = 107
 # The scene fills its screens with the first two colors, draws in white where the pen is, and has a yellow cursor for the cross.
@@ -531,6 +535,118 @@ def both():
         shell('settings delete global overlay_display_devices')
 
 
+# Android writes this into its log when it takes away a window that something still draws into. "Drawing on panel" is from the app itself.
+HELD = 'freed while being dequeued|unknown buffer|disconnect failed|disconnect: not connected|Drawing on panel|still busy with a window'
+
+
+def drawn():
+    """How many pictures each panel gets in a second."""
+    layers = [line for line in shell('dumpsys SurfaceFlinger --list').split('\n') if line.startswith('SurfaceView') and '(BLAST)' in line]
+    shell('dumpsys SurfaceFlinger --latency-clear')
+    time.sleep(1)
+    times = (re.findall(r'^\d+\t(\d+)\t\d+$', shell(f"dumpsys SurfaceFlinger --latency '{layer}'"), re.M) for layer in layers)
+    return [sum(0 < int(shown) < 2 ** 62 for shown in panel) for panel in times]
+
+
+def switch():
+    """Both panels, one of them and both again, while a game runs. Each time, a window that the game draws into goes away or comes back."""
+    # A Thor has a home screen on its lower panel too.
+    shell('settings put global overlay_display_devices 1240x1080/320,should_show_system_decorations')
+    time.sleep(2)
+    second = max(map(int, re.findall(r'mDisplayId=(\d+)', shell('dumpsys display'))))
+    lower = lambda: m.Capture().area(*m.LOWER)
+    alike = lambda one, other: sum(a == b for a, b in zip(one, other)) > len(one) * .99
+    # The scene draws in white below the pen. The simulator shows the lower panel at half its size.
+    white = lambda: max(min(pixel) for pixel in m.Capture().area(range(290, 332, 2), range(250, 292, 2)))
+    app = lambda: shell(f'pidof {m.APP} || true').strip()
+    log = lambda: re.findall(f'.*(?:{HELD}).*', shell('logcat -d'))
+    try:
+        for name, choice in (('one large', {'kind': LARGE, 'large': 1}), ('stacked', {'kind': STACKED, 'gap': 16}),
+                             ('side by side', {'kind': BESIDE}), ('turned', {'kind': LARGE, 'turn': 1})):
+            shell('logcat -c')
+            play(more=m.PAIR, **choice)
+            running, above, below = app(), picture().screens(), lower()
+            press(L3, wait=1)
+            press(R1, R1, DOWN, DOWN, DOWN, RIGHT, wait=.9)
+            alone = Screen()
+            check(f'switch: {name}: the menu goes to the panel that is left, and the pad stays on its row',
+                  alone.has('Panels: Both') and 'Panels: One' in alone.cursor(), alone.cursor())
+            alone.tap('Panels: Both', wait=1.2)
+            check(f'switch: {name}: a finger brings the second panel back, with the menu on it', app() == running and until(m.on_lower))
+            # After a finger, the first press only shows where the pad is.
+            press(UP, *(RIGHT, LEFT) * 4, wait=.3)
+            check(f'switch: {name}: so does the pad, several times in a row', app() == running and until(m.on_lower))
+            press(B, wait=.8)
+            check(f'switch: {name}: both pictures are as before', picture().screens() == above and alike(lower(), below), picture().screens(), above)
+            pictures = drawn()
+            check(f'switch: {name}: both panels get new pictures', len(pictures) == 2 and min(pictures) > 20, pictures)
+            plain, touched = white(), during(lambda: shell(f'input -d {second} swipe 620 540 620 540 2600'), white)
+            check(f'switch: {name}: a finger on the lower panel reaches the game', touched and touched > plain + 40, plain, touched)
+            check(f'switch: {name}: nothing drew into a window that was gone', not log(), len(log()), *log()[:2])
+        play(more=m.PAIR + '<boolean name="single" value="true" />', kind=LARGE, large=1)
+        running = app()
+        press(L3, wait=1)
+        press(R1, R1, wait=.9)
+        Screen().tap('Panels: Both', wait=1.2)
+        press(B, wait=.8)
+        pictures = drawn()
+        check('switch: a game that began on one panel can go on on both', app() == running and len(pictures) == 2 and min(pictures) > 20, pictures)
+    finally:
+        shell('settings delete global overlay_display_devices')
+
+
+def stuck():
+    """A debugger holds the thread that draws while the panels are switched. Nothing else may wait for it, or Android ends the game."""
+    app = lambda: shell(f'pidof {m.APP} || true').strip()
+    place = 'me.magnum.melonds.ui.emulator.EmulatorSurfaceView.doFrame'
+    shell('settings put global hide_error_dialogs 1; settings put global overlay_display_devices 1240x1080/320')
+    time.sleep(2)
+    try:
+        for name, single in ('from one panel to both', True), ('from both panels to one', False):
+            play(more=m.PAIR + f'<boolean name="single" value="{str(single).lower()}" />', kind=LARGE, large=1)
+            running = app()
+            press(L3, wait=1)
+            press(R1, R1, *([] if single else [DOWN] * 3), wait=.8)
+            box = Screen().place('Panels: Both') if single else None
+            adb('forward', 'tcp:8702', f'jdwp:{running}')
+            debugger = subprocess.Popen([str(Path(os.environ['JAVA_HOME'], 'bin/jdb')), '-connect',
+                                         'com.sun.jdi.SocketAttach:hostname=127.0.0.1,port=8702'],
+                                        stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+            try:
+                def say(*lines):
+                    debugger.stdin.write('\n'.join(lines) + '\n')
+                    debugger.stdin.flush()
+
+                time.sleep(2)
+                say(f'stop thread in {place}')
+                time.sleep(2)
+                if single:
+                    shell(f'input tap {(box[0] + box[2]) // 2} {(box[1] + box[3]) // 2}')
+                else:
+                    press(RIGHT, wait=.2)
+                # Android waits five seconds for an answer to a key. The menu ignores this one.
+                keys = [subprocess.Popen([m.ADB, '-s', sys.argv[1], 'shell', f'input keyevent {m.VIEW}']) for _ in range(2)]
+                alive = not until(lambda: app() != running, 9)
+                if alive:
+                    say(f'clear {place}', 'resume')
+                    time.sleep(1.5)
+                for key in keys:
+                    key.wait()
+            finally:
+                debugger.kill()
+                held = 'FrameRenderThread' in debugger.stdout.read()
+                adb('forward', '--remove', 'tcp:8702')
+            check(f'stuck: {name}: the game waits for nothing', held and alive, held, alive)
+            if not alive:
+                continue
+            time.sleep(1)
+            press(B, wait=1)
+            pictures = drawn()
+            check(f'stuck: {name}: and it goes on afterwards', len(pictures) == 1 + single and min(pictures) > 20, pictures)
+    finally:
+        shell('settings delete global overlay_display_devices; settings delete global hide_error_dialogs')
+
+
 def library():
     """The same choices for a game that is not running."""
     import library_test as lib
@@ -555,7 +671,7 @@ def main():
     for game in (PANELS, ISLE):
         m.adb('push', str(game.file), f'{m.FOLDER}/{game.name}.nds')
     parts = {'places': places, 'corners': corners, 'touch': touch, 'edges': edges, 'cross': cross, 'swap': swap, 'sticks': sticks, 'menu': menu, 'look': look, 'speed': speed, 'away': away,
-             'wide': wide, 'upright': upright, 'both': both, 'library': library}
+             'wide': wide, 'upright': upright, 'both': both, 'switch': switch, 'stuck': stuck, 'library': library}
     read_colors()
     for name in sys.argv[2:] or parts:
         parts[name]()
