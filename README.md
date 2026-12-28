@@ -14,10 +14,24 @@ Install the APK from the [newest pre-release](https://github.com/aquabender/dsEm
 - **Games** has the running game and the last played ones. **States** has eight slots and the quick save, with pictures.
 - What cannot be undone asks first. Press the red button again to do it.
 
-The steps for older builds below use the names of the old menu. This is where things are now:
+### The library
 
-| Old menu | New menu |
+**This part is not in a pre-release yet.** It is tested in the simulator, but not on a Thor. You can [build it](#build-and-install) yourself.
+
+![The library with its cards, and the tabs of a game that is not running](docs/avd/library.jpg)
+
+- Every game is a card with its icon, name, region, size and maker. **A** or a tap on **Play** starts it where you left it.
+- The same tabs are there for a game that is not running. On two panels they are on the lower one and belong to the chosen card. Press **L1** or **R1** to use them with the pad, and **B** to go back to the cards. On one panel the shoulder buttons or a tap on a card open them.
+- The **Game** tab has Play and Start over. It also has the settings that were behind the gear: name, console, GBA slot and microphone. **States** starts the game from any of its states.
+- What you change there counts from the next start of the game.
+- **Up** from the first row leads to search, sort and settings.
+
+The steps for older builds below use the names of the old menu and the old profile page. This is where things are now:
+
+| Before | Now |
 | --- | --- |
+| Hold a card → Profile | The tabs of the game |
+| The gear of a game | Game |
 | Graphics → Widescreen, Save & play | Display → Widescreen |
 | Graphics → Original, Use profile | Graphics → Picture |
 | Graphics → HD pack, Profile → Import zip | Packs |
@@ -35,7 +49,7 @@ The next time you open a game, it goes on at the same spot. It does not matter h
 
 - To start a game from its beginning, press **Reset** in the Games tab.
 - If the save file has changed since then, the app asks. **Use save file** starts the game from the beginning with this save file. **Continue** goes on where you left off and brings back the save file from back then.
-- The last card in the **States** tab shows the place. On two panels the library shows its date.
+- The last card in the **States** tab shows the place. So does the **Game** tab in the library, where **Start over** starts the game from its beginning.
 - **System → Continue where you left off** turns it off.
 - Keep saving inside your games. A later build may not be able to read a place from this one.
 - Each game needs about 20 MB for it. It does not work in hardcore mode and in DSi mode.
@@ -114,11 +128,11 @@ Install the debug APK over Milestone 2 with the same signing key. The original T
 
 Keep your game directory and saves. The Panel Test JSON example is optional and opens from Profile → Import profile.
 
-- Move between cards with the D-pad and start the selected game with A. The second panel shows its local save slots, last-played date and active profile. Press L1 or R1 to switch to those actions, use Left and Right, then A. Press B to return. On a single panel, hold a card or use a shoulder. The gear opens game settings. Use the overflow menu to toggle OLED dark mode.
+- Move between cards with the D-pad and start the selected game with A. L1 or R1 opens [the tabs of the game](#the-library), B returns. The dark look is under **System**, and in the menu at the top right.
 - Open the menu with L3, Mode or Android Back. The [table above](#milestone-6--one-menu-with-tabs) shows where everything is. The settings for all games, the button mapping and the cheat list still open as Android screens and come back to the menu.
 - **Display → Upper screen** puts the touch LCD on the upper panel for this game. R3 swaps at any time during play. **Same size on both panels** shows two rulers. Reduce the physically wider LCD until the marks align, then Save. Reset and Save to remove trim. Trimming uses fractional scaling on that LCD.
 - **Controls → Left stick → Stylus** steers with the left stick. The small picture shows the circle and the stylus. Try the stick right there, or tap the picture to move the center. In the game a stroke starts outside the dead zone. Lift the stick to neutral after direct touch. The right stick can move a cursor, and its button draws. With the touch LCD above, hold L2 or R2 and drag across the lower panel to use it as a pad. Pad and cursor never share a button.
-- **System → Game profile** exports, imports or resets all choices for a game. For a game that is not running, hold its card and choose **Profile**. See the [profile format, schema and Panel Test example](docs/profiles/README.md). A file hash check can take time on large games. Unverified files use global defaults. The widescreen settings 16:10 and 16:9 need a [patch for the exact version](docs/WIDESCREEN.md) of the game. Wide 3D does not.
+- **System → Game profile** exports, imports or resets all choices for a game. See the [profile format, schema and Panel Test example](docs/profiles/README.md). A file hash check can take time on large games. Unverified files use global defaults. The widescreen settings 16:10 and 16:9 need a [patch for the exact version](docs/WIDESCREEN.md) of the game. Wide 3D does not.
 
 ## Build and install
 

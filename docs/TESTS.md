@@ -815,3 +815,83 @@ Open. The build was published on 2026-12-27. The owner has this list, and the re
 2. Leave a game with Home, with Stop, with sleep and by swiping the app away, and open it again, several times. It goes on each time.
 3. Does the game still run at full speed?
 4. On other islands, in the Temple of the Ocean King or out at sea: is anything missing at the sides?
+
+## Milestone 6, part 3 · the library
+
+App code [12eee9b9](https://github.com/aquabender/dsEmuRemastered/commit/12eee9b9), step 5 of [Milestone 6](MILESTONE-6.md#library). APK SHA-256 `56d857ffda227073c7b73b9e536a2fbf726541f4a7bee910efe1e2aeef7652a6`, same signer as before. It is not published. **Everything here comes from the simulator. There is no report from a Thor.**
+
+### Automated checks
+
+- The app builds for arm64-v8a, armeabi-v7a and x86_64. All 63 JVM tests and all 15 instrumentation tests passed. The native libraries, shaders and assets are byte-identical to the published update 3, and the permissions are the same.
+- The older checks passed again: 19 of `tools/widescreen/scene_test.py`, 46 of `tools/menu/menu_test.py` and 70 of `tools/states/resume_test.py`, the last ones with the saves in the app's own folder and next to the games.
+- With widescreen off, all six test scenes are identical to update 3, pixel by pixel.
+- Four checks of `menu_test.py` failed at first. The Games tab has a card for each of the last games, and Reset and Stop are below them. Until now only starts from the library counted, and now every start does, so there were two rows of cards and the test pressed the wrong place. The tests start without other games now.
+- One check of `menu_test.py` had never tested what it says. It is about a pad that reports its cross twice, and Android dropped the second report of the made-up pad. With another model both arrive, and the check still passes.
+- `tools/menu/library_test.py` is new. It uses the library with keys, a finger and made-up gamepads, and looks at the texts, the picture, the files and what the game does afterwards. All 92 checks passed.
+
+| Part | Checks | What it does |
+| --- | ---: | --- |
+| cards | 9 | Facts on the cards, the way of the pad, Play with A and with a finger, the way back from a game |
+| pad | 8 | Opens and closes the tabs in every way. The pad comes back to the chosen card |
+| sorting | 3 | By the last time played, the same turned around, and the way to it with the pad |
+| many | 4 | 61 more games: a held cross, once as an axis and once as buttons, a new order, and games whose files are gone |
+| names | 10 | Rename, search, console, microphone and GBA slot |
+| tabs | 17 | All nine tabs. The game then starts with everything that was chosen |
+| places | 6 | The place where a game was left, Start over, and the switch for it |
+| once | 2 | Start over counts for one start only, also when Android ends the app and brings it back |
+| states | 8 | Starts from a state, asks before it replaces a save file, and comes back from a damaged state |
+| packs | 4 | An import while Android ends the app, a pack of another game, deleting a pack |
+| profiles | 3 | Export and import, also while Android ends the app |
+| panels | 11 | The tabs on the lower panel, a panel that goes away and comes back, sleep |
+| touch | 7 | A finger on both panels |
+
+### Tried by hand
+
+| Check | Result |
+| --- | --- |
+| Light and dark look at 1920×1080, on panels like those of the Thor, and at a width of 400 dp | Nothing is cut off. A long name takes two lines and then ends with "…" |
+| 127 games, renamed copies of a test scene | All are there right after the start, with the right facts on each card |
+| A game whose file is gone | Its tabs say that the file cannot be read. Play leads to a message and back. Refresh takes the card away |
+| No folder of games yet | The pad starts on the button, and that opens Android's folder picker |
+| Achievements in the Game tab | The page opens, and Back leads to the same tab. Without an account it only offers to sign in |
+| Android's list for a new shortcut | As before |
+| Update over the published build, after filling it with a name, a microphone and a GBA slot choice, an order, a volume, a profile, a state and a place | Everything is still there, and all 32 files are unchanged. The game goes on with the same picture |
+| Phantom Hourglass and Animal Crossing, from the owner's own copies | The cards and tabs show the right name, maker, size and version |
+
+### Faults that this work showed
+
+These were in the new code only and never in a release. All are fixed:
+
+- A held cross lost its card in a long library. Android lays the grid out again when a card gets its texts, and drops cards that are out of sight. The pad was on one of them.
+- After the tabs were closed with the pad, Android put it on the first card. A then started the wrong game.
+- A did nothing after a finger on the buttons at the top.
+- The button or card with the pad turned gray on Android 12 and newer.
+
+These are older, and the published builds have them. They are fixed too:
+
+| Fault | How it shows |
+| --- | --- |
+| Sorting by **Recently played** contradicts itself for games that were never played | The same comparison was tried on the PC with 2,000 made-up lists of each size. In one direction up to 32 of them, 1.6 percent, ended with an error that would close the app. That needs 32 games or more. Nearly every list with such games also changed its order when it was sorted once more |
+| The direction of the order was stored wrongly | After a restart the games were in the other direction |
+| **Refresh ROM list** kept games whose files are gone | Their cards stayed, and starting one led to an error |
+| The search took accents literally | "Pokemon" did not find "Pokémon" |
+| The list of games was emptied before it was written again | It has the names and settings of all games. If Android had ended the app in between, all of them would have been lost. A test found the empty file. Now the old list stays until the new one is complete |
+
+### Not tested
+
+- The list of achievements with a real account.
+- Games on a real memory card, and a library with hundreds of real games.
+- The library over Android's split screen, and with a keyboard or a mouse.
+
+### Thor verification
+
+Open. The build is not published yet. These are the checks for it:
+
+1. The update installs over the previous build. Names, settings, states and saves are still there.
+2. Walk through the cards with the cross, also with the cross held down. The lower panel shows the tabs of the chosen game.
+3. Press **A** on a card. The game goes on where it was left. **Stop** leads back to the same card.
+4. Press **L1** or **R1**, change something in the **Display** or **Graphics** tab, press **B** and start the game. The change is there.
+5. **Game → Start over** starts from the beginning, and **States** starts from a state.
+6. Use the tabs on the lower panel with a finger.
+7. Is the text on the cards and in the tabs large enough, and does scrolling feel smooth?
+8. Does the first look at a large game's tabs take long?

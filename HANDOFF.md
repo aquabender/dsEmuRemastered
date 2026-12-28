@@ -27,7 +27,9 @@ The app code is at 12eee9b9 on `thor-dual-screen`. Later commits only change tes
 
 Passing for arm64-v8a, armeabi-v7a and x86_64. APK SHA-256 `56d857ffda227073c7b73b9e536a2fbf726541f4a7bee910efe1e2aeef7652a6`, same signer as before, versionCode 40, built from 12eee9b9. The local package is `../Milestone-6-part-3/`.
 
-**The complete test run on this build had not finished when this was written.** All 63 JVM tests passed on it. Run the five simulator tests from the list below and the instrumentation tests, and add the report to `docs/TESTS.md`, which has no section for this part yet. On the build before it, which only lacks the safe list of games, the test scenes were identical to update 3 with widescreen off, and all 19 checks of `scene_test.py` passed. All thirteen parts of `library_test.py` passed one by one on earlier builds of the same day.
+Everything passes on this build: 63 JVM tests, 15 instrumentation tests, 92 checks of `library_test.py`, 46 of `menu_test.py`, 19 of `scene_test.py` and 70 of `resume_test.py`, the last ones both with the states in the app's own folder and beside the games. With widescreen off, all six test scenes are identical to update 3, pixel by pixel.
+
+The native libraries, the shaders and the assets are byte-identical to update 3. An update over update 3 kept every name, setting, profile and state. The [test report](docs/TESTS.md#milestone-6-part-3--the-library) has the details.
 
 ## 4. Known bugs and open points
 
