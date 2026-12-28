@@ -9,7 +9,7 @@ On 2026-12-28 the owner asked for step 5 of [the plan](docs/MILESTONE-6.md#steps
 - **A game can start from any of its states or from its beginning.** That counts for one start only. If a state does not work, the app goes back to the library, and the place where the game was left stays.
 - Five faults that the builds before this one have are fixed. The list of games was emptied before it was written again. If Android had ended the app in between, the names and settings of all games would have been lost. Sorting by last played could crash the app with 32 or more games, the direction of the order was stored wrongly, Refresh kept games whose files are gone, and the search did not find "Café" with "Cafe".
 
-[Milestone 6](docs/MILESTONE-6.md#library) says how the library works. This is tested in the simulator only. The owner approved the build, and it was published on 2026-12-28 as [twinleaf-m6-part-3-debug](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m6-part-3-debug), the newest release. **There is no report from the Thor on it yet**, and none on [update 3 of Milestone 5](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m5-update-3-debug) before it.
+[Milestone 6](docs/MILESTONE-6.md#library) says how the library works. This is tested in the simulator only. The owner approved the build, and it was published on 2026-12-28 as [twinleaf-m6-part-3-debug](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m6-part-3-debug), the newest release. The owner confirmed it on their Thor on 2026-12-28, and [update 3 of Milestone 5](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m5-update-3-debug) before it too.
 
 ## 2. Files
 
@@ -59,9 +59,9 @@ The native libraries, the shaders and the assets are byte-identical to update 3.
 
 ## 5. Exact next step
 
-1. The owner tests this release on their Thor. They have [eight checks](docs/TESTS.md#thor-verification-9), which are also in the release notes. The [four checks](docs/TESTS.md#thor-verification-8) of update 3 are still open too, and this build contains update 3. Ask for the result before you start the next part, unless they ask for that part themself. Ask before every release. A yes counts for one build only.
+1. The owner asked for step 6 on 2026-12-28, and it is in work: [one panel](docs/MILESTONE-6.md#one-panel). Look at the newest commits and at [PROGRESS.md](docs/PROGRESS.md) to see how far it is. Stop after it. Ask before every release. A yes counts for one build only.
 2. If the owner reports from the Thor, act on that first. For the library, start with `ui/romlist/LibraryPanels.kt` (panels, pad, which game is chosen) and `LibraryMenu.kt` (content of the tabs). For the menu in a game, start with `ui/menu/TabbedMenu.kt` and `EmulatorMenu.kt`. For the sides, start with `SideLines.cpp`. For things that the game leaves out, start with `wide3d.txt` and `Widescreen.kt`. For going on after a game was left, start with `EmulatorViewModel.kt` and `FileSystemSaveStatesRepository.kt`.
-3. After that comes step 6 of [the plan](docs/MILESTONE-6.md#steps), once the owner says so: screen layouts for one panel, and the menu over the game. Do not start it before.
+3. Nothing after step 6 has a go-ahead.
 
 For reports on the sides of a game:
 - **Still wrong somewhere:** ask for the place, a photo and, if possible, a copy of the save file. The owner's copies of Phantom Hourglass and Animal Crossing are in `../my-games/`. They are for the simulator only and must never go into Git, a release or any service.

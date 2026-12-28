@@ -1,6 +1,6 @@
 # Milestone 6 · One menu for everything
 
-**Status: steps 1 to 3 are done and published as a [pre-release](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m6-part-1-debug), and the owner confirmed them on their Thor. Step 4 is done and published as [part 2](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m6-part-2-debug). The owner confirmed it on their Thor, except for one start that could not go on. The fix is published with [update 3 of Milestone 5](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m5-update-3-debug). Step 5, the library, is done and published as [part 3](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m6-part-3-debug). Both are tested in the simulator only, and there is no report from a Thor yet. Step 6 is open.** On 2026-12-26 the owner asked for the look and the features of [this video](https://www.youtube.com/watch?v=MwtOv53ZTH8), which introduces another DS emulator. It is the guide for this milestone and the ones after it.
+**Status: steps 1 to 3 are done and published as a [pre-release](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m6-part-1-debug), and the owner confirmed them on their Thor. Step 4 is done and published as [part 2](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m6-part-2-debug). The owner confirmed it on their Thor, except for one start that could not go on. The fix is published with [update 3 of Milestone 5](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m5-update-3-debug). Step 5, the library, is done and published as [part 3](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m6-part-3-debug). The owner confirmed both on their Thor on 2026-12-28 and asked for step 6, [one panel](#one-panel), which is in work.** On 2026-12-26 the owner asked for the look and the features of [this video](https://www.youtube.com/watch?v=MwtOv53ZTH8), which introduces another DS emulator. It is the guide for this milestone and the ones after it.
 
 ## What the video shows
 
@@ -98,6 +98,32 @@ The [test report](TESTS.md#milestone-6-part-3--the-library) says how it was test
 - **Android can end the app while another screen is open,** such as the file picker for a pack. What comes back from there still reaches the right game.
 - **The profile page is gone.** Every function of it is in a tab.
 
+## One panel
+
+With one panel both DS screens share it. That is the case if **Display → Panels** is on One, if the other panel is off, or on a device like the Thor that has only one. This is the plan. Other devices keep the layout editor and its buttons on the screen.
+
+**Screen layouts, in the Display tab**
+
+| Setting | Choices | Counts for |
+| --- | --- | --- |
+| Screens | One large, Stacked, Side by side | All games |
+| Large screen | Top screen, Touch screen. R3 swaps it for a moment | This game |
+| Small screen | Off, S, M, L. It is a quarter, a third or half as wide as the large one | All games |
+| Corner | ↖ ↗ ↙ ↘ | All games |
+| Gap | 0 to 96 DS pixels between two screens of the same size. A DS has about 90 | All games |
+| Turn | 0°, 90°, 180°, 270° clockwise, for games that are held like a book | This game |
+
+- Stacked without a gap stays the default, and it looks exactly as before.
+- The large screen moves away from the small one as far as it can. With widescreen it stays in the middle, because it shows more on both sides.
+- A finger on a small top screen reaches the touch screen below it. The small screen is only a picture then.
+- If the screens are turned, touches, the stylus on the sticks and the cross turn with them. Up is always up in the picture.
+
+**The menu and the game share the panel**
+
+- The menu takes one half, and the whole picture of the panel is beside it, or above it on an upright panel. So every change is visible at once, as with two panels.
+- Hold **Y** or a finger on the picture to see it in full size without the menu.
+- If there is no room for both, the menu covers the game as before.
+
 ## Done when
 
 | Check | State |
@@ -108,4 +134,4 @@ The [test report](TESTS.md#milestone-6-part-3--the-library) says how it was test
 | Nothing is cut off at 400 dp, on the simulated Thor panels and at 16:9 | Done. At 400 dp a long maker name is shortened, and pages scroll |
 | Old profiles load, and the older test scenes look the same as before | Done, ten pictures are identical |
 | A game goes on where it was left, however it was left, and no save is lost | Done in the simulator, see the [test report](TESTS.md#milestone-6-part-2--a-game-goes-on-where-it-was-left) |
-| The owner tries it on the Thor | Steps 1 to 3: [passed](TESTS.md#thor-verification-5). Step 4: [passed except for one start](TESTS.md#thor-verification-6), and the fix is open. Step 5: open |
+| The owner tries it on the Thor | Steps 1 to 3: [passed](TESTS.md#thor-verification-5). Step 4: [passed except for one start](TESTS.md#thor-verification-6), and the fix [passed](TESTS.md#thor-verification-8). Step 5: [passed](TESTS.md#thor-verification-9). Step 6: open |

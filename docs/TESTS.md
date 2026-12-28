@@ -739,7 +739,7 @@ Any game:
 
 ## Milestone 5, update 3 · a lost place and missing trees
 
-App code [3ac0ad51](https://github.com/aquabender/dsEmuRemastered/commit/3ac0ad51). The owner reported two faults with Phantom Hourglass from their Thor, see the end of [update 2](#milestone-5-update-2--animal-crossing). The reasons and the fixes are in [Milestone 5](MILESTONE-5.md#update-3) for the trees and in [Milestone 6](MILESTONE-6.md#continue-where-you-left-off) for the start that could not go on. APK SHA-256 `6475d2ddc37c497f4bdc18946ccd1a701d1ff5d8b0d4ddd85d9d0325210438d6`, same signer as before. All three files in the [published pre-release](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m5-update-3-debug) were read back from the public links, and their hashes match. **Everything here comes from the simulator. There is no report from a Thor.**
+App code [3ac0ad51](https://github.com/aquabender/dsEmuRemastered/commit/3ac0ad51). The owner reported two faults with Phantom Hourglass from their Thor, see the end of [update 2](#milestone-5-update-2--animal-crossing). The reasons and the fixes are in [Milestone 5](MILESTONE-5.md#update-3) for the trees and in [Milestone 6](MILESTONE-6.md#continue-where-you-left-off) for the start that could not go on. APK SHA-256 `6475d2ddc37c497f4bdc18946ccd1a701d1ff5d8b0d4ddd85d9d0325210438d6`, same signer as before. All three files in the [published pre-release](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m5-update-3-debug) were read back from the public links, and their hashes match. Everything in this section comes from the simulator, except for the [report from the Thor](#thor-verification-8).
 
 ### Automated checks
 
@@ -809,7 +809,7 @@ A build with a recorder wrote down every polygon the game sends. It is not in th
 
 ### Thor verification
 
-Open. The build was published on 2026-12-27. The owner has this list, and the release notes have it with the same numbers:
+Passed. On 2026-12-28 the owner wrote from their Thor: "the fixes are fine and the tests for the latest release are fine". They supplied no measurements and did not say which places they visited. These were the checks:
 
 1. Phantom Hourglass with Wide 3D: walk past trees and bushes, above all at the places where they vanished before.
 2. Leave a game with Home, with Stop, with sleep and by swiping the app away, and open it again, several times. It goes on each time.
@@ -818,7 +818,7 @@ Open. The build was published on 2026-12-27. The owner has this list, and the re
 
 ## Milestone 6, part 3 · the library
 
-App code [12eee9b9](https://github.com/aquabender/dsEmuRemastered/commit/12eee9b9), step 5 of [Milestone 6](MILESTONE-6.md#library). APK SHA-256 `56d857ffda227073c7b73b9e536a2fbf726541f4a7bee910efe1e2aeef7652a6`, same signer as before. Both files in the [published pre-release](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m6-part-3-debug) were read back from the public links, and their hashes match. **Everything here comes from the simulator. There is no report from a Thor.**
+App code [12eee9b9](https://github.com/aquabender/dsEmuRemastered/commit/12eee9b9), step 5 of [Milestone 6](MILESTONE-6.md#library). APK SHA-256 `56d857ffda227073c7b73b9e536a2fbf726541f4a7bee910efe1e2aeef7652a6`, same signer as before. Both files in the [published pre-release](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m6-part-3-debug) were read back from the public links, and their hashes match. Everything in this section comes from the simulator, except for the [report from the Thor](#thor-verification-9).
 
 ### Automated checks
 
@@ -888,7 +888,7 @@ These are older, and the builds before this one have them. They are fixed too:
 
 ### Thor verification
 
-Open. The build was published on 2026-12-28. The owner has this list, and the release notes have it with the same numbers:
+Passed. On 2026-12-28 the owner wrote from their Thor: "the fixes are fine and the tests for the latest release are fine". They supplied no measurements. These were the checks:
 
 1. The update installs over the previous build. Names, settings, states and saves are still there.
 2. Walk through the cards with the cross, also with the cross held down. The lower panel shows the tabs of the chosen game.
