@@ -856,9 +856,10 @@ App code [12eee9b9](https://github.com/aquabender/dsEmuRemastered/commit/12eee9b
 | Achievements in the Game tab | The page opens, and Back leads to the same tab. Without an account it only offers to sign in |
 | Android's list for a new shortcut | As before |
 | Update over the published build, after filling it with a name, a microphone and a GBA slot choice, an order, a volume, a profile, a state and a place | Everything is still there, and all 32 files are unchanged. The game goes on with the same picture |
-| Phantom Hourglass and Animal Crossing, from the owner's own copies | The cards and tabs show the right name, maker, size and version |
+| Animal Crossing, from the owner's own copy | The card and the tabs show the right name, maker, size and version |
+| Phantom Hourglass, from the owner's own copy | The card and the tabs show the right name and version. It starts from its card, goes on where it was left, and Stop leads back to the card |
 
-The last two rows were tried on the final build, and the others on earlier builds of this step.
+The last three rows were tried on the final build, and the others on earlier builds of this step.
 
 ### Faults that this work showed
 
