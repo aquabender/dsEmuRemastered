@@ -82,6 +82,19 @@ The order can change if the owner wants something sooner.
 - **A game that switches the DS off** starts from the beginning the next time.
 - **Not in hardcore mode,** which allows no states. **Not in DSi mode,** because a state does not hold the internal storage of a DSi.
 
+## Library
+
+What step 5 is meant to be. The [test report](TESTS.md) says what of it works.
+
+- **Cards.** Every game is a card like those in the Games tab: icon, series, name, region, size, maker and Play. A on the pad plays the game. So does a finger on Play. A finger anywhere else on the card chooses the game.
+- **The same tabs.** Game, States, Display, Graphics, Sound, Controls, Cheats, Packs and System, built from the same code as in a running game. With two panels they always are on the lower one and belong to the chosen card. With one panel they open over the library. L1 or R1 takes the pad into the tabs, B brings it back to the cards.
+- **What is different without a running game.** There is no Original to compare with, no speed, no rewind and no Save, and the panels are assigned in a running game. A choice counts from the next start.
+- **Game tab.** Play with the picture and the date of the place where the game was left, Start over, name, console, GBA slot, microphone, layout and achievements. The page behind the gear of a game only had these, so only its list of achievements stays.
+- **Starting from a state.** The States tab can start a game from any of its states. It asks if the state would replace a newer save file. If a state is damaged or does not fit, the app goes back to the library. It does not start from the beginning then, because that would cost the place where the game was left. Not in hardcore mode and not in DSi mode.
+- **Only once.** Start over and the chosen state count for one start. If Android ends the app and brings it back, the game goes on where it was left, as always.
+- **Large games.** Settings belong to a game by the hash of its whole file. The library only reads a file when a tab needs that, and remembers the result until the file changes.
+- **The profile page goes away.** Every function of it is in a tab.
+
 ## Done when
 
 | Check | State |
