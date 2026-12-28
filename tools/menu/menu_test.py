@@ -65,6 +65,14 @@ def profile():
     return {**text['values'], **text.get('overrides', {})}
 
 
+def forget_played(**values):
+    """Nobody has played anything yet. The Games tab has a card for each of the last games, and its buttons are below them."""
+    known = shell(f'run-as {APP} cat files/rom_data.json 2>/dev/null || true')
+    if known:
+        games = [{name: value for name, value in {**game, **values}.items() if name != 'lastPlayed'} for game in json.loads(known)]
+        shell(f"run-as {APP} sh -c 'cat > files/rom_data.json'", input=json.dumps(games))
+
+
 class Screen:
     """The texts on the main display."""
 
@@ -382,8 +390,9 @@ def main():
     if shell('getprop ro.kernel.qemu') != '1' and shell('getprop ro.boot.qemu') != '1':
         sys.exit('This is not a simulator.')
     adb('push', str(ROM), f'{FOLDER}/Isle.nds')
-    # Rewind adds a row to the States tab.
     shell(f'am force-stop {APP}')
+    forget_played()
+    # Rewind adds a row to the States tab.
     shell(f"run-as {APP} sed -i 's/name=\"enable_rewind\" value=\"true\"/name=\"enable_rewind\" value=\"false\"/' shared_prefs/{APP}_preferences.xml")
     parts = {'games': games_and_states, 'settings': settings, 'pad': real_pad, 'panels': two_panels, 'touch': touch}
     for name in sys.argv[2:] or parts:

@@ -504,6 +504,7 @@ def main():
         adb('push', str(ROOT / f'tools/panel-test/{game}.nds'), f'{FOLDER}/{game}.nds')
     shell(f"am force-stop {APP}; run-as {APP} sh -c 'echo \"<map></map>\" > shared_prefs/game_profiles.xml'")
     menu_test.write('thor_dual', '<boolean name="enabled" value="true" /><boolean name="oled" value="false" />')
+    menu_test.forget_played()
     parts = {'leave': leave, 'save': save_file, 'write': write, 'broken': broken, 'crash': crash, 'kill': kill, 'timing': timing,
              'launcher': launcher}
     try:

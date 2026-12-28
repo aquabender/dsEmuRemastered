@@ -41,10 +41,8 @@ def games():
 
 def forget():
     """Takes back everything that was chosen for a game in the library."""
-    config = {'gbaSlotConfig': {'type': 'None'}, 'runtimeConsoleType': 'DEFAULT', 'runtimeMicSource': 'DEFAULT'}
-    known = [{key: value for key, value in {**game, 'config': config, 'totalPlayTime': 0}.items() if key != 'lastPlayed'}
-             for game in games().values()]
-    shell(f"run-as {APP} sh -c 'cat > files/rom_data.json'", input=json.dumps(known))
+    menu_test.forget_played(totalPlayTime=0, config={
+        'gbaSlotConfig': {'type': 'None'}, 'runtimeConsoleType': 'DEFAULT', 'runtimeMicSource': 'DEFAULT'})
 
 
 def library(panels='', profiles='', dark=False, keep=False):
