@@ -818,7 +818,7 @@ Open. The build was published on 2026-12-27. The owner has this list, and the re
 
 ## Milestone 6, part 3 · the library
 
-App code [12eee9b9](https://github.com/aquabender/dsEmuRemastered/commit/12eee9b9), step 5 of [Milestone 6](MILESTONE-6.md#library). APK SHA-256 `56d857ffda227073c7b73b9e536a2fbf726541f4a7bee910efe1e2aeef7652a6`, same signer as before. It is not published. **Everything here comes from the simulator. There is no report from a Thor.**
+App code [12eee9b9](https://github.com/aquabender/dsEmuRemastered/commit/12eee9b9), step 5 of [Milestone 6](MILESTONE-6.md#library). APK SHA-256 `56d857ffda227073c7b73b9e536a2fbf726541f4a7bee910efe1e2aeef7652a6`, same signer as before. Both files in the [published pre-release](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m6-part-3-debug) were read back from the public links, and their hashes match. **Everything here comes from the simulator. There is no report from a Thor.**
 
 ### Automated checks
 
@@ -855,7 +855,7 @@ App code [12eee9b9](https://github.com/aquabender/dsEmuRemastered/commit/12eee9b
 | No folder of games yet | The pad starts on the button, and that opens Android's folder picker |
 | Achievements in the Game tab | The page opens, and Back leads to the same tab. Without an account it only offers to sign in |
 | Android's list for a new shortcut | As before |
-| Update over the published build, after filling it with a name, a microphone and a GBA slot choice, an order, a volume, a profile, a state and a place | Everything is still there, and all 32 files are unchanged. The game goes on with the same picture |
+| Update over update 3 of Milestone 5, after filling it with a name, a microphone and a GBA slot choice, an order, a volume, a profile, a state and a place | Everything is still there, and all 32 files are unchanged. The game goes on with the same picture |
 | Animal Crossing, from the owner's own copy | The card and the tabs show the right name, maker, size and version |
 | Phantom Hourglass, from the owner's own copy | The card and the tabs show the right name and version. It starts from its card, goes on where it was left, and Stop leads back to the card |
 
@@ -870,7 +870,7 @@ These were in the new code only and never in a release. All are fixed:
 - A did nothing after a finger on the buttons at the top.
 - The button or card with the pad turned gray on Android 12 and newer.
 
-These are older, and the published builds have them. They are fixed too:
+These are older, and the builds before this one have them. They are fixed too:
 
 | Fault | How it shows |
 | --- | --- |
@@ -888,7 +888,7 @@ These are older, and the published builds have them. They are fixed too:
 
 ### Thor verification
 
-Open. The build is not published yet. These are the checks for it:
+Open. The build was published on 2026-12-28. The owner has this list, and the release notes have it with the same numbers:
 
 1. The update installs over the previous build. Names, settings, states and saves are still there.
 2. Walk through the cards with the cross, also with the cross held down. The lower panel shows the tabs of the chosen game.

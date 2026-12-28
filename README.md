@@ -6,7 +6,7 @@ An Android 13 handheld fork of [melonDS Android 2.0.1](UPSTREAM.md). It keeps th
 
 Press **L3** in a game. One menu with nine tabs opens on the lower panel, and the game stays visible on the upper one. Every change counts at once. The [plan](docs/MILESTONE-6.md) shows what comes next. The owner of this project has confirmed it on a Thor.
 
-Install the APK from the [newest pre-release](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m5-update-3-debug) over the previous build. It has everything from the milestones below too. It also fixes a sound fault: in Milestone 5 and its update 1, a new volume during a game made it silent until the next pause.
+Install the APK from the [newest pre-release](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m6-part-3-debug) over the previous build. It has everything from the milestones below too. It also fixes a sound fault: in Milestone 5 and its update 1, a new volume during a game made it silent until the next pause.
 
 ![Games, states, graphics and controls in the new menu](docs/avd/menu.jpg)
 
@@ -16,7 +16,7 @@ Install the APK from the [newest pre-release](https://github.com/aquabender/dsEm
 
 ### The library
 
-**This part is not in a pre-release yet.** It is tested in the simulator, but not on a Thor. You can [build it](#build-and-install) yourself.
+This part is new in the newest pre-release. It is tested in the simulator, but not confirmed on a Thor yet.
 
 ![The library with its cards, and the tabs of a game that is not running](docs/avd/library.jpg)
 
@@ -70,7 +70,7 @@ The first version had wrong sides in The Legend of Zelda: Phantom Hourglass, as 
 
 ![Prism Isle at 4:3 and with Wide 3D](docs/avd/isle-compare.jpg)
 
-1. Install the APK from the [update 3 pre-release](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m5-update-3-debug) over the previous build. Copy **Isle.nds** to your DS folder and refresh the library. You can also [build the scene](tools/panel-test/README.md#prism-isle) yourself.
+1. Install the APK from the newest pre-release over the previous build. Copy **Isle.nds** from the [update 3 pre-release](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m5-update-3-debug) to your DS folder and refresh the library. You can also [build the scene](tools/panel-test/README.md#prism-isle) yourself.
 2. Open **Prism Isle**. The island is on the lower screen. Press **L3 → L1** for Graphics, change **Widescreen** to Wide 3D and choose **Save & play**.
 3. Press **R3**. The island should fill the upper screen, with a white ball, trees and a post on each side. The three hearts keep their shape and place.
 4. Tap the gems in the middle of the upper screen. The one you tap should turn white.

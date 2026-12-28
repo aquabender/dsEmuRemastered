@@ -7,9 +7,9 @@ On 2026-12-28 the owner asked for step 5 of [the plan](docs/MILESTONE-6.md#steps
 - **Every game is a card** with its icon, name, region, size and maker. A or a tap on Play starts it where it was left.
 - **The same tabs as in a running game** belong to the chosen card. With two panels they are on the lower one, with one panel they open over the cards. The profile page and the settings behind the gear of a game are gone, because the tabs have all of it.
 - **A game can start from any of its states or from its beginning.** That counts for one start only. If a state does not work, the app goes back to the library, and the place where the game was left stays.
-- Five older faults that the published builds have are fixed. The list of games was emptied before it was written again. If Android had ended the app in between, the names and settings of all games would have been lost. Sorting by last played could crash the app with 32 or more games, the direction of the order was stored wrongly, Refresh kept games whose files are gone, and the search did not find "Café" with "Cafe".
+- Five faults that the builds before this one have are fixed. The list of games was emptied before it was written again. If Android had ended the app in between, the names and settings of all games would have been lost. Sorting by last played could crash the app with 32 or more games, the direction of the order was stored wrongly, Refresh kept games whose files are gone, and the search did not find "Café" with "Cafe".
 
-[Milestone 6](docs/MILESTONE-6.md#library) says how the library works. This is tested in the simulator only. **It is not published, and there is no report from the Thor on it.** The newest release is still [update 3 of Milestone 5](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m5-update-3-debug), and the owner has not reported on that one either.
+[Milestone 6](docs/MILESTONE-6.md#library) says how the library works. This is tested in the simulator only. The owner approved the build, and it was published on 2026-12-28 as [twinleaf-m6-part-3-debug](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m6-part-3-debug), the newest release. **There is no report from the Thor on it yet**, and none on [update 3 of Milestone 5](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m5-update-3-debug) before it.
 
 ## 2. Files
 
@@ -25,7 +25,7 @@ The app code is at 12eee9b9 on `thor-dual-screen`. Later commits only change tes
 
 ## 3. Build status
 
-Passing for arm64-v8a, armeabi-v7a and x86_64. APK SHA-256 `56d857ffda227073c7b73b9e536a2fbf726541f4a7bee910efe1e2aeef7652a6`, same signer as before, versionCode 40, built from 12eee9b9. The local package is `../Milestone-6-part-3/`.
+Passing for arm64-v8a, armeabi-v7a and x86_64. APK SHA-256 `56d857ffda227073c7b73b9e536a2fbf726541f4a7bee910efe1e2aeef7652a6`, same signer as before, versionCode 40, built from 12eee9b9. The local package is `../Milestone-6-part-3/`. The files of the release were read back from the public links, and their hashes match.
 
 Everything passes on this build: 63 JVM tests, 15 instrumentation tests, 92 checks of `library_test.py`, 46 of `menu_test.py`, 19 of `scene_test.py` and 70 of `resume_test.py`, the last ones both with the states in the app's own folder and beside the games. With widescreen off, all six test scenes are identical to update 3, pixel by pixel.
 
@@ -59,7 +59,7 @@ The native libraries, the shaders and the assets are byte-identical to update 3.
 
 ## 5. Exact next step
 
-1. **Ask the owner whether to publish this build** as a pre-release. A yes counts for one build only. `../Milestone-6-part-3/` has the files, and [Publishing a release](#publishing-a-release) says how. The notes need the [eight checks](docs/TESTS.md#thor-verification-9) for the Thor. The [four checks](docs/TESTS.md#thor-verification-8) of update 3 are still open too, and this build contains update 3.
+1. The owner tests this release on their Thor. They have [eight checks](docs/TESTS.md#thor-verification-9), which are also in the release notes. The [four checks](docs/TESTS.md#thor-verification-8) of update 3 are still open too, and this build contains update 3. Ask for the result before you start the next part, unless they ask for that part themself. Ask before every release. A yes counts for one build only.
 2. If the owner reports from the Thor, act on that first. For the library, start with `ui/romlist/LibraryPanels.kt` (panels, pad, which game is chosen) and `LibraryMenu.kt` (content of the tabs). For the menu in a game, start with `ui/menu/TabbedMenu.kt` and `EmulatorMenu.kt`. For the sides, start with `SideLines.cpp`. For things that the game leaves out, start with `wide3d.txt` and `Widescreen.kt`. For going on after a game was left, start with `EmulatorViewModel.kt` and `FileSystemSaveStatesRepository.kt`.
 3. After that comes step 6 of [the plan](docs/MILESTONE-6.md#steps), once the owner says so: screen layouts for one panel, and the menu over the game. Do not start it before.
 
@@ -102,7 +102,7 @@ The Python lines need the simulator. The last five also need the installed app a
 
 ### Publishing a release
 
-Only when the owner asks. `gh` is not installed on this PC, so every release since part 3 of Milestone 3 was published with a git push and a [one-off GitHub Actions job](https://github.com/aquabender/dsEmuRemastered/actions/runs/52141148103):
+Only when the owner asks. `gh` is not installed on this PC, so every release since part 3 of Milestone 3 was published with a git push and a [one-off GitHub Actions job](https://github.com/aquabender/dsEmuRemastered/actions/runs/52325538981):
 
 1. Make a new Git repository outside this one with `core.autocrlf` set to false. Add the release files, SHA256.txt, notes.md and a workflow with `permissions: contents: write`.
 2. Let the workflow run on pushes to a temporary branch such as `publish/m6-part-2`. It runs `sha256sum --check --strict SHA256.txt`, then `gh release create <tag> --repo "$GITHUB_REPOSITORY" --target <commit> --prerelease --title <title> --notes-file notes.md <files>` with `GH_TOKEN: ${{ github.token }}`.
