@@ -78,6 +78,7 @@ class Screen:
         self.nodes = [(node.get('content-desc') or node.get('text'), node.get('selected') == 'true',
                        [int(number) for number in re.findall(r'\d+', node.get('bounds'))]) for node in nodes]
         self.on = [node.get('content-desc') for node in nodes if node.get('checked') == 'true']
+        self.focused = [node.get('content-desc') or node.get('text') for node in nodes if node.get('focused') == 'true']
 
     def has(self, *texts):
         return all(any(text in (name or '') for name, _, _ in self.nodes) for text in texts)
@@ -122,9 +123,9 @@ def check(name, good, *details):
 def until(done, seconds=8):
     """Waits for something that takes its time, for example a state with its picture."""
     end = time.time() + seconds
-    while not done() and time.time() < end:
+    while not (seen := done()) and time.time() < end:
         time.sleep(.2)
-    return done()
+    return seen
 
 
 def play(panels, values=None):
@@ -329,11 +330,16 @@ def touch():
         shell('settings delete global overlay_display_devices')
 
 
-def gamepad(*events):
-    """Plays (type, code, value) and pauses in seconds on a gamepad that Android takes for a real one."""
+XBOX, SWITCH = (0x045e, 0x028e), (0x057e, 0x2009)
+
+
+def gamepad(*events, model=XBOX):
+    """Plays (type, code, value) and pauses in seconds on a gamepad that Android takes for a real one.
+
+    Android knows the cross of the first model as an axis only, and that of the second one also as four buttons."""
     def axis(code, end):
         return {'code': code, 'info': {'value': 0, 'minimum': -end, 'maximum': end, 'fuzz': 0, 'flat': 0, 'resolution': 0}}
-    lines = [{'command': 'register', 'name': 'Test pad', 'vid': 1118, 'pid': 654, 'bus': 'usb',
+    lines = [{'command': 'register', 'name': 'Test pad', 'vid': model[0], 'pid': model[1], 'bus': 'usb',
               'configuration': [{'type': 100, 'data': [1, 3]}, {'type': 101, 'data': [304, 305, 307, 308, 310, 311, 317, 318, *range(544, 548)]},
                                 {'type': 103, 'data': [0, 1, 2, 5, 16, 17]}],
               'abs_info': [axis(code, 100) for code in (0, 1, 2, 5)] + [axis(16, 1), axis(17, 1)]}, 1.5, *events, .4]
@@ -352,7 +358,7 @@ def real_pad():
     check('pad: a cross that is an axis goes one step at a time',
           [(profile() or {}).get(name) for name in ('layout', 'widescreen', 'scale3d')] == [1, 3, 1], profile())
     # This pad tells about its cross as an axis and as buttons, a moment apart.
-    gamepad((3, 16, 1), (1, 547, 1), .06, (3, 16, 0), (1, 547, 0), .3)
+    gamepad((3, 16, 1), (1, 547, 1), .06, (3, 16, 0), (1, 547, 0), .3, model=SWITCH)
     check('pad: a cross that is reported twice counts once', profile().get('scale3d') == 2)
     # From the resolution to the volume: next tab, one row down.
     volume = int(setting('volume') or 256)
