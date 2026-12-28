@@ -11,7 +11,8 @@ import me.magnum.melonds.parcelables.RomParcelable
 import me.magnum.melonds.ui.emulator.EmulatorActivity
 
 sealed class LaunchArgs {
-    data class RomObject(val rom: Rom) : LaunchArgs()
+    /** [start] is where the game starts this time, see [EmulatorActivity.KEY_START]. */
+    data class RomObject(val rom: Rom, val start: Int? = null) : LaunchArgs()
     data class RomUri(val uri: Uri) : LaunchArgs()
     data class RomPath(val path: String) : LaunchArgs()
     data class Firmware(val consoleType: ConsoleType) : LaunchArgs()
@@ -22,12 +23,16 @@ sealed class LaunchArgs {
             EmulatorActivity.KEY_BOOT_FIRMWARE_ONLY,
             EmulatorActivity.KEY_BOOT_FIRMWARE_CONSOLE,
             EmulatorActivity.KEY_ROM,
+            EmulatorActivity.KEY_START,
             EmulatorActivity.KEY_URI,
             EmulatorActivity.KEY_PATH,
         ).forEach { savedStateHandle.remove<Any>(it) }
 
         when (this) {
-            is RomObject -> savedStateHandle[EmulatorActivity.KEY_ROM] = RomParcelable(rom)
+            is RomObject -> {
+                savedStateHandle[EmulatorActivity.KEY_ROM] = RomParcelable(rom)
+                if (start != null) savedStateHandle[EmulatorActivity.KEY_START] = start
+            }
             is RomUri -> savedStateHandle[EmulatorActivity.KEY_URI] = uri
             is RomPath -> savedStateHandle[EmulatorActivity.KEY_PATH] = path
             is Firmware -> {
@@ -50,7 +55,7 @@ sealed class LaunchArgs {
             } else {
                 val romParcelable = savedStateHandle.get<RomParcelable>(EmulatorActivity.KEY_ROM)
                 if (romParcelable != null) {
-                    RomObject(romParcelable.rom)
+                    RomObject(romParcelable.rom, savedStateHandle.get<Any>(EmulatorActivity.KEY_START) as? Int)
                 } else {
                     val uri = when (val uriEntry = savedStateHandle.get<Any>(EmulatorActivity.KEY_URI)) {
                         is String -> uriEntry.toUri()
@@ -88,7 +93,10 @@ sealed class LaunchArgs {
                 val romParcelable = extras?.parcelable<RomParcelable>(EmulatorActivity.KEY_ROM)
 
                 when {
-                    romParcelable?.rom != null -> RomObject(romParcelable.rom)
+                    romParcelable?.rom != null -> RomObject(
+                        romParcelable.rom,
+                        if (extras.containsKey(EmulatorActivity.KEY_START)) extras.getInt(EmulatorActivity.KEY_START) else null,
+                    )
                     intent.data != null -> RomUri(intent.data!!)
                     extras?.containsKey(EmulatorActivity.KEY_PATH) == true -> {
                         val romPath = extras.getString(EmulatorActivity.KEY_PATH)!!

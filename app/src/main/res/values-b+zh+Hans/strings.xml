@@ -1,5 +1,4 @@
 <resources>
-    <string name="app_name">melonDS</string>
 
     <string name="ok">确定</string>
     <string name="yes">是</string>
@@ -244,7 +243,6 @@
     <string name="volume_percentage">%1$d%%</string>
     <string name="audio_latency">音频延迟</string>
     <string name="microphone_source">麦克风源</string>
-    <string name="controller_layout">控制器布局</string>
     <string name="category_save_files">存档文件</string>
     <string name="category_save_files_summary">存档文件与即时存档保存位置</string>
     <string name="save_next_rom">保存在 ROM 文件旁边</string>
@@ -313,12 +311,6 @@
     <string name="symbol_decrease">-</string>
 
     <string name="rom_settings">Rom 设置</string> <!-- 无障碍字符串。应避免使用缩写 -->
-    <string name="label_rom_config_console">启动系统</string>
-    <string name="label_rom_config_custom_name">ROM 显示名称</string>
-    <string name="label_rom_config_gba_slot">GBA 卡槽</string>
-    <string name="label_rom_config_gba_rom_path">GBA ROM 路径</string>
-    <string name="label_rom_config_gba_save_path">GBA 存档路径</string>
-    <string name="rom_details_configuration_tab">配置</string>
     <string name="retro_achievements_tab">Retro Achievements</string> <!-- 将单词分开，方便自动换行 -->
 
     <string name="theme_option_light">浅色</string>
@@ -477,11 +469,6 @@
         <item>线性（平滑）</item>
     </string-array>
 
-    <string-array name="game_runtime_console_type_options">
-        <item>默认</item>
-        <item>@string/console_ds</item>
-        <item>@string/console_dsi</item>
-    </string-array>
 
     <string-array name="firmware_settings_language_options">
         <item>英语</item>
@@ -492,19 +479,7 @@
         <item>日语</item>
     </string-array>
 
-    <string-array name="game_runtime_mic_source_options">
-        <item>默认</item>
-        <item>无</item>
-        <item>吹气</item>
-        <item>设备麦克风</item>
-    </string-array>
 
-    <string-array name="gba_slot_options">
-        <item>无</item>
-        <item>GBA ROM</item>
-        <item>震动包</item>
-        <item>内存扩展卡</item>
-    </string-array>
 
     <string-array name="console_type_options">
         <item>@string/console_ds</item>

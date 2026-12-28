@@ -1,23 +1,47 @@
 package me.magnum.melonds.profiles
 
 import android.content.Context
+import android.net.Uri
 import androidx.core.content.edit
+import androidx.documentfile.provider.DocumentFile
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import me.magnum.melonds.common.romprocessors.RomFileProcessorFactory
 import me.magnum.melonds.domain.model.rom.Rom
+import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
+import javax.inject.Singleton
 
+@Singleton
 class ProfileStore @Inject constructor(private val processors: RomFileProcessorFactory) {
     private fun prefs(context: Context) = context.getSharedPreferences("game_profiles", Context.MODE_PRIVATE)
 
-    suspend fun identify(context: Context, rom: Rom) = withContext(Dispatchers.IO) {
+    /** What was in a file of [size] bytes from [date]. */
+    private class Known(val size: Long, val date: Long, val game: GameIdentity)
+
+    private val games = ConcurrentHashMap<Uri, Known>()
+    private val carts = ConcurrentHashMap<Uri, CartInfo>()
+
+    /** Reads the whole file. The result counts as long as the app runs and the file stays the same. */
+    suspend fun identify(context: Context, rom: Rom): GameIdentity = withContext(Dispatchers.IO) {
+        val file = DocumentFile.fromSingleUri(context, rom.uri)
+        val size = file?.length() ?: 0
+        val date = file?.lastModified() ?: 0
+        games[rom.uri]?.takeIf { it.size == size && it.date == date }?.let { return@withContext it.game }
+        read(context, rom).also { game ->
+            // Without its date nobody can tell later if it still is the same file.
+            if (size > 0 && date > 0) games[rom.uri] = Known(size, date, game)
+            game.cart?.let { carts[rom.uri] = it }
+        }
+    }
+
+    private suspend fun read(context: Context, rom: Rom): GameIdentity {
         val uri = processors.getFileRomProcessorForDocument(rom.uri)?.getRealRomUri(rom)
             ?: error("Cannot open ROM")
         val job = currentCoroutineContext()
-        requireNotNull(context.contentResolver.openInputStream(uri)).buffered().use { input ->
+        return requireNotNull(context.contentResolver.openInputStream(uri)).buffered().use { input ->
             input.mark(Widescreen.HEADER)
             val version = Widescreen.version(input)
             input.reset()
@@ -27,10 +51,13 @@ class ProfileStore @Inject constructor(private val processors: RomFileProcessorF
         }
     }
 
+    /** What [cart] or [identify] have already found out. */
+    fun knownCart(rom: Rom): CartInfo? = carts[rom.uri]
+
     /** Only for a plain game file. The header of a packed one would cost as much as the whole game. */
-    suspend fun cart(context: Context, rom: Rom): CartInfo? = withContext(Dispatchers.IO) {
+    suspend fun cart(context: Context, rom: Rom): CartInfo? = knownCart(rom) ?: withContext(Dispatchers.IO) {
         if (!rom.fileName.endsWith(".nds", ignoreCase = true)) return@withContext null
-        runCatching { context.contentResolver.openInputStream(rom.uri)?.use(CartInfo::read) }.getOrNull()
+        runCatching { context.contentResolver.openInputStream(rom.uri)?.use(CartInfo::read) }.getOrNull()?.also { carts[rom.uri] = it }
     }
 
     fun read(context: Context, key: GameKey): GameProfile? =

@@ -62,27 +62,50 @@ class TwinUi(val context: Context) {
         setStroke(dp(1), if (primary) 0xff174fb6.toInt() else edge)
     }
 
+    /** The background of the bar at the top. */
+    fun bar() = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+        if (dark) intArrayOf(0xff20242e.toInt(), 0xff14171e.toInt()) else intArrayOf(Color.WHITE, 0xffe3e5ea.toInt())
+    ).apply {
+        cornerRadius = dp(15f)
+        setStroke(dp(1), edge)
+    }
+
     /** For the second press of something that cannot be undone. */
     fun warning(radius: Int = 10) = GradientDrawable(
         GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(0xffd9534a.toInt(), 0xffb8352c.toInt())
     ).apply { cornerRadius = dp(radius).toFloat() }
 
-    /** Shows where the pad is. It lies over the view, with a light line that keeps it visible on blue. */
+    private fun stroke(color: Int, width: Int, radius: Int) = GradientDrawable().apply {
+        setColor(Color.TRANSPARENT)
+        cornerRadius = dp(radius).toFloat()
+        setStroke(dp(width), color)
+    }
+
+    /** With a light line that keeps it visible on blue. */
+    private fun cursor(radius: Int) =
+        LayerDrawable(arrayOf(stroke(if (dark) Color.BLACK else Color.WHITE, 4, radius), stroke(blue, 3, radius)))
+
+    /** Shows where the pad is. It lies over the view. */
     fun ring(radius: Int = 10): Drawable = StateListDrawable().apply {
-        fun stroke(color: Int, width: Int, radius: Int) = GradientDrawable().apply {
-            setColor(Color.TRANSPARENT)
-            cornerRadius = dp(radius).toFloat()
-            setStroke(dp(width), color)
-        }
         for (state in listOf(android.R.attr.state_focused, android.R.attr.state_selected)) {
-            addState(intArrayOf(state), LayerDrawable(arrayOf(
-                stroke(if (dark) Color.BLACK else Color.WHITE, 4, radius), stroke(blue, 3, radius))))
+            addState(intArrayOf(state), cursor(radius))
         }
         addState(intArrayOf(), ColorDrawable(Color.TRANSPARENT))
     }
 
+    /** For one that stays chosen while the pad is elsewhere, which "activated" says. It only keeps a thin line then. */
+    fun frame(radius: Int): Drawable = StateListDrawable().apply {
+        addState(intArrayOf(android.R.attr.state_focused, -android.R.attr.state_activated), cursor(radius))
+        addState(intArrayOf(android.R.attr.state_selected), stroke(blue, 2, radius))
+        addState(intArrayOf(), ColorDrawable(Color.TRANSPARENT))
+    }
+
     fun ripple(shape: Drawable): Drawable =
-        RippleDrawable(ColorStateList.valueOf(if (dark) 0x33ffffff else 0x1f000000), shape, null)
+        object : RippleDrawable(ColorStateList.valueOf(if (dark) 0x33ffffff else 0x1f000000), shape, null) {
+            // By itself, it also shades a view that has the focus. That has a ring already.
+            override fun onStateChange(states: IntArray) =
+                super.onStateChange(states.filter { it != android.R.attr.state_focused }.toIntArray())
+        }
 
     fun icon(id: Int, size: Int, color: Int): Drawable =
         DrawableCompat.wrap(requireNotNull(androidx.core.content.ContextCompat.getDrawable(context, id)).mutate()).apply {
@@ -105,12 +128,16 @@ class TwinUi(val context: Context) {
         setPadding(dp(6), dp(4), dp(6), dp(4))
     }
 
-    fun button(title: String, primary: Boolean = false, action: () -> Unit) =
+    fun button(title: String, primary: Boolean = false, icon: Int = 0, action: () -> Unit) =
         label(title, 15, if (primary) Color.WHITE else ink).apply {
             typeface = medium
             background = ripple(raised(primary))
             foreground = ring()
             gravity = Gravity.CENTER
+            if (icon != 0) {
+                setCompoundDrawables(icon(icon, 18, currentTextColor), null, null, null)
+                compoundDrawablePadding = dp(6)
+            }
             minHeight = dp(44)
             minWidth = dp(48)
             setPadding(dp(14), dp(6), dp(14), dp(6))

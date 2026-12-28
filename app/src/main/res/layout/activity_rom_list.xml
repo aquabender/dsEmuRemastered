@@ -1,32 +1,31 @@
 <?xml version="1.0" encoding="utf-8"?>
-<androidx.constraintlayout.widget.ConstraintLayout
+<LinearLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
+    android:orientation="vertical"
     tools:context=".ui.romlist.RomListActivity">
-
-    <View
-        android:id="@+id/view_status_bar_background"
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:background="@color/colorPrimaryDark"
-        app:layout_constraintTop_toTopOf="parent"
-        app:layout_constraintBottom_toTopOf="@id/toolbar" />
 
     <androidx.appcompat.widget.Toolbar
         android:id="@+id/toolbar"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        style="@style/Toolbar"
-        app:layout_constraintTop_toBottomOf="@id/view_status_bar_background" />
+        android:layout_marginHorizontal="8dp"
+        android:layout_marginTop="8dp"
+        style="@style/Toolbar.Library" />
+
+    <FrameLayout
+        android:id="@+id/layout_holes"
+        android:layout_width="match_parent"
+        android:layout_height="20dp"
+        android:layout_marginHorizontal="8dp" />
 
     <androidx.fragment.app.FragmentContainerView
         android:id="@+id/layout_main"
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        app:layout_constraintTop_toBottomOf="@id/toolbar"
-        app:layout_constraintBottom_toBottomOf="parent" />
-
-</androidx.constraintlayout.widget.ConstraintLayout>
+        android:layout_marginHorizontal="8dp"
+        android:layout_marginBottom="5dp"
+        android:layout_weight="1" />
+</LinearLayout>

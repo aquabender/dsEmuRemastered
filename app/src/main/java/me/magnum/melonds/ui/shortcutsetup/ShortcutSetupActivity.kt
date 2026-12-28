@@ -2,7 +2,6 @@ package me.magnum.melonds.ui.shortcutsetup
 
 import android.content.Intent
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Rect
@@ -10,11 +9,13 @@ import android.os.Bundle
 import android.view.ViewGroup
 import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
 import androidx.core.content.pm.ShortcutInfoCompat
 import androidx.core.content.pm.ShortcutManagerCompat
 import androidx.core.graphics.applyCanvas
 import androidx.core.graphics.createBitmap
 import androidx.core.graphics.drawable.IconCompat
+import androidx.core.graphics.drawable.toBitmap
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updateLayoutParams
@@ -70,7 +71,7 @@ class ShortcutSetupActivity : AppCompatActivity() {
         }
 
         val fragment = if (savedInstanceState == null) {
-            RomListFragment.newInstance(false, RomListFragment.RomEnableCriteria.ENABLE_ALL).also {
+            RomListFragment.newInstance(RomListFragment.RomEnableCriteria.ENABLE_ALL).also {
                 supportFragmentManager.commit {
                     replace(binding.layoutRoot.id, it, FRAGMENT_ROM_LIST)
                 }
@@ -103,7 +104,7 @@ class ShortcutSetupActivity : AppCompatActivity() {
     }
 
     private fun buildShortcutBitmap(romIcon: RomIcon): Bitmap {
-        val iconBitmap = romIcon.bitmap ?: BitmapFactory.decodeResource(resources, R.drawable.logo_splash)
+        val iconBitmap = romIcon.bitmap ?: requireNotNull(ContextCompat.getDrawable(this, R.drawable.ic_twinleaf)).toBitmap()
         val shortcutBitmap = createBitmap(256, 256)
 
         return shortcutBitmap.applyCanvas {

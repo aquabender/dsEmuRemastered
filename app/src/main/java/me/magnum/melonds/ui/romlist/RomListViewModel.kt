@@ -1,6 +1,7 @@
 package me.magnum.melonds.ui.romlist
 
 import android.net.Uri
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -23,11 +24,14 @@ import me.magnum.melonds.domain.model.rom.Rom
 import me.magnum.melonds.domain.repositories.RomsRepository
 import me.magnum.melonds.domain.repositories.SettingsRepository
 import me.magnum.melonds.impl.RomIconProvider
+import me.magnum.melonds.ui.menu.title
 import me.magnum.melonds.utils.EventSharedFlow
 import me.magnum.melonds.utils.SubjectSharedFlow
 import java.text.Normalizer
-import java.util.Calendar
 import javax.inject.Inject
+
+/** What is left of a letter with an accent after its normalization, apart from the letter. */
+private val ACCENTS = Regex("\\p{Mn}+")
 
 @HiltViewModel
 class RomListViewModel @Inject constructor(
@@ -36,13 +40,32 @@ class RomListViewModel @Inject constructor(
     private val romIconProvider: RomIconProvider,
     private val uriPermissionManager: UriPermissionManager,
     private val directoryAccessValidator: DirectoryAccessValidator,
+    private val savedState: SavedStateHandle,
 ) : ViewModel() {
 
-    var librarySelection: android.net.Uri? = null
+    // Where the user is in the library. Android can end the app while another screen is open, and the file that was
+    // picked there still has to reach the right game.
+
+    var librarySelection: Uri?
+        get() = savedState["library_game"]
+        set(value) { savedState["library_game"] = value }
+
+    var libraryTab: Int
+        get() = savedState["library_tab"] ?: 0
+        set(value) { savedState["library_tab"] = value }
+
+    var libraryInside: Boolean
+        get() = savedState["library_inside"] ?: false
+        set(value) { savedState["library_inside"] = value }
+
+    /** Where the game starts that the app is checking right now, see [me.magnum.melonds.ui.emulator.EmulatorActivity.KEY_START]. */
+    var libraryStart: Int?
+        get() = savedState["library_start"]
+        set(value) { savedState["library_start"] = value }
 
     private val _searchQuery = MutableStateFlow("")
-    private val _sortingMode = MutableStateFlow(settingsRepository.getRomSortingMode())
-    private val _sortingOrder = MutableStateFlow(settingsRepository.getRomSortingOrder())
+    private var sortingMode = settingsRepository.getRomSortingMode()
+    private var sortingOrder = settingsRepository.getRomSortingOrder()
 
     private val _hasSearchDirectories = SubjectSharedFlow<Boolean>()
     val hasSearchDirectories: Flow<Boolean> = _hasSearchDirectories
@@ -76,25 +99,12 @@ class RomListViewModel @Inject constructor(
                             return@withContext emptyList()
                         }
 
-                        val normalizedName = Normalizer.normalize(rom.name, Normalizer.Form.NFD).replace("[^\\p{ASCII}]", "")
-                        val normalizedPath = Normalizer.normalize(rom.fileName, Normalizer.Form.NFD).replace("[^\\p{ASCII}]", "")
-
-                        normalizedName.contains(query, true) || normalizedPath.contains(query, true)
+                        listOf(rom.title, rom.name, rom.fileName).any { withoutAccents(it).contains(query, true) }
                     }
                 }
             }
 
-            _roms.value = when (_sortingMode.value) {
-                SortingMode.ALPHABETICALLY -> romList.sortedWith(buildAlphabeticalRomComparator(_sortingOrder.value))
-                SortingMode.RECENTLY_PLAYED -> romList.sortedWith(buildRecentlyPlayedRomComparator(_sortingOrder.value))
-            }
-        }.launchIn(viewModelScope)
-
-        combine(_sortingMode, _sortingOrder) { sortingMode, sortingOrder ->
-            _roms.value = when (sortingMode) {
-                SortingMode.ALPHABETICALLY -> _roms.value?.sortedWith(buildAlphabeticalRomComparator(sortingOrder))
-                SortingMode.RECENTLY_PLAYED -> _roms.value?.sortedWith(buildRecentlyPlayedRomComparator(sortingOrder))
-            }
+            _roms.value = sorted(romList)
         }.launchIn(viewModelScope)
     }
 
@@ -102,30 +112,33 @@ class RomListViewModel @Inject constructor(
         romsRepository.rescanRoms()
     }
 
-    fun setRomLastPlayedNow(rom: Rom) {
-        romsRepository.setRomLastPlayed(rom, Calendar.getInstance().time)
-    }
-
     fun setRomSearchQuery(query: String?) {
-        _searchQuery.tryEmit(Normalizer.normalize(query ?: "", Normalizer.Form.NFD).replace("[^\\p{ASCII}]", ""))
+        _searchQuery.tryEmit(withoutAccents(query.orEmpty()))
     }
 
-    fun setRomSorting(sortingMode: SortingMode) {
-        if (sortingMode == _sortingMode.value) {
-            val newSortingOrder = if (_sortingOrder.value == SortingOrder.ASCENDING)
-                SortingOrder.DESCENDING
-            else
-                SortingOrder.ASCENDING
+    private fun withoutAccents(text: String) = Normalizer.normalize(text, Normalizer.Form.NFD).replace(ACCENTS, "")
 
-            settingsRepository.setRomSortingOrder(_sortingOrder.value)
-            _sortingOrder.value = newSortingOrder
-        } else {
-            settingsRepository.setRomSortingMode(sortingMode)
-            settingsRepository.setRomSortingOrder(sortingMode.defaultOrder)
-
-            _sortingMode.value = sortingMode
-            _sortingOrder.value = sortingMode.defaultOrder
+    /** The same [mode] again turns the order around. */
+    fun setRomSorting(mode: SortingMode) {
+        sortingOrder = when {
+            mode != sortingMode -> mode.defaultOrder
+            sortingOrder == SortingOrder.ASCENDING -> SortingOrder.DESCENDING
+            else -> SortingOrder.ASCENDING
         }
+        sortingMode = mode
+        settingsRepository.setRomSortingMode(mode)
+        settingsRepository.setRomSortingOrder(sortingOrder)
+        _roms.value = _roms.value?.let(::sorted)
+    }
+
+    private fun sorted(roms: List<Rom>): List<Rom> {
+        val byName = compareBy(String.CASE_INSENSITIVE_ORDER, Rom::title)
+        val comparator = when (sortingMode) {
+            SortingMode.ALPHABETICALLY -> byName
+            SortingMode.RECENTLY_PLAYED -> compareBy { it.lastPlayed }
+        }
+        // The games that were never played stay together, in the order of their names.
+        return roms.sortedWith((if (sortingOrder == SortingOrder.ASCENDING) comparator else comparator.reversed()).then(byName))
     }
 
     fun addRomSearchDirectory(directoryUri: Uri) {
@@ -143,37 +156,5 @@ class RomListViewModel @Inject constructor(
         val romIconBitmap = romIconProvider.getRomIcon(rom)
         val iconFiltering = settingsRepository.getRomIconFiltering()
         return RomIcon(romIconBitmap, iconFiltering)
-    }
-
-    private fun buildAlphabeticalRomComparator(sortingOrder: SortingOrder): Comparator<Rom> {
-        return if (sortingOrder == SortingOrder.ASCENDING) {
-            Comparator { o1: Rom, o2: Rom ->
-                o1.name.compareTo(o2.name)
-            }
-        } else {
-            Comparator { o1: Rom, o2: Rom ->
-                o2.name.compareTo(o1.name)
-            }
-        }
-    }
-
-    private fun buildRecentlyPlayedRomComparator(sortingOrder: SortingOrder): Comparator<Rom> {
-        return if (sortingOrder == SortingOrder.ASCENDING) {
-            Comparator { o1: Rom, o2: Rom ->
-                when {
-                    o1.lastPlayed == null -> -1
-                    o2.lastPlayed == null -> 1
-                    else -> o1.lastPlayed!!.compareTo(o2.lastPlayed)
-                }
-            }
-        } else {
-            Comparator { o1: Rom, o2: Rom ->
-                when {
-                    o2.lastPlayed == null -> -1
-                    o1.lastPlayed == null -> 1
-                    else -> o2.lastPlayed!!.compareTo(o1.lastPlayed)
-                }
-            }
-        }
     }
 }

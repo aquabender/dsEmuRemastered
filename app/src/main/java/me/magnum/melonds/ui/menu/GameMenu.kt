@@ -1,0 +1,572 @@
+package me.magnum.melonds.ui.menu
+
+import android.content.Intent
+import android.content.SharedPreferences
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.net.Uri
+import android.view.Gravity
+import android.view.MotionEvent
+import android.view.View
+import android.view.ViewGroup
+import android.widget.FrameLayout
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.Space
+import androidx.activity.ComponentActivity
+import androidx.core.content.edit
+import androidx.preference.PreferenceManager
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import me.magnum.melonds.R
+import me.magnum.melonds.domain.model.CheatFolder
+import me.magnum.melonds.domain.model.SaveStateSlot
+import me.magnum.melonds.domain.model.rom.Rom
+import me.magnum.melonds.impl.layout.ThorSettings
+import me.magnum.melonds.packs.PackManifest
+import me.magnum.melonds.packs.PackRef
+import me.magnum.melonds.parcelables.RomInfoParcelable
+import me.magnum.melonds.profiles.Field
+import me.magnum.melonds.profiles.GameIdentity
+import me.magnum.melonds.profiles.GameKey
+import me.magnum.melonds.profiles.GameProfile
+import me.magnum.melonds.profiles.HorizonCamera
+import me.magnum.melonds.profiles.StickPreview
+import me.magnum.melonds.profiles.Widescreen
+import me.magnum.melonds.profiles.supportsScaled3D
+import me.magnum.melonds.ui.cheats.CheatsActivity
+import me.magnum.melonds.ui.settings.SettingsActivity
+import java.text.DateFormat
+import java.util.Date
+import kotlin.math.roundToInt
+
+/**
+ * The pages that a running game and a game in the library have in common. A page stores a change at once. The functions
+ * whose names start with "apply" tell a running game about it. Any other game finds it at its next start.
+ */
+internal abstract class GameMenu(
+    private val host: ComponentActivity,
+    protected val data: GameData,
+    private val results: MenuResults<*>,
+) {
+    protected val settings: SharedPreferences = PreferenceManager.getDefaultSharedPreferences(host)
+    protected val panels = ThorSettings(host)
+    protected val scope = MainScope()
+    private val canScale = host.supportsScaled3D()
+
+    /** Null for the DS's own menu. */
+    protected abstract val rom: Rom?
+    /** Null as long as the file of the game has not been read. */
+    protected abstract val game: GameIdentity?
+    protected abstract val menu: TabbedMenu
+
+    // Hardcore mode allows neither.
+    protected abstract val canLoadStates: Boolean
+    protected abstract val canCheat: Boolean
+
+    protected open fun applySettings() {}
+    protected open fun applyPanels() {}
+    protected open fun applyControls() {}
+    protected open fun applyGraphics() {}
+    protected open fun applyProfile() {}
+    protected open fun applyCheats() {}
+    protected abstract fun applyLook()
+
+    fun mount(other: MenuPanel?) = menu.mount(other)
+    fun refresh() = menu.refresh()
+    fun onKey(code: Int, repeated: Boolean) = menu.onKey(code, repeated)
+    fun onMotion(event: MotionEvent) = menu.onMotion(event)
+
+    fun close() {
+        if (late?.isActive == true) applySettings()
+        scope.cancel()
+        menu.close()
+    }
+
+    fun onSettings() {
+        applySettings()
+        menu.refresh()
+    }
+
+    /** Reads again what can be different after the menu was out of sight. */
+    open fun reload() {
+        cheats = null
+        touchPicture = null
+        loadSlots()
+    }
+
+    fun onCheats() {
+        applyCheats()
+        menu.refresh()
+    }
+
+    // The game's profile. Without the identity of its file nothing can be stored for it yet.
+
+    protected fun profile(): GameProfile? = game?.key?.let { key ->
+        runCatching { data.profiles.read(host, key) }.getOrNull() ?: GameProfile.empty(key)
+    }
+
+    private fun store(profile: GameProfile, apply: () -> Unit) {
+        data.profiles.save(host, profile.game, profile)
+        apply()
+    }
+
+    /** What a page says instead of the settings that need [game]. */
+    protected open fun describeMissingGame() = "Reading the game…"
+
+    /** Waits until [game] is known. */
+    protected open suspend fun findGame(): GameIdentity? = game
+
+    protected fun PageBuilder.profileOrNote() = profile().also { if (it == null) text(describeMissingGame()) }
+
+    /** Whether [game] will be there in a moment. A page waits for that with the rest, so that nothing moves under the pad. */
+    protected open val findingGame get() = false
+
+    // Settings for all games
+
+    private var late: Job? = null
+
+    /** [slowly] is for a slider. It reports every step, and each new volume costs the emulator a new sound stream. */
+    private fun changed(slowly: Boolean = false) {
+        late?.cancel()
+        if (!slowly) return applySettings()
+        late = scope.launch {
+            delay(250)
+            late = null
+            applySettings()
+        }
+    }
+
+    private fun PageBuilder.setting(title: String, note: String?, key: String, fallback: String, vararg options: Pair<String, String>) {
+        val value = settings.getString(key, fallback)
+        choice(title, note, options.map { it.second }, options.indexOfFirst { it.first == value }) {
+            settings.edit { putString(key, options[it].first) }
+            changed()
+        }
+    }
+
+    private fun PageBuilder.switch(title: String, note: String?, key: String, fallback: Boolean) =
+        toggle(title, note, settings.getBoolean(key, fallback)) {
+            settings.edit { putBoolean(key, it) }
+            changed()
+        }
+
+    private fun settingsScreen(section: String?) = Press("Open") {
+        results.settings.launch(Intent(host, SettingsActivity::class.java).apply {
+            if (section != null) putExtra(SettingsActivity.KEY_ENTRY_POINT, section)
+        })
+    }
+
+    protected fun rewindSeconds() = settings.getInt("rewind_window", 6) * 10
+
+    // States
+
+    /** Null until they have been read. */
+    protected var slots: List<SaveStateSlot>? = null
+        private set
+    private val pictures = mutableMapOf<Int, Pair<SaveStateSlot, Bitmap>>()
+
+    protected fun loadSlots() = scope.launch {
+        slots = rom?.let { data.states(it) }.orEmpty()
+        menu.refresh()
+    }
+
+    /** All states, or null after a note why there are none to show. */
+    protected fun PageBuilder.slotsOrNote(): List<SaveStateSlot>? {
+        val slots = slots
+        if (slots == null) {
+            text("Looking for states…")
+            loadSlots()
+        } else if (slots.isEmpty()) {
+            text("The folder for save states cannot be opened. Check it in the settings of the system.")
+        }
+        return slots?.ifEmpty { null }
+    }
+
+    protected fun forgetPicture(slot: SaveStateSlot) = pictures.remove(slot.slot)
+
+    /** Two states beside each other if there is room. [presses] are the buttons of each. */
+    protected fun PageBuilder.stateCards(slots: List<SaveStateSlot>, presses: (SaveStateSlot) -> List<Press>) {
+        for (group in slots.chunked(if (wide) 2 else 1)) {
+            val line = ui.row()
+            val stops = group.flatMap { slot ->
+                val (view, stops) = stateCard(statePicture(slot), describe(slot), describe(slot.lastUsedDate) ?: "Empty", presses(slot))
+                with(ui) { line.place(view, 1f) }
+                stops
+            }
+            if (group.size == 1 && wide) with(ui) { line.place(Space(context), 1f) }
+            add(line, stops, gap = 0)
+        }
+    }
+
+    protected fun describe(slot: SaveStateSlot) = when (slot.slot) {
+        SaveStateSlot.QUICK_SAVE_SLOT -> "Quick save"
+        SaveStateSlot.LEFT_OFF_SLOT -> "Where you left off"
+        else -> "Slot ${slot.slot}"
+    }
+
+    protected fun describe(date: Date?): String? =
+        date?.let(DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT)::format)
+
+    protected fun deletion(slot: SaveStateSlot) = Press("", R.drawable.menu_delete, question = "Delete this state?") {
+        scope.launch {
+            rom?.let { runCatching { data.deleteState(it, slot) } }
+            loadSlots()
+        }
+    }
+
+    protected fun PageBuilder.stateCard(picture: View, name: String, note: String, presses: List<Press>): Pair<View, List<Stop>> {
+        val words = words(name, note)
+        val buttons = presses.map { button(it, words.ask, name) }
+        val view = with(ui) {
+            row().apply {
+                setPadding(dp(8), dp(8), dp(8), dp(8))
+                background = raised(radius = 12)
+                addView(picture, LinearLayout.LayoutParams(dp(60), dp(90)))
+                addView(column().apply {
+                    setPadding(dp(12), 0, 0, 0)
+                    addView(words.view)
+                    addView(Wrap(this@with, gap = 6).apply { buttons.forEach(::addView) },
+                        LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) })
+                }, LinearLayout.LayoutParams(0, -2, 1f))
+            }
+        }
+        return view to buttons.map(::stop)
+    }
+
+    /** Both screens, as they were when the state was saved. */
+    protected fun PageBuilder.statePicture(slot: SaveStateSlot): View = FrameLayout(ui.context).apply {
+        background = ui.tile(0xff22262e.toInt(), 0xff22262e.toInt(), 8)
+        clipToOutline = true
+        val image = ImageView(context).apply { scaleType = ImageView.ScaleType.FIT_XY }
+        if (!slot.exists) addView(ui.label("Empty", 11, 0xff9aa0ae.toInt()).apply {
+            gravity = Gravity.CENTER
+            setPadding(0, 0, 0, 0)
+        }, ViewGroup.LayoutParams(-1, -1))
+        addView(image, ViewGroup.LayoutParams(-1, -1))
+        val known = pictures[slot.slot]?.takeIf { it.first == slot }?.second
+        if (known != null) image.setImageBitmap(known) else scope.launch { image.setImageBitmap(picture(slot)) }
+    }
+
+    protected suspend fun picture(slot: SaveStateSlot): Bitmap? {
+        val uri = slot.screenshot ?: return null
+        return withContext(Dispatchers.IO) {
+            runCatching { host.contentResolver.openInputStream(uri)?.use(BitmapFactory::decodeStream) }.getOrNull()
+        }?.also { pictures[slot.slot] = slot to it }
+    }
+
+    // Display
+
+    /** [two] tells if the game has a panel for each screen. */
+    protected fun PageBuilder.upperScreen(two: Boolean, touch: Boolean, pick: (Boolean) -> Unit) =
+        choice("Upper screen", if (two) "The picture on the upper panel. R3 swaps it for a moment" else
+            "The picture on top. R3 swaps it for a moment", listOf("Top screen", "Touch screen"), if (touch) 1 else 0) { value ->
+            profile()?.let { store(it.with(Field.layout, value)) {} }
+            pick(value == 1)
+        }
+
+    protected fun PageBuilder.wholePixels() {
+        if (panels.enabled) toggle("Whole pixels", "All DS pixels get the same size. The border gets wider", panels.integer) {
+            panels.toggleInteger()
+            applyPanels()
+        }
+    }
+
+    protected fun PageBuilder.panelChoice(both: () -> Unit = {}) =
+        choice("Panels", "Play on both panels, or on one of them", listOf("Both", "One"), if (panels.single) 1 else 0) {
+            if (it == 1) panels.singleScreen() else panels.bothPanels()
+            applyPanels()
+            if (it == 0) both()
+        }
+
+    /** What widescreen is doing in a running game. */
+    protected open fun widescreenStatus(): String? = null
+
+    protected fun PageBuilder.widescreen() {
+        val profile = profileOrNote() ?: return
+        val game = game ?: return
+        if (game.key == HorizonCamera.game) return choice("Widescreen", "The camera of this test scene", listOf("4:3", "16:9"),
+            if (HorizonCamera.enabled(profile)) 1 else 0) {
+            store(profile.copy(cameraRule = if (it == 1) HorizonCamera.ID else null), ::applyGraphics)
+        }
+        val best = game.widescreen?.best ?: 0
+        val values = Widescreen.choices(best, canScale)
+        val missing = "There is no patch for this version (${game.version})"
+        if (values.size == 1) return info("Widescreen", "$missing, and Wide 3D needs OpenGL ES 3.1")
+        choice("Widescreen", widescreenStatus() ?: if (best == 0) "$missing. Wide 3D works without one" else
+            "Shows more of the 3D world at the sides", values.map(Field.widescreen::describe),
+            values.indexOf(Widescreen.effective(profile[Field.widescreen], best, canScale))) {
+            store(profile.with(Field.widescreen, values[it]), ::applyGraphics)
+        }
+    }
+
+    protected fun PageBuilder.drawing(profile: GameProfile) {
+        fun set(field: Field, value: Int) = store(profile.with(field, value), ::applyGraphics)
+        if (canScale) choice("3D resolution", "Auto follows the video settings for all games", listOf("Auto") + (1..8).map { "$it×" },
+            profile[Field.scale3d]) { set(Field.scale3d, it) }
+        else info("3D resolution", "1×. More needs OpenGL ES 3.1")
+        val filters = listOf("Auto", "Pixels", "Smooth", "Sharp")
+        choice("Top screen filter", "How the picture is enlarged", filters, profile[Field.topFilter]) { set(Field.topFilter, it) }
+        choice("Touch screen filter", null, filters, profile[Field.touchFilter]) { set(Field.touchFilter, it) }
+        action("Video settings", "What Auto means, and the renderer. For all games", settingsScreen(SettingsActivity.VIDEO))
+    }
+
+    protected fun PageBuilder.sound() {
+        section("For all games")
+        switch("Sound", null, "sound_enabled", true)
+        slider("Volume", null, 0..100, 5, (settings.getInt("volume", 256) * 100 / 256f).roundToInt(), { "$it%" }) {
+            settings.edit { putInt("volume", (it * 256 / 100f).roundToInt()) }
+            changed(slowly = true)
+        }
+        setting("Interpolation", "Makes the sounds of the DS smoother", "audio_interpolation", "none",
+            "none" to "Off", "linear" to "Linear", "cosine" to "Cosine", "cubic" to "Cubic")
+        setting("Bit depth", "A DS plays 10 bits, a DSi 16", "audio_bitrate", "auto",
+            "auto" to "Auto", "bit10" to "10 bit", "bit16" to "16 bit")
+        if (host.resources.getBoolean(R.bool.settings_audio_latency_enabled)) setting("Delay", "Shorter needs more power",
+            "audio_latency", "medium", "low" to "Short", "medium" to "Medium", "high" to "Long")
+        setting("Microphone", "Blow pretends that you blow into it", "mic_source", "blow",
+            "none" to "Off", "blow" to "Blow", "device" to "This device")
+    }
+
+    // Controls
+
+    private var preview: StickPreview? = null
+    private var touchPicture: Bitmap? = null
+
+    /** The touch screen of the game, to put the stylus on. */
+    protected abstract suspend fun takeTouchPicture(): Bitmap?
+
+    protected fun moveStick(x: Float, y: Float): Boolean = preview?.stick(x, y) != null
+
+    protected fun PageBuilder.controls() {
+        preview = null
+        val profile = if (rom == null) null else profileOrNote()
+        if (findingGame) return
+        fun set(field: Field, value: Int) = profile()?.let { store(it.with(field, value), ::applyControls) }
+        if (profile != null) {
+            val steering = profile[Field.steering] == 1
+            choice("Left stick", if (steering) "The stylus follows the stick inside the circle" else null, listOf("Game", "Stylus"),
+                profile[Field.steering]) { set(Field.steering, it) }
+            if (steering) {
+                side = steeringPreview(profile.game, ::set)
+                for ((field, note) in listOf(Field.centerX to "Where the stylus rests", Field.centerY to null,
+                    Field.radius to "How far it goes", Field.deadZone to "How far the stick moves before it counts",
+                    Field.curve to "Above 100% is finer near the center")) {
+                    val percent = field == Field.deadZone || field == Field.curve
+                    slider(field.title.substringBefore(" ·"), note, field.range, if (field == Field.curve) 10 else if (percent) 1 else 2,
+                        profile[field], { if (percent) "$it%" else "$it" }) {
+                        set(field, it)
+                        preview?.invalidate()
+                    }
+                }
+            }
+            choice("Right stick", null, listOf("Game", "Cursor"), profile[Field.cursor]) { set(Field.cursor, it) }
+            if (profile[Field.cursor] == 1) choice("Cursor touches with", null, Field.press.labels.asList(), profile[Field.press]) {
+                set(Field.press, it)
+            }
+            choice("Lower panel as a pad", "While the touch screen is on the upper panel", Field.pad.labels.asList(), profile[Field.pad]) {
+                set(Field.pad, it)
+            }
+        }
+        if (panels.enabled) toggle("Average fingers", "Two fingers put the stylus between them", panels.average) {
+            panels.toggleAverage()
+        }
+        action("Buttons", "What each button of the pad does. For all games", settingsScreen(SettingsActivity.INPUT))
+    }
+
+    private fun PageBuilder.steeringPreview(key: GameKey, set: (Field, Int) -> Unit): View {
+        val view = StickPreview(ui) { profile() ?: GameProfile.empty(key) }
+        preview = view
+        view.moved = { x, y, done ->
+            set(Field.centerX, x)
+            set(Field.centerY, y)
+            if (done) menu.refresh()
+        }
+        view.picture = touchPicture
+        if (touchPicture == null) scope.launch {
+            touchPicture = takeTouchPicture()
+            preview?.picture = touchPicture
+        }
+        return with(ui) {
+            column(10).apply {
+                // A low panel makes the picture smaller, not the words.
+                addView(view, LinearLayout.LayoutParams(-1, 0, 1f))
+                addView(label("Try the left stick, or tap the picture to move the center", 13, soft).apply { gravity = Gravity.CENTER })
+            }
+        }
+    }
+
+    // Cheats
+
+    private var cheats: List<CheatFolder>? = null
+    private var openFolder: Long? = null
+
+    protected fun PageBuilder.cheats() {
+        val rom = rom ?: return
+        if (!canCheat) return text("Hardcore mode does not allow cheats.")
+        val on = settings.getBoolean("cheats_enabled", false)
+        toggle("Cheats", if (on) "For all games" else "For all games. While this is off, no code counts", on) {
+            settings.edit { putBoolean("cheats_enabled", it) }
+            changed()
+            applyCheats()
+        }
+        action("Cheat list", "Add, edit or delete the codes of this game", Press("Open") {
+            scope.launch {
+                val info = data.info(rom) ?: return@launch
+                cheats = null
+                results.cheats.launch(Intent(host, CheatsActivity::class.java)
+                    .putExtra(CheatsActivity.KEY_ROM_INFO, RomInfoParcelable.fromRomInfo(info)))
+            }
+        })
+        val folders = cheats
+        if (folders == null) {
+            text("Looking for cheats…")
+            scope.launch {
+                cheats = data.cheats(rom)
+                openFolder = cheats?.singleOrNull()?.id
+                menu.refresh()
+            }
+            return
+        }
+        if (folders.all { it.cheats.isEmpty() }) text("There are no cheats for this game yet. The settings can import a cheat file.")
+        for (folder in folders.filter { it.cheats.isNotEmpty() }) {
+            val open = folder.id == openFolder
+            action(folder.name, "${folder.cheats.count { it.enabled }} of ${folder.cheats.size} on", Press(if (open) "Close" else "Show") {
+                openFolder = if (open) null else folder.id
+                menu.refresh()
+            })
+            if (open) for (cheat in folder.cheats) toggle(cheat.name, cheat.description?.ifBlank { null }, cheat.enabled) { enabled ->
+                cheats = folders.map { other ->
+                    other.copy(cheats = other.cheats.map { if (it.id == cheat.id) it.copy(enabled = enabled) else it })
+                }
+                scope.launch {
+                    data.switchCheat(cheat, enabled)
+                    applyCheats()
+                }
+            }
+        }
+    }
+
+    // Packs
+
+    private var packNews: String? = null
+    private var importing = false
+
+    protected fun PageBuilder.packs() {
+        val profile = profileOrNote() ?: return
+        if (!canScale) return text("HD packs need OpenGL ES 3.1.")
+        fun use(id: String?) = store(profile.copy(assetPackId = id)) {
+            packNews = null
+            applyGraphics()
+            menu.refresh()
+        }
+        fun use(chosen: Boolean, id: String?) = if (chosen) Press("In use", primary = true) {} else Press("Use") { use(id) }
+        val installed = data.packs.installed(profile.game).map { it.manifest }
+        val current = installed.find { it.id == profile.assetPackId }
+        action("Original art", "The pictures of the game itself", use(current == null, null))
+        for (pack in installed) action(pack.name, describe(pack), use(pack === current, pack.id),
+            Press("", R.drawable.menu_delete, question = "Delete this pack?") {
+                data.packs.remove(PackRef(profile.game, pack.id))
+                if (pack === current) use(null) else menu.refresh()
+            })
+        action("Import a pack", if (importing) "Checking and copying the images…" else packNews ?: "A zip file that was made for this game",
+            Press("Choose file") { if (!importing) results.pack.launch(arrayOf("*/*")) })
+    }
+
+    private fun describe(pack: PackManifest) = listOfNotNull(
+        pack.textures.size.takeIf { it > 0 }?.let { "$it textures" },
+        pack.fonts.sumOf { it.glyphs.size }.takeIf { it > 0 }?.let { "$it letters" },
+        pack.author.ifBlank { null }?.let { "by $it" },
+    ).joinToString("  ·  ")
+
+    fun importPack(uri: Uri) {
+        scope.launch {
+            val key = findGame()?.key ?: return@launch
+            importing = true
+            menu.refresh()
+            try {
+                val pack = withContext(Dispatchers.IO) {
+                    val job = currentCoroutineContext()
+                    requireNotNull(host.contentResolver.openInputStream(uri)) { "Cannot open this file" }
+                        .use { data.packs.install(it, key) { job.ensureActive() } }
+                }
+                profile()?.let { store(it.copy(assetPackId = pack.manifest.id), ::applyGraphics) }
+                packNews = "${pack.manifest.name} is installed and in use"
+            } catch (cancel: CancellationException) {
+                throw cancel
+            } catch (error: Exception) {
+                packNews = "Refused: ${error.message?.take(100)}"
+            }
+            importing = false
+            menu.refresh()
+        }
+    }
+
+    // System
+
+    private var profileNews: String? = null
+
+    /** [startOver] is the way back to the beginning of a game that goes on where it was left. */
+    protected fun PageBuilder.system(startOver: String) {
+        setting("Fast forward", null, "fast_forward_speed_multiplier", "-1",
+            "1.5" to "1.5×", "2" to "2×", "3" to "3×", "4" to "4×", "8" to "8×", "-1" to "Max")
+        switch("Continue where you left off", "At the next start of a game. To start over, $startOver", "continue_where_left_off", true)
+        switch("Rewind", "Remembers the last ${rewindSeconds()} seconds", "enable_rewind", false)
+        setting("Speed display", "In a corner of the picture", "fps_counter_position", "hidden", "hidden" to "Off",
+            "top_left" to "↖", "top_center" to "↑", "top_right" to "↗",
+            "bottom_left" to "↙", "bottom_center" to "↓", "bottom_right" to "↘")
+        toggle("Dark look", null, ui.dark) {
+            ui.toggleTheme()
+            applyLook()
+        }
+        if (rom != null) profileOrNote()?.let { profile ->
+            action("Game profile", profileNews ?: "All choices for this game, as a file to keep or to share",
+                Press("Import") { results.profile.launch(arrayOf("*/*")) },
+                Press("Export") { results.profileCopy.launch("Twinleaf-${profile.game.sha256.take(10)}.json") },
+                Press("Reset", question = "Reset this profile?") {
+                    data.profiles.save(host, profile.game, null)
+                    profileNews = "This game uses the defaults now"
+                    applyProfile()
+                    menu.refresh()
+                })
+        }
+        if (findingGame) return
+        action("All settings", "Folders, system files, achievements, layouts and more", settingsScreen(null))
+    }
+
+    fun importProfile(uri: Uri) = news("Import") { key ->
+        val profile = withContext(Dispatchers.IO) {
+            requireNotNull(host.contentResolver.openInputStream(uri)).use { GameProfile.read(it, key) }
+        }
+        store(profile, ::applyProfile)
+        "The profile is in use"
+    }
+
+    fun exportProfile(uri: Uri) = news("Export") {
+        val bytes = requireNotNull(profile()).encode().encodeToByteArray()
+        withContext(Dispatchers.IO) { requireNotNull(host.contentResolver.openOutputStream(uri, "wt")).use { it.write(bytes) } }
+        "The profile is saved"
+    }
+
+    private fun news(what: String, run: suspend (GameKey) -> String) {
+        scope.launch {
+            val key = findGame()?.key ?: return@launch
+            profileNews = try {
+                run(key)
+            } catch (cancel: CancellationException) {
+                throw cancel
+            } catch (error: Exception) {
+                "$what refused: ${error.message?.take(100)}"
+            }
+            menu.refresh()
+        }
+    }
+}

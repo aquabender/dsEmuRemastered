@@ -1,11 +1,9 @@
 package me.magnum.melonds.ui.romlist
 
 import android.content.Context
-import android.content.Intent
 import android.graphics.ColorMatrix
 import android.graphics.ColorMatrixColorFilter
 import android.os.Bundle
-import android.view.KeyEvent
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -34,30 +32,23 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
 import me.magnum.melonds.R
-import me.magnum.melonds.databinding.ItemRomConfigurableBinding
 import me.magnum.melonds.databinding.ItemRomSimpleBinding
 import me.magnum.melonds.databinding.RomListFragmentBinding
 import me.magnum.melonds.domain.model.RomIconFiltering
 import me.magnum.melonds.domain.model.RomScanningStatus
 import me.magnum.melonds.domain.model.rom.Rom
-import me.magnum.melonds.domain.repositories.SaveStatesRepository
-import me.magnum.melonds.profiles.ProfileStore
-import javax.inject.Inject
 import me.magnum.melonds.extensions.setViewEnabledRecursive
-import me.magnum.melonds.parcelables.RomParcelable
-import me.magnum.melonds.ui.romdetails.RomDetailsActivity
 import me.magnum.melonds.ui.romlist.RomListFragment.RomListAdapter.RomViewHolder
 
+/** A plain list to pick a game from. The library itself is the [LibraryFragment]. */
 @AndroidEntryPoint
 class RomListFragment : Fragment() {
     companion object {
-        private const val KEY_ALLOW_ROM_CONFIGURATION = "allow_rom_configuration"
         private const val KEY_ROM_ENABLE_CRITERIA = "rom_enable_criteria"
 
-        fun newInstance(allowRomConfiguration: Boolean, enableCriteria: RomEnableCriteria): RomListFragment {
+        fun newInstance(enableCriteria: RomEnableCriteria): RomListFragment {
             return RomListFragment().also {
                 it.arguments = bundleOf(
-                    KEY_ALLOW_ROM_CONFIGURATION to allowRomConfiguration,
                     KEY_ROM_ENABLE_CRITERIA to enableCriteria.toString(),
                 )
             }
@@ -72,28 +63,6 @@ class RomListFragment : Fragment() {
     private lateinit var binding: RomListFragmentBinding
     private val romListViewModel: RomListViewModel by activityViewModels()
     private lateinit var romListAdapter: RomListAdapter
-
-    @Inject lateinit var states: SaveStatesRepository
-    @Inject lateinit var profiles: ProfileStore
-    private var panels: LibraryPanels? = null
-
-    fun libraryKey(event: KeyEvent) = panels?.key(event) == true
-
-    override fun onResume() {
-        super.onResume()
-        panels?.resume()
-    }
-
-    override fun onPause() {
-        panels?.pause()
-        super.onPause()
-    }
-
-    override fun onDestroyView() {
-        binding.listRoms.adapter = null
-        panels = null
-        super.onDestroyView()
-    }
 
     private var romSelectedListener: ((Rom) -> Unit)? = null
 
@@ -112,43 +81,19 @@ class RomListFragment : Fragment() {
         }
         binding.swipeRefreshRoms.setOnRefreshListener { romListViewModel.refreshRoms() }
 
-        val allowRomConfiguration = arguments?.getBoolean(KEY_ALLOW_ROM_CONFIGURATION) ?: true
         val romEnableCriteria = arguments?.getString(KEY_ROM_ENABLE_CRITERIA)?.let { RomEnableCriteria.valueOf(it) } ?: RomEnableCriteria.ENABLE_ALL
 
-        val listener = object : RomClickListener {
-            override fun onRomClicked(rom: Rom) {
-                panels?.select(rom)
-                romListViewModel.setRomLastPlayedNow(rom)
-                romSelectedListener?.invoke(rom)
-            }
-
-            override fun onRomConfigClicked(rom: Rom) {
-                panels?.select(rom)
-                val intent = Intent(requireContext(), RomDetailsActivity::class.java).apply {
-                    putExtra(RomDetailsActivity.KEY_ROM, RomParcelable(rom))
-                }
-                startActivity(intent)
-            }
-        }
-        if (allowRomConfiguration) {
-            panels = LibraryPanels(requireActivity(), binding.listRoms, viewLifecycleOwner.lifecycleScope,
-                romListViewModel, states, profiles, listener::onRomClicked, listener::onRomConfigClicked)
-            binding.textRomListEmpty.setTextColor(requireNotNull(panels).ui.ink)
-        }
         romListAdapter = RomListAdapter(
-            allowRomConfiguration = allowRomConfiguration,
             context = requireContext(),
             coroutineScope = viewLifecycleOwner.lifecycleScope,
-            listener = listener,
+            onRomClick = { romSelectedListener?.invoke(it) },
             romEnabledFilter = buildRomEnabledFilter(romEnableCriteria),
         )
 
         binding.listRoms.apply {
-            if (!allowRomConfiguration) {
-                val listLayoutManager = LinearLayoutManager(context)
-                layoutManager = listLayoutManager
-                addItemDecoration(DividerItemDecoration(context, listLayoutManager.orientation))
-            }
+            val listLayoutManager = LinearLayoutManager(context)
+            layoutManager = listLayoutManager
+            addItemDecoration(DividerItemDecoration(context, listLayoutManager.orientation))
             adapter = romListAdapter
         }
 
@@ -197,10 +142,9 @@ class RomListFragment : Fragment() {
     }
 
     private inner class RomListAdapter(
-        private val allowRomConfiguration: Boolean,
         private val context: Context,
         private val coroutineScope: CoroutineScope,
-        private val listener: RomClickListener,
+        private val onRomClick: (Rom) -> Unit,
         private val romEnabledFilter: RomEnabledFilter,
     ) : RecyclerView.Adapter<RomViewHolder>() {
 
@@ -211,7 +155,6 @@ class RomListFragment : Fragment() {
             this.roms.clear()
             this.roms.addAll(roms)
             result.dispatchUpdatesTo(this)
-            panels?.update(roms)
         }
 
         fun updateIcons() {
@@ -220,13 +163,8 @@ class RomListFragment : Fragment() {
         }
 
         override fun onCreateViewHolder(viewGroup: ViewGroup, i: Int): RomViewHolder {
-            return if (allowRomConfiguration) {
-                val binding = ItemRomConfigurableBinding.inflate(LayoutInflater.from(context), viewGroup, false)
-                ConfigurableRomViewHolder(binding.root, coroutineScope, listener::onRomClicked, listener::onRomConfigClicked)
-            } else {
-                val binding = ItemRomSimpleBinding.inflate(LayoutInflater.from(context), viewGroup, false)
-                RomViewHolder(binding.root, coroutineScope, listener::onRomClicked)
-            }
+            val binding = ItemRomSimpleBinding.inflate(LayoutInflater.from(context), viewGroup, false)
+            return RomViewHolder(binding.root, coroutineScope, onRomClick)
         }
 
         override fun onBindViewHolder(romViewHolder: RomViewHolder, i: Int) {
@@ -243,7 +181,7 @@ class RomListFragment : Fragment() {
             return roms.size
         }
 
-        open inner class RomViewHolder(itemView: View, private val coroutineScope: CoroutineScope, onRomClick: (Rom) -> Unit) : RecyclerView.ViewHolder(itemView) {
+        inner class RomViewHolder(itemView: View, private val coroutineScope: CoroutineScope, onRomClick: (Rom) -> Unit) : RecyclerView.ViewHolder(itemView) {
             private val imageViewRomIcon = itemView.findViewById<ImageView>(R.id.imageRomIcon)
             private val textViewRomName = itemView.findViewById<TextView>(R.id.textRomName)
             private val textViewRomPath = itemView.findViewById<TextView>(R.id.textRomPath)
@@ -260,7 +198,7 @@ class RomListFragment : Fragment() {
                 romIconLoadJob?.cancel()
             }
 
-            open fun setRom(rom: Rom, isEnabled: Boolean) {
+            fun setRom(rom: Rom, isEnabled: Boolean) {
                 this.rom = rom
                 textViewRomName.text = rom.config.customName ?: rom.name
                 textViewRomPath.text = rom.fileName
@@ -294,59 +232,10 @@ class RomListFragment : Fragment() {
                             alpha = 127
                         }
                     }
-                    if (iconDrawable == null && allowRomConfiguration) {
-                        imageViewRomIcon.setImageResource(R.drawable.ic_twinleaf)
-                    } else {
-                        imageViewRomIcon.setImageDrawable(iconDrawable)
-                    }
+                    imageViewRomIcon.setImageDrawable(iconDrawable)
                 }
 
                 itemView.setViewEnabledRecursive(isEnabled)
-            }
-
-            protected fun getRom() = rom
-        }
-
-        inner class ConfigurableRomViewHolder(
-            itemView: View,
-            coroutineScope: CoroutineScope,
-            onRomClick: (Rom) -> Unit,
-            onRomConfigClick: (Rom) -> Unit
-        ) : RomViewHolder(itemView, coroutineScope, onRomClick) {
-
-            private val imageViewButtonRomConfig = itemView.findViewById<ImageView>(R.id.buttonRomConfig)
-
-            override fun setRom(rom: Rom, isEnabled: Boolean) {
-                super.setRom(rom, isEnabled)
-                itemView.tag = rom.uri
-                itemView.isSelected = panels?.selected(rom.uri) == true
-                itemView.findViewById<TextView>(R.id.textRomPath).text = rom.lastPlayedLabel()
-            }
-
-            init {
-                val ui = requireNotNull(panels).ui
-                itemView.background = ui.ripple(ui.raised(radius = 12))
-                itemView.foreground = ui.ring(12)
-                itemView.findViewById<TextView>(R.id.textRomName).setTextColor(ui.ink)
-                itemView.findViewById<TextView>(R.id.textRomPath).setTextColor(ui.soft)
-                itemView.onFocusChangeListener = View.OnFocusChangeListener { _, focused ->
-                    if (focused) panels?.select(getRom())
-                }
-                itemView.setOnLongClickListener {
-                    panels?.details(getRom())
-                    true
-                }
-                itemView.setOnKeyListener { _, code, event ->
-                    if (code != KeyEvent.KEYCODE_BUTTON_A) false else {
-                        if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) itemView.performClick()
-                        true
-                    }
-                }
-                imageViewButtonRomConfig.setColorFilter(ui.soft)
-                imageViewButtonRomConfig.isFocusable = false
-                imageViewButtonRomConfig.setOnClickListener {
-                    onRomConfigClick(getRom())
-                }
             }
         }
 
@@ -377,11 +266,6 @@ class RomListFragment : Fragment() {
 
             override fun areContentsTheSame(oldItemPosition: Int, newItemPosition: Int): Boolean = false
         }
-    }
-
-    private interface RomClickListener {
-        fun onRomClicked(rom: Rom)
-        fun onRomConfigClicked(rom: Rom)
     }
 
     fun interface RomEnabledFilter {

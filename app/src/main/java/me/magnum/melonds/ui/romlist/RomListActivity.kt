@@ -1,25 +1,41 @@
 package me.magnum.melonds.ui.romlist
 
 import android.app.SearchManager
+import android.content.Context
 import android.content.Intent
+import android.content.res.ColorStateList
+import android.graphics.Typeface
+import android.os.Build
 import android.os.Bundle
+import android.text.style.ForegroundColorSpan
+import android.text.style.StyleSpan
+import android.text.style.TypefaceSpan
+import android.view.InputDevice
+import android.view.KeyEvent
 import android.view.Menu
 import android.view.MenuItem
-import android.view.ViewGroup
+import android.view.MotionEvent
+import android.widget.EditText
 import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.viewModels
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import androidx.appcompat.app.AppCompatDelegate
 import androidx.appcompat.widget.SearchView
+import androidx.core.content.ContextCompat
 import androidx.core.content.getSystemService
+import androidx.core.graphics.drawable.RoundedBitmapDrawableFactory
+import androidx.core.graphics.drawable.toBitmap
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import androidx.core.text.buildSpannedString
+import androidx.core.text.inSpans
+import androidx.core.view.MenuItemCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.updateLayoutParams
-import androidx.core.view.updatePadding
+import androidx.core.view.children
 import androidx.fragment.app.commit
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
@@ -36,11 +52,13 @@ import me.magnum.melonds.domain.model.SortingMode
 import me.magnum.melonds.domain.model.Version
 import me.magnum.melonds.domain.model.appupdate.AppUpdate
 import me.magnum.melonds.domain.model.rom.Rom
+import me.magnum.melonds.profiles.TwinUi
 import me.magnum.melonds.ui.common.rom.EmulatorLaunchValidatorDelegate
 import me.magnum.melonds.ui.dsiwaremanager.DSiWareManagerActivity
 import me.magnum.melonds.ui.emulator.EmulatorActivity
 import me.magnum.melonds.ui.emulator.launchGame
 import me.magnum.melonds.ui.emulator.launchOnPrimary
+import me.magnum.melonds.ui.menu.Holes
 import me.magnum.melonds.ui.settings.SettingsActivity
 import javax.inject.Inject
 
@@ -48,7 +66,7 @@ import javax.inject.Inject
 class RomListActivity : AppCompatActivity() {
     companion object {
         private const val ROUTED = "twinleaf.library.routed"
-        private const val FRAGMENT_ROM_LIST = "ROM_LIST"
+        private const val FRAGMENT_LIBRARY = "LIBRARY"
         private const val FRAGMENT_NO_ROM_DIRECTORIES = "NO_ROM_DIRECTORY"
     }
 
@@ -56,8 +74,15 @@ class RomListActivity : AppCompatActivity() {
     private val viewModel: RomListViewModel by viewModels()
     private val updatesViewModel: UpdatesViewModel by viewModels()
     private lateinit var emulatorLauncherValidatorDelegate: EmulatorLaunchValidatorDelegate
+    private lateinit var ui: TwinUi
 
     private var downloadProgressDialog: AlertDialog? = null
+
+    override fun attachBaseContext(newBase: Context) {
+        // What Android draws here, such as the search field and the questions, has to fit the look of the rest.
+        delegate.localNightMode = if (TwinUi(newBase).dark) AppCompatDelegate.MODE_NIGHT_YES else AppCompatDelegate.MODE_NIGHT_NO
+        super.attachBaseContext(newBase)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
@@ -74,39 +99,12 @@ class RomListActivity : AppCompatActivity() {
         val binding = ActivityRomListBinding.inflate(layoutInflater)
         setContentView(binding.root)
         setSupportActionBar(binding.toolbar)
-        val ui = me.magnum.melonds.profiles.TwinUi(this)
-        val header = if (ui.dark) ui.paper else 0xff0b2347.toInt()
-        binding.toolbar.setBackgroundColor(header)
-        binding.viewStatusBarBackground.setBackgroundColor(header)
-        binding.toolbar.setTitleTextColor(android.graphics.Color.WHITE)
-        WindowCompat.getInsetsController(window, binding.root).isAppearanceLightStatusBars = false
-
-        var defaultContentInsetLeft = -1
-        ViewCompat.setOnApplyWindowInsetsListener(binding.root) { _, windowInsets ->
-            val insets = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
-            if (defaultContentInsetLeft == -1) {
-                defaultContentInsetLeft = binding.toolbar.contentInsetLeft
-            }
-
-            binding.toolbar.setContentInsetsAbsolute(defaultContentInsetLeft + insets.left, binding.toolbar.contentInsetRight)
-            binding.toolbar.updatePadding(
-                left = insets.left,
-                right = insets.right,
-            )
-            binding.viewStatusBarBackground.updateLayoutParams {
-                height = insets.top
-            }
-            binding.layoutMain.updateLayoutParams<ViewGroup.MarginLayoutParams> {
-                leftMargin = insets.left
-                rightMargin = insets.right
-            }
-
-            windowInsets.inset(insets.left, insets.top, insets.right, 0)
-        }
+        ui = TwinUi(this)
+        dress(binding)
 
         emulatorLauncherValidatorDelegate = EmulatorLaunchValidatorDelegate(this, object : EmulatorLaunchValidatorDelegate.Callback {
             override fun onRomValidated(rom: Rom) {
-                val intent = EmulatorActivity.getRomEmulatorActivityIntent(this@RomListActivity, rom)
+                val intent = EmulatorActivity.getRomEmulatorActivityIntent(this@RomListActivity, rom, viewModel.libraryStart)
                 launchGame(intent)
             }
 
@@ -124,7 +122,7 @@ class RomListActivity : AppCompatActivity() {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 viewModel.hasSearchDirectories.collectLatest { hasDirectories ->
                     if (hasDirectories) {
-                        addRomListFragment()
+                        addLibraryFragment()
                     } else {
                         addNoSearchDirectoriesFragment()
                     }
@@ -159,9 +157,45 @@ class RomListActivity : AppCompatActivity() {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        // A game can have changed the look meanwhile.
+        if (TwinUi(this).dark != ui.dark) recreate()
+    }
+
+    /** Gives this screen the look of the tabs. */
+    private fun dress(binding: ActivityRomListBinding) {
+        // Android remembers this for the next start. By itself, it would go by the look of the system.
+        if (Build.VERSION.SDK_INT >= 31) splashScreen.setSplashScreenTheme(if (ui.dark) R.style.SplashTheme_Dark else R.style.SplashTheme_Light)
+        binding.root.setBackgroundColor(ui.paper)
+        binding.toolbar.background = ui.bar()
+        binding.layoutHoles.addView(Holes(ui))
+        val leaf = requireNotNull(ContextCompat.getDrawable(this, R.drawable.ic_twinleaf)).toBitmap(ui.dp(36), ui.dp(36))
+        binding.toolbar.logo = RoundedBitmapDrawableFactory.create(resources, leaf).apply { cornerRadius = ui.dp(9f) }
+        binding.toolbar.titleMarginStart = ui.dp(12)
+        // On a device with a touchscreen, the pad could not get to the buttons there otherwise.
+        binding.toolbar.touchscreenBlocksFocus = false
+        supportActionBar?.title = buildSpannedString {
+            inSpans(TypefaceSpan("sans-serif-black"), StyleSpan(Typeface.ITALIC), ForegroundColorSpan(ui.blue)) {
+                // The slanted last letter needs a little room.
+                append(getString(R.string.app_name) + " ")
+            }
+        }
+        WindowCompat.getInsetsController(window, binding.root).apply {
+            isAppearanceLightStatusBars = !ui.dark
+            isAppearanceLightNavigationBars = !ui.dark
+        }
+        ViewCompat.setOnApplyWindowInsetsListener(binding.root) { view, windowInsets ->
+            val insets = windowInsets.getInsets(
+                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout() or WindowInsetsCompat.Type.ime())
+            view.setPadding(insets.left, insets.top, insets.right, insets.bottom)
+            WindowInsetsCompat.CONSUMED
+        }
+    }
+
     override fun onCreateOptionsMenu(menu: Menu): Boolean {
         menuInflater.inflate(R.menu.rom_list_menu, menu)
-        val ui = me.magnum.melonds.profiles.TwinUi(this)
+        menu.children.forEach { MenuItemCompat.setIconTintList(it, ColorStateList.valueOf(ui.ink)) }
         menu.add(if (ui.dark) "Light theme" else "OLED dark theme").setOnMenuItemClickListener {
             ui.toggleTheme()
             recreate()
@@ -202,20 +236,32 @@ class RomListActivity : AppCompatActivity() {
         return true
     }
 
-    override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
-        val list = supportFragmentManager.findFragmentByTag(FRAGMENT_ROM_LIST) as? RomListFragment
-        if (currentFocus !is android.widget.EditText && list?.libraryKey(event) == true) return true
-        return super.dispatchKeyEvent(event)
+    private val library get() = supportFragmentManager.findFragmentByTag(FRAGMENT_LIBRARY) as? LibraryFragment
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) library?.onFront()
+    }
+
+    override fun dispatchKeyEvent(event: KeyEvent) =
+        currentFocus !is EditText && library?.onKey(event) == true || super.dispatchKeyEvent(event)
+
+    override fun dispatchGenericMotionEvent(event: MotionEvent) =
+        event.isFromSource(InputDevice.SOURCE_CLASS_JOYSTICK) && library?.onMotion(event) == true || super.dispatchGenericMotionEvent(event)
+
+    private fun sort(mode: SortingMode) {
+        viewModel.setRomSorting(mode)
+        library?.onSorted()
     }
 
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
         when (item.itemId) {
             R.id.action_sort_alphabetically -> {
-                viewModel.setRomSorting(SortingMode.ALPHABETICALLY)
+                sort(SortingMode.ALPHABETICALLY)
                 return true
             }
             R.id.action_sort_recent -> {
-                viewModel.setRomSorting(SortingMode.RECENTLY_PLAYED)
+                sort(SortingMode.RECENTLY_PLAYED)
                 return true
             }
             R.id.action_boot_firmware_ds -> {
@@ -254,15 +300,10 @@ class RomListActivity : AppCompatActivity() {
         }
     }
 
-    private fun addRomListFragment() {
-        var romListFragment = supportFragmentManager.findFragmentByTag(FRAGMENT_ROM_LIST) as RomListFragment?
-        if (romListFragment == null) {
-            romListFragment = RomListFragment.newInstance(true, RomListFragment.RomEnableCriteria.ENABLE_ALL)
-            supportFragmentManager.commit {
-                replace(R.id.layout_main, romListFragment, FRAGMENT_ROM_LIST)
-            }
+    private fun addLibraryFragment() {
+        if (library == null) supportFragmentManager.commit {
+            replace(R.id.layout_main, LibraryFragment(), FRAGMENT_LIBRARY)
         }
-        romListFragment.setRomSelectedListener { rom -> launchRom(rom) }
     }
 
     private fun showProdUpdateAvailableDialog(update: AppUpdate) {
@@ -349,7 +390,9 @@ class RomListActivity : AppCompatActivity() {
         return "$typeString${if (typeString.isEmpty()) "" else " "}${version.major}.${version.minor}.${version.patch}"
     }
 
-    private fun launchRom(rom: Rom) {
+    /** [start] is a state of the game, or [EmulatorActivity.START_OVER]. Without it the game goes on where it was left. */
+    fun play(rom: Rom, start: Int?) {
+        viewModel.libraryStart = start
         emulatorLauncherValidatorDelegate.validateRom(rom)
     }
 

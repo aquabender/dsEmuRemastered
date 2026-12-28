@@ -147,7 +147,8 @@ class FileSystemRomsRepository(
         if (romIndex < 0)
             return
 
-        roms[romIndex].config = romConfig
+        // A new object, because whoever shows the old one has to notice the change.
+        roms[romIndex] = roms[romIndex].copy(config = romConfig)
         onRomsChanged()
     }
 
@@ -156,8 +157,7 @@ class FileSystemRomsRepository(
         if (romIndex < 0)
             return
 
-        rom.lastPlayed = lastPlayed
-        roms[romIndex] = rom
+        roms[romIndex] = roms[romIndex].copy(lastPlayed = lastPlayed)
         onRomsChanged()
     }
 
@@ -176,6 +176,7 @@ class FileSystemRomsRepository(
         coroutineScope.launch {
             scanningStatusSubject.emit(RomScanningStatus.SCANNING)
 
+            roms.filter { DocumentFile.fromSingleUri(context, it.uri)?.exists() != true }.forEach { removeRom(it) }
             scanForNewRoms().collect {
                 addRom(it)
             }

@@ -11,16 +11,19 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.core.content.IntentCompat
 import androidx.core.net.toUri
 import dagger.hilt.android.AndroidEntryPoint
 import me.magnum.melonds.domain.model.ConsoleType
 import me.magnum.melonds.domain.model.rom.Rom
+import me.magnum.melonds.parcelables.RomParcelable
 import me.magnum.melonds.ui.common.rom.EmulatorLaunchValidatorDelegate
 import me.magnum.melonds.ui.emulator.EmulatorActivity
 import me.magnum.melonds.ui.emulator.launchGame
 import me.magnum.melonds.ui.romdetails.ui.RomDetailsScreen
 import me.magnum.melonds.ui.theme.MelonTheme
 
+/** The achievements of a game. Everything else about it is in the tabs of the library. */
 @AndroidEntryPoint
 class RomDetailsActivity : AppCompatActivity() {
 
@@ -28,7 +31,6 @@ class RomDetailsActivity : AppCompatActivity() {
         const val KEY_ROM = "rom"
     }
 
-    private val romDetailsViewModel by viewModels<RomDetailsViewModel>()
     private val romRetroAchievementsViewModel by viewModels<RomDetailsRetroAchievementsViewModel>()
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -36,6 +38,7 @@ class RomDetailsActivity : AppCompatActivity() {
             navigationBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT),
         )
         super.onCreate(savedInstanceState)
+        val rom = requireNotNull(IntentCompat.getParcelableExtra(intent, KEY_ROM, RomParcelable::class.java)).rom
         val emulatorLauncherValidatorDelegate = EmulatorLaunchValidatorDelegate(this, object : EmulatorLaunchValidatorDelegate.Callback {
             override fun onRomValidated(rom: Rom) {
                 val intent = EmulatorActivity.getRomEmulatorActivityIntent(this@RomDetailsActivity, rom)
@@ -52,9 +55,6 @@ class RomDetailsActivity : AppCompatActivity() {
         })
 
         setContent {
-            val rom by romDetailsViewModel.rom.collectAsState()
-            val romConfig by romDetailsViewModel.romConfigUiState.collectAsState()
-
             val retroAchievementsUiState by romRetroAchievementsViewModel.uiState.collectAsState()
 
             LaunchedEffect(null) {
@@ -66,14 +66,10 @@ class RomDetailsActivity : AppCompatActivity() {
             MelonTheme {
                 RomDetailsScreen(
                     rom = rom,
-                    romConfigUiState = romConfig,
                     retroAchievementsUiState = retroAchievementsUiState,
                     onNavigateBack = { onNavigateUp() },
                     onLaunchRom = {
                         emulatorLauncherValidatorDelegate.validateRom(it)
-                    },
-                    onRomConfigUpdate = {
-                        romDetailsViewModel.onRomConfigUpdateEvent(it)
                     },
                     onRetroAchievementsLogin = { username, password ->
                         romRetroAchievementsViewModel.login(username, password)

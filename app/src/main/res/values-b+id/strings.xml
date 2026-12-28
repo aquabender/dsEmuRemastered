@@ -1,5 +1,4 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
-    <string name="app_name">melonDS</string>
 
     <string name="ok">OKE</string>
     <string name="yes">Ya</string>
@@ -244,7 +243,6 @@
     <string name="volume_percentage">%1$d%%</string>
     <string name="audio_latency">Latensi suara</string>
     <string name="microphone_source">Sumber mikrofon</string>
-    <string name="controller_layout">Tata letak kontroler</string>
     <string name="category_save_files">Simpan Berkas</string>
     <string name="category_save_files_summary">Lokasi simpan berkas &amp; simpan status</string>
     <string name="save_next_rom">Simpan di sebelah berkas ROM</string>
@@ -313,12 +311,6 @@
     <string name="symbol_decrease">-</string>
 
     <string name="rom_settings">Pengaturan Rom</string> <!-- Accessibility string. Should not use acronyms -->
-    <string name="label_rom_config_console">Sistem mulai</string>
-    <string name="label_rom_config_custom_name">Nama tampilan ROM</string>
-    <string name="label_rom_config_gba_slot">Slot GBA</string>
-    <string name="label_rom_config_gba_rom_path">Jalur ROM GBA</string>
-    <string name="label_rom_config_gba_save_path">Jalur simpan GBA</string>
-    <string name="rom_details_configuration_tab">Konfigurasi</string>
     <string name="retro_achievements_tab">Pencapaian Retro</string> <!-- Keep words separated to help with word wrapping -->
 
     <string name="theme_option_light">Terang</string>
@@ -479,11 +471,6 @@
         <item>Linier (Halus)</item>
     </string-array>
 
-    <string-array name="game_runtime_console_type_options">
-        <item>Bawaan</item>
-        <item>@string/console_ds</item>
-        <item>@string/console_dsi</item>
-    </string-array>
 
     <string-array name="firmware_settings_language_options">
         <item>Inggris</item>
@@ -494,19 +481,7 @@
         <item>Jepang</item>
     </string-array>
 
-    <string-array name="game_runtime_mic_source_options">
-        <item>Bawaan</item>
-        <item>Tidak ada</item>
-        <item>Tiup</item>
-        <item>Mikrofon perangkat</item>
-    </string-array>
 
-    <string-array name="gba_slot_options">
-        <item>Tidak ada</item>
-        <item>ROM GBA</item>
-        <item>Pak Getaran</item>
-        <item>Ekspansi memori</item>
-    </string-array>
 
     <string-array name="console_type_options">
         <item>@string/console_ds</item>

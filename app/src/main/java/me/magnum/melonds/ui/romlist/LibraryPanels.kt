@@ -1,313 +1,397 @@
 package me.magnum.melonds.ui.romlist
 
-import android.app.Activity
-import android.app.Dialog
 import android.app.Presentation
 import android.hardware.display.DisplayManager
 import android.net.Uri
-import android.view.Gravity
+import android.os.SystemClock
+import android.view.Display
+import android.view.InputDevice
 import android.view.KeyEvent
+import android.view.MotionEvent
 import android.view.View
 import android.view.Window
 import android.view.WindowManager
-import android.widget.ImageView
-import android.widget.ScrollView
+import android.widget.TextView
+import androidx.activity.ComponentActivity
+import androidx.activity.OnBackPressedCallback
 import androidx.core.content.ContextCompat
-import androidx.core.view.children
+import androidx.core.graphics.drawable.toDrawable
+import androidx.core.view.isVisible
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import me.magnum.melonds.R
-import me.magnum.melonds.domain.model.SaveStateSlot
+import kotlinx.coroutines.withTimeoutOrNull
 import me.magnum.melonds.domain.model.rom.Rom
-import me.magnum.melonds.domain.repositories.SaveStatesRepository
 import me.magnum.melonds.impl.layout.SecondaryDisplaySelector
 import me.magnum.melonds.impl.layout.ThorSettings
 import me.magnum.melonds.impl.layout.panel
-import me.magnum.melonds.profiles.Field
-import me.magnum.melonds.profiles.GameIdentity
-import me.magnum.melonds.profiles.ProfileActivity
-import me.magnum.melonds.profiles.ProfileStore
 import me.magnum.melonds.profiles.TwinUi
-import java.text.DateFormat
+import me.magnum.melonds.ui.menu.GameData
+import me.magnum.melonds.ui.menu.MenuPanel
 
-internal fun Rom.lastPlayedLabel() = lastPlayed?.let {
-    "Played " + DateFormat.getDateInstance(DateFormat.MEDIUM).format(it)
-} ?: "Never played"
-
-/** The host owns focus even when the actions live on a non-focusable Presentation. */
+/**
+ * The cards of all games and the tabs of the chosen one. With two panels the tabs are always on the lower one. With one
+ * panel they open over the cards. Either way the activity keeps the focus and gets all keys.
+ */
 internal class LibraryPanels(
-    private val activity: Activity,
+    private val activity: ComponentActivity,
+    owner: LifecycleOwner,
     private val grid: RecyclerView,
-    private val scope: CoroutineScope,
+    private val hint: TextView,
     private val model: RomListViewModel,
-    private val states: SaveStatesRepository,
-    private val profiles: ProfileStore,
-    private val play: (Rom) -> Unit,
-    private val settings: (Rom) -> Unit,
+    private val data: GameData,
+    private val results: LibraryResults,
+    private val launch: (Rom, Int?) -> Unit,
 ) : DisplayManager.DisplayListener {
-    val ui = TwinUi(activity)
+    private val ui = TwinUi(activity)
+    private val scope = owner.lifecycleScope
     private val displays = activity.getSystemService(DisplayManager::class.java)
-    private var dialog: Dialog? = null
-    private var loading: Job? = null
+    private val cards = LibraryCards(activity, ui, scope, data, this)
+    private val back = object : OnBackPressedCallback(false) {
+        override fun handleOnBackPressed() = leave()
+    }
+    private var games = emptyList<Rom>()
     private var selected: Rom? = null
     private var resumed = false
-    private var actions = emptyList<View>()
-    private var action = -1
-    private var games = emptyList<Rom>()
+    private var lower: Presentation? = null
+    private var menu: LibraryMenu? = null
+    private var opening: Job? = null
+    /** The game that [opening] is for, and whether its tabs will cover the cards. */
+    private var opened: Pair<Uri, Boolean>? = null
+    /** What came back from another screen before the menu of its game was there again. */
+    private val waiting = mutableListOf<Pair<Uri?, LibraryMenu.() -> Unit>>()
+
+    val chosen get() = selected?.uri
+    val two get() = lower != null
+    val canUseTwoPanels get() = SecondaryDisplaySelector().candidates(activity).isNotEmpty()
+
+    /** Whether the pad is in the tabs and not on the cards. */
+    var inside
+        get() = model.libraryInside
+        private set(value) {
+            model.libraryInside = value
+            back.isEnabled = value
+            menu?.let { if (!it.covers) it.entered = value }
+            if (value) menu?.prepare()
+            cards.mark(grid)
+        }
 
     init {
-        grid.layoutManager = GridLayoutManager(activity, 1)
-        grid.setBackgroundColor(ui.paper)
-        grid.setPadding(ui.dp(8), ui.dp(10), ui.dp(8), ui.dp(10))
-        grid.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> sizeCards() }
+        back.isEnabled = inside
+        activity.onBackPressedDispatcher.addCallback(owner, back)
+        grid.layoutManager = LibraryLayout(activity)
+        // A card that changes stays the same view then, and keeps the focus.
+        grid.itemAnimator = null
+        grid.adapter = cards
+        grid.setPadding(0, ui.dp(8), 0, ui.dp(8))
+        grid.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> arrange() }
+        hint.setTextColor(ui.soft)
+        hint.text = "A   Play       L1  R1   Settings of the game"
     }
 
-    private fun sizeCards() {
+    /** As many cards side by side as there is room for, but none wider than necessary. */
+    private fun arrange() {
         if (grid.width == 0) return
         val layout = grid.layoutManager as GridLayoutManager
-        val count = ((grid.width - ui.dp(16)) / ui.dp(188)).coerceIn(1, games.size.coerceIn(1, 7))
-        val inset = maxOf(ui.dp(8), (grid.width - count * ui.dp(228)) / 2)
+        val count = ((grid.width - ui.dp(12)) / ui.dp(170)).coerceIn(2, games.size.coerceIn(2, 7))
+        val inset = maxOf(ui.dp(6), (grid.width - count * ui.dp(228)) / 2)
         if (layout.spanCount != count) layout.spanCount = count
         if (grid.paddingLeft != inset) grid.setPadding(inset, grid.paddingTop, inset, grid.paddingBottom)
     }
 
     fun resume() {
         resumed = true
+        greeted = false
         displays.registerDisplayListener(this, null)
+        menu?.reload()
         refresh()
-        restoreFocus()
+        focus()
     }
 
     fun pause() {
         resumed = false
         displays.unregisterDisplayListener(this)
-        close()
+        opening?.cancel()
+        menu?.let { model.libraryTab = it.tab }
+        dismiss()
+    }
+
+    /** The cards are gone. */
+    fun close() = closeMenu()
+
+    /** The window has the focus. The first time after another screen, the pad shows where it is. */
+    fun front() {
+        if (!resumed || greeted) return
+        greeted = true
+        focus(pad = hasPad())
+    }
+
+    private fun hasPad() = InputDevice.getDeviceIds().any { id ->
+        InputDevice.getDevice(id)?.run { !isVirtual && supportsSource(InputDevice.SOURCE_GAMEPAD) } == true
     }
 
     override fun onDisplayAdded(displayId: Int) = refresh()
     override fun onDisplayRemoved(displayId: Int) = refresh()
     override fun onDisplayChanged(displayId: Int) = refresh()
 
+    /** The menu has changed how many panels there are to use. The tabs stay open wherever they are then. */
+    fun panelsChanged() {
+        if (two != (lowerDisplay() != null)) inside = true
+        refresh()
+    }
+
+    fun redraw() = cards.redraw()
+
     fun update(roms: List<Rom>) {
         games = roms
-        sizeCards()
-        val target = roms.firstOrNull { it.uri == model.librarySelection } ?: roms.firstOrNull()
-        if (target == null) {
+        cards.show(roms)
+        arrange()
+        val game = roms.firstOrNull { it.uri == model.librarySelection } ?: roms.firstOrNull()
+        // The game is gone, and its tabs with it.
+        if (inside && selected != null && selected?.uri != game?.uri) leave()
+        if (game == null) {
             selected = null
-            close()
+            refresh()
         } else {
-            select(target, force = true)
-            restoreFocus()
+            select(game)
+            menu?.takeIf { it.rom.uri == game.uri }?.update(game)
         }
+        focus(pad = fresh && hasPad())
     }
 
-    fun selected(uri: Uri) = model.librarySelection == uri
+    /** Shows the games in their new order, from the first card on. */
+    fun begin() {
+        model.librarySelection = null
+        model.roms.value?.let(::update)
+        grid.scrollToPosition(0)
+    }
 
-    fun select(game: Rom, force: Boolean = false) {
-        if (!force && selected?.uri == game.uri) return
+    fun select(game: Rom) {
+        val same = selected?.uri == game.uri
         selected = game
         model.librarySelection = game.uri
-        grid.children.forEach { it.isSelected = it.tag == game.uri }
-        action = -1
-        if (dialog == null) refresh() else render(game)
+        if (same) return
+        cards.mark(grid)
+        // Games that a quick pad only passes do not need their tabs.
+        refresh(wait = if (menu != null && two) 160 else 0)
     }
 
-    private fun restoreFocus() {
-        if (!resumed || games.isEmpty()) return
-        grid.post {
-            if (!resumed || (!grid.hasFocus() && activity.currentFocus != null)) return@post
-            val index = games.indexOfFirst { selected(it.uri) }
-            if (index < 0) return@post
-            grid.scrollToPosition(index)
-            grid.post {
-                if (resumed && !grid.isInTouchMode && (grid.hasFocus() || activity.currentFocus == null)) {
-                    grid.findViewHolderForAdapterPosition(index)?.itemView?.requestFocus()
-                }
+    /** A finger on a card chooses it. With one panel this opens its tabs. */
+    fun tap(game: Rom, card: View) {
+        if (two) inside = false
+        select(game)
+        card.requestFocusFromTouch()
+        if (!two) enter()
+    }
+
+    private fun enter() {
+        inside = true
+        refresh()
+    }
+
+    /** Brings the pad back to the cards. */
+    fun leave() {
+        inside = false
+        if (!two) {
+            closeMenu()
+            model.libraryTab = 0
+        }
+        focus(always = true, pad)
+    }
+
+    /** Runs [action] in the menu of the chosen game. */
+    fun tell(action: LibraryMenu.() -> Unit) {
+        val menu = menu
+        if (menu == null) waiting.add(model.librarySelection to action) else menu.action()
+    }
+
+    private var played = -PAUSE
+
+    /** Starts [game] where it was left, or from [start]. A second tap does not start it twice. */
+    fun play(game: Rom, start: Int? = null) {
+        val now = SystemClock.elapsedRealtime()
+        if (!resumed || now - played < PAUSE) return
+        played = now
+        select(game)
+        launch(game, start)
+    }
+
+    /** The same from the tabs. A question on the upper panel does not cover them if they are on the lower one. */
+    fun playFromTabs(game: Rom, start: Int? = null) {
+        if (!two || activity.hasWindowFocus()) play(game, start)
+    }
+
+    // The panels
+
+    private fun lowerDisplay(): Display? {
+        val settings = ThorSettings(activity)
+        val host = ContextCompat.getDisplayOrDefault(activity)
+        val peers = SecondaryDisplaySelector().candidates(activity)
+        val route = settings.route(host.panel(), peers.map { it.panel() })
+        return peers.firstOrNull { settings.enabled && route.hostUpper && it.displayId == route.peer?.id }
+    }
+
+    /** Puts the tabs of the chosen game where they belong now, if they are not there yet. */
+    private fun refresh(wait: Long = 0) {
+        if (!resumed) return
+        val display = if (selected == null) null else lowerDisplay()
+        val moved = lower?.display?.displayId != display?.displayId
+        if (moved) {
+            dismiss()
+            lower = display?.let(::present)
+        }
+        hint.isVisible = selected != null && !two
+        val game = selected
+        val current = menu
+        when {
+            game == null || !two && !inside -> closeMenu()
+            current != null && current.rom.uri == game.uri && current.covers != two -> {
+                opening?.cancel()
+                if (moved) mount(current)
             }
+            opening?.isActive != true || opened != game.uri to !two -> open(game, wait)
         }
     }
 
-    private fun close() {
-        loading?.cancel()
-        actions = emptyList()
-        action = -1
-        val old = dialog
-        dialog = null
+    private fun present(display: Display): Presentation? = try {
+        Presentation(activity, display).apply {
+            requestWindowFeature(Window.FEATURE_NO_TITLE)
+            window?.addFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE)
+            window?.setBackgroundDrawable(ui.paper.toDrawable())
+            setOnDismissListener {
+                // Android has closed it, for example because the panel has another size now.
+                if (lower === this) {
+                    lower = null
+                    grid.post { refresh() }
+                }
+            }
+            show()
+        }
+    } catch (_: WindowManager.InvalidDisplayException) {
+        null
+    } catch (_: WindowManager.BadTokenException) {
+        null
+    } catch (_: SecurityException) {
+        null
+    }
+
+    private fun dismiss() {
+        val old = lower
+        lower = null
         old?.dismiss()
     }
 
-    private fun refresh() {
-        val game = selected ?: return
-        if (!resumed || (dialog != null && dialog !is Presentation)) return
-        val prefs = ThorSettings(activity)
-        val host = ContextCompat.getDisplayOrDefault(activity)
-        val peers = SecondaryDisplaySelector().candidates(activity)
-        val route = prefs.route(host.panel(), peers.map { it.panel() })
-        val lower = peers.firstOrNull { prefs.enabled && route.hostUpper && it.displayId == route.peer?.id }
-        if ((dialog as? Presentation)?.display?.displayId == lower?.displayId) return
-        close()
-        if (lower != null) {
-            show(Presentation(activity, lower), game)
-        }
-    }
-
-    fun details(game: Rom) {
-        select(game)
-        if (dialog == null) show(Dialog(activity), game)
-        highlight(0)
-    }
-
-    private fun show(target: Dialog, game: Rom) {
-        target.requestWindowFeature(Window.FEATURE_NO_TITLE)
-        if (target is Presentation) {
-            target.window?.addFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE)
-        } else {
-            target.setOnKeyListener { _, _, event -> key(event) }
-        }
-        target.setOnDismissListener {
-            if (dialog === target) {
-                dialog = null
-                close()
+    /** Opens the tabs of [game]. Most of what they show is read before that, so that little of it appears late. */
+    private fun open(game: Rom, wait: Long) {
+        opening?.cancel()
+        opened = game.uri to !two
+        opening = scope.launch {
+            delay(wait)
+            val next = LibraryMenu(this@LibraryPanels, activity, data, results, game, menu?.tab ?: model.libraryTab, covers = !two)
+            try {
+                withTimeoutOrNull(300) { next.load() }
+            } catch (cancel: CancellationException) {
+                next.close()
+                throw cancel
             }
-        }
-        dialog = target
-        try {
-            target.show()
-            render(game)
-        } catch (_: WindowManager.InvalidDisplayException) {
-            close()
-        } catch (_: WindowManager.BadTokenException) {
-            close()
-        } catch (_: SecurityException) {
-            close()
+            discard()
+            menu = next
+            if (two) next.entered = inside
+            if (inside) next.prepare()
+            mount(next)
+            waiting.forEach { (uri, action) -> if (uri == game.uri) next.action() }
+            waiting.clear()
         }
     }
 
-    private fun runAction(block: () -> Unit) {
-        if (!resumed || !activity.hasWindowFocus() && dialog is Presentation) return
-        if (dialog !is Presentation) close()
-        block()
+    /** The old view stays until the new one is there, so nothing flashes in between. */
+    private fun mount(menu: LibraryMenu) = menu.mount(lower?.let { lower ->
+        MenuPanel(lower.context) { view -> if (view != null) lower.setContentView(view) }
+    })
+
+    private fun closeMenu() {
+        opening?.cancel()
+        discard()
     }
 
-    private fun render(game: Rom) {
-        val target = dialog ?: return
-        loading?.cancel()
-        with(TwinUi(target.context)) {
-            val title = game.config.customName ?: game.name
-            val icon = ImageView(context)
-            val slots = label("Checking save states…", 14, soft)
-            val profile = label("Checking profile…", 14, soft)
-            var identity: GameIdentity? = null
-            val launch = button("Play", true) { runAction { play(game) } }
-            val edit = button("Profile") {
-                identity?.let { runAction { activity.startActivity(ProfileActivity.intent(activity, it, title)) } }
-            }.apply { isEnabled = false; alpha = .45f }
-            val options = button("Settings") { runAction { settings(game) } }
-            actions = listOf(launch, edit, options)
-            val content = column(18).apply {
-                gravity = Gravity.CENTER_VERTICAL
-                place(row().apply {
-                    addView(icon, dp(82), dp(82))
-                    place(column().apply {
-                        place(label(title, 21, ink, true), gap = 0)
-                        place(label(game.fileName, 13, soft), gap = 0)
-                        place(label(game.lastPlayedLabel(), 13, soft), gap = 0)
-                    }, 1f)
-                })
-                place(row().apply {
-                    actions.forEach { place(it, 1f, 3) }
-                }, gap = 0)
-                place(column(7).apply {
-                    background = tile()
-                    place(slots, gap = 0)
-                    place(profile, gap = 0)
-                })
-                place(label("L / R   Switch section     ·     A   Select     ·     B   Back", 12, soft).apply {
-                    gravity = Gravity.CENTER
-                })
-            }
-            target.setContentView(ScrollView(context).apply {
-                setBackgroundColor(paper)
-                isFillViewport = true
-                addView(content)
-            })
-            highlight(action)
-            loading = scope.launch {
-                delay(160) // Skip files crossed during a quick D-pad scroll.
-                launch {
-                    val bitmap = runCatching { model.getRomIcon(game).bitmap }.getOrNull()
-                    if (bitmap == null) icon.setImageResource(R.drawable.ic_twinleaf) else icon.setImageBitmap(bitmap)
-                }
-                launch {
-                    slots.text = withContext(Dispatchers.IO) {
-                        runCatching {
-                            val saved = states.getRomSaveStates(game).filter { it.exists }.associateBy { it.slot }
-                            val names = (1..8).filter(saved::containsKey).map(Int::toString).toMutableList()
-                            if (SaveStateSlot.QUICK_SAVE_SLOT in saved) names.add("Quick")
-                            val left = saved[SaveStateSlot.LEFT_OFF_SLOT]?.lastUsedDate?.let {
-                                "Left off   " + DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(it)
-                            }
-                            listOfNotNull(left, if (names.isEmpty()) "No save states" else "Save slots   " + names.joinToString("  ·  "))
-                                .joinToString("\n")
-                        }.getOrDefault("Save states unavailable")
-                    }
-                }
-                try {
-                    val found = profiles.identify(activity, game)
-                    val current = profiles.read(activity, found.key)
-                    identity = found
-                    edit.isEnabled = true
-                    edit.alpha = 1f
-                    profile.text = if (current == null) "Profile   ·   Global defaults" else {
-                        val layout = Field.layout.describe(current[Field.layout])
-                        val stick = Field.steering.describe(current[Field.steering])
-                        "Profile   ·   $layout   ·   $stick"
-                    }
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (_: Exception) {
-                    profile.text = "Profile unavailable for this file"
+    /** The pad goes back to the cards before tabs that cover them are gone. Otherwise Android looks for a place for it. */
+    private fun discard() {
+        val old = menu ?: return
+        if (old.covers && (pad || !grid.isInTouchMode)) grid.requestFocusFromTouch()
+        old.close()
+        menu = null
+    }
+
+    /** Until the pad has been on a card for the first time. */
+    private var fresh = true
+    private var greeted = false
+
+    /** Puts the pad on the chosen card, unless the user has moved it to the bar at the top. A finger needs no ring there. */
+    private fun focus(always: Boolean = false, pad: Boolean = false) {
+        grid.post {
+            val index = games.indexOfFirst { it.uri == chosen }
+            // Before there are any cards, Android puts it there by itself.
+            val elsewhere = activity.currentFocus != null && !grid.hasFocus() && !always && !fresh
+            if (!resumed || index < 0 || !two && inside || elsewhere) return@post
+            fresh = false
+            grid.scrollToPosition(index)
+            grid.post {
+                if (resumed && (pad || !grid.isInTouchMode)) {
+                    grid.findViewHolderForAdapterPosition(index)?.itemView?.requestFocusFromTouch()
                 }
             }
         }
     }
 
-    private fun highlight(index: Int) {
-        action = if (index in actions.indices) index else -1
-        actions.forEachIndexed { i, item -> item.isSelected = i == action }
-    }
+    // The pad
 
+    /** Keys whose first press went to the tabs. What follows from them does not belong to anybody else. */
+    private val taken = mutableSetOf<Int>()
+    /** Whether the tabs are handling a key right now, and not a finger. */
+    private var pad = false
+
+    /** Gets every key before the views do. True if the tabs have it. */
     fun key(event: KeyEvent): Boolean {
-        val game = selected ?: return false
-        if (!resumed || (dialog is Presentation && !activity.hasWindowFocus())) return false
         val code = event.keyCode
-        val shoulder = code == KeyEvent.KEYCODE_BUTTON_R1 || code == KeyEvent.KEYCODE_BUTTON_L1
-        if (action < 0 && !shoulder) return false
-        if (event.action != KeyEvent.ACTION_DOWN || event.repeatCount > 0) return true
-        when (code) {
-            KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_BACK -> {
-                if (dialog !is Presentation) close() else highlight(-1)
+        if (event.action == KeyEvent.ACTION_UP) return taken.remove(code)
+        if (event.action != KeyEvent.ACTION_DOWN || selected == null || code == KeyEvent.KEYCODE_VOLUME_UP ||
+            code == KeyEvent.KEYCODE_VOLUME_DOWN || code == KeyEvent.KEYCODE_VOLUME_MUTE) return false
+        val first = event.repeatCount == 0
+        if (first) taken.remove(code)
+        when {
+            inside -> {
+                taken.add(code)
+                pad = true
+                menu?.onKey(code, !first)
+                pad = false
             }
-            KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER ->
-                actions.getOrNull(action)?.takeIf { it.isEnabled }?.performClick()
-            KeyEvent.KEYCODE_BUTTON_R1, KeyEvent.KEYCODE_BUTTON_L1 -> {
-                if (action < 0) {
-                    // Leave touch mode here so the next D-pad event reaches the actions.
-                    grid.children.firstOrNull { it.tag == game.uri }?.requestFocusFromTouch()
-                    details(game)
-                } else if (dialog !is Presentation) close() else highlight(-1)
+            code in taken -> {}
+            // After a finger, no card has the focus. The chosen one is still marked, and A is about that.
+            first && code == KeyEvent.KEYCODE_BUTTON_A && activity.currentFocus.let { it == null || it === grid } -> {
+                taken.add(code)
+                selected?.let(::play)
             }
-            KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_UP -> highlight((action - 1).coerceAtLeast(0))
-            KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_DPAD_DOWN -> highlight((action + 1).coerceAtMost(actions.lastIndex))
+            first && (code == KeyEvent.KEYCODE_BUTTON_L1 || code == KeyEvent.KEYCODE_BUTTON_R1) -> {
+                taken.add(code)
+                enter()
+            }
             else -> return false
         }
         return true
+    }
+
+    fun motion(event: MotionEvent): Boolean {
+        if (!inside || selected == null) return false
+        menu?.onMotion(event)
+        return true
+    }
+
+    private companion object {
+        const val PAUSE = 1000L
     }
 }

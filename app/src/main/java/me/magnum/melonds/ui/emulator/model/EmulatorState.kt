@@ -13,8 +13,11 @@ sealed class EmulatorState {
     /**
      * The game was left at [left], and its save file is another one now. It was written at [saved], or has nothing in it.
      * [answer] takes whether to continue, which replaces the save file. Null leaves everything as it is and closes the game.
+     * If the user has [picked] a state to start from, the only other answer is not to start.
      */
-    data class SaveFileChanged(val left: Date?, val saved: Date?, val answer: (Boolean?) -> Unit) : EmulatorState()
+    data class SaveFileChanged(
+        val left: Date?, val saved: Date?, val answer: (Boolean?) -> Unit, val picked: Boolean = false,
+    ) : EmulatorState()
 
     /** The app crashed the last time when it went on where the game was left at [left]. [answer] is the same as above. */
     data class CrashedLastTime(val left: Date?, val answer: (Boolean?) -> Unit) : EmulatorState()

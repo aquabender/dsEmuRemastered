@@ -1,5 +1,4 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
-    <string name="app_name">melonDS</string>
 
     <string name="ok">OK</string>
     <string name="yes">Да</string>
@@ -244,7 +243,6 @@
     <string name="volume_percentage">%1$d%%</string>
     <string name="audio_latency">Задержка звука</string>
     <string name="microphone_source">Источник микрофона</string>
-    <string name="controller_layout">Раскладка контроллера</string>
     <string name="category_save_files">Сохранения</string>
     <string name="category_save_files_summary">Расположение файлов сохранений</string>
     <string name="save_next_rom">Сохранять в каталоге с игрой</string>
@@ -313,12 +311,6 @@
     <string name="symbol_decrease">-</string>
 
     <string name="rom_settings">Настройки игры</string> <!-- Accessibility string. Should not use acronyms -->
-    <string name="label_rom_config_console">Система загрузки</string>
-    <string name="label_rom_config_custom_name">Название игры в списке</string>
-    <string name="label_rom_config_gba_slot">Слот GBA</string>
-    <string name="label_rom_config_gba_rom_path">Путь к рому GBA</string>
-    <string name="label_rom_config_gba_save_path">Путь к сохранению GBA</string>
-    <string name="rom_details_configuration_tab">Конфигурация</string>
     <string name="retro_achievements_tab">Retro&#8203;Achievements</string> <!-- Keep zero-width space to allow line breaks in the middle of the word -->
 
     <string name="theme_option_light">Светлая</string>
@@ -479,11 +471,6 @@
         <item>Линейное (сглажено)</item>
     </string-array>
 
-    <string-array name="game_runtime_console_type_options">
-        <item>По умолчанию</item>
-        <item>@string/console_ds</item>
-        <item>@string/console_dsi</item>
-    </string-array>
 
     <string-array name="firmware_settings_language_options">
         <item>Английский</item>
@@ -494,19 +481,7 @@
         <item>Японский</item>
     </string-array>
 
-    <string-array name="game_runtime_mic_source_options">
-        <item>По умолчанию</item>
-        <item>Нет</item>
-        <item>Подуть</item>
-        <item>Микрофон устройства</item>
-    </string-array>
 
-    <string-array name="gba_slot_options">
-        <item>Нет</item>
-        <item>Ром GBA</item>
-        <item>Rumble Pak</item>
-        <item>Расширение памяти</item>
-    </string-array>
     
     <string-array name="console_type_options">
         <item>@string/console_ds</item>

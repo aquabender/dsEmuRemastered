@@ -5,6 +5,7 @@ import me.magnum.melonds.profiles.Field
 import me.magnum.melonds.profiles.GameKey
 import me.magnum.melonds.profiles.GameProfile
 import me.magnum.melonds.ui.menu.MenuCursor
+import me.magnum.melonds.ui.menu.splitTitle
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -81,15 +82,25 @@ class MenuTest {
             requireNotNull(CartInfo.read(header(code, unit, capacity, revision).inputStream()))
         val plain = cart("ABCE", revision = 1)
         assertEquals(listOf("USA", "DS", "32 MB", "Rev 1"), plain.badges)
-        assertEquals("ABCE" to "01", plain.code to plain.maker)
+        assertEquals("ABCE" to "Game ID ABCE   Maker 01", plain.code to plain.id)
         assertEquals(listOf("Europe", "DS and DSi", "128 MB", "Rev 0"), cart("ABCP", unit = 2, capacity = 10).badges)
         assertEquals(listOf("Japan", "DSi", "128 KB", "Rev 255"), cart("ABCJ", unit = 3, capacity = 0, revision = 255).badges)
         assertEquals("512 KB", cart("ABCE", capacity = 2).size)
         assertEquals("1 MB", cart("ABCE", capacity = 3).size)
         // Nonsense in the header gives no facts instead of wrong ones.
         assertEquals(listOf("Rev 0"), cart("\u0001\u0002\u0003\u0004", unit = 9, capacity = 200).badges)
-        assertEquals("####", cart("\u0001\u0002\u0003\u0004").code)
+        // Homemade games have no code, and often no maker.
+        val homemade = header("####", 0, 0, 0).also { "\u0000\u0000".encodeToByteArray().copyInto(it, 0x10) }
+        assertEquals("", requireNotNull(CartInfo.read(homemade.inputStream())).id)
+        assertNull(cart("\u0001\u0002\u0003\u0004").code)
+        assertEquals("Maker 01", cart("####").id)
         assertNull(CartInfo.read(ByteArray(31).inputStream()))
+    }
+
+    @Test fun seriesOfATitle() {
+        assertEquals("A Long Series:" to "Its Second Part", splitTitle("A Long Series: Its Second Part"))
+        assertEquals("only the first colon counts", "One:" to "Two: Three", splitTitle("One: Two: Three"))
+        for (title in listOf("Plain", "", "12:30", ": No name", "Ends with a colon:")) assertEquals("" to title, splitTitle(title))
     }
 
     @Test fun cursorAndPadNeverShareATrigger() {

@@ -1,5 +1,4 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
-    <string name="app_name">melonDS</string>
 
     <string name="ok">OK</string>
     <string name="yes">Sim</string>
@@ -173,7 +172,6 @@
     <string name="volume_percentage">%1$d%%</string>
     <string name="audio_latency">Latência do áudio</string>
     <string name="microphone_source">Fonte do microfone</string>
-    <string name="controller_layout">Layout do Controle</string>
     <string name="category_save_files">Arquivos de salvamento</string>
     <string name="category_save_files_summary">Locais de arquivos de salvamento &amp; salvamento de estado</string>
     <string name="save_next_rom">Salvar arquivo próximo à ROM</string>
@@ -215,9 +213,6 @@
     <string name="symbol_decrease">-</string>
 
     <string name="rom_settings">Configurações da ROM</string> <!-- Cadeia de caracteres de acessibilidade. Não se deve usar acrônimos (siglas) -->
-    <string name="label_rom_config_console">Sistema Inicializador</string>
-    <string name="label_rom_config_gba_rom_path">Caminho da ROM de GBA</string>
-    <string name="label_rom_config_gba_save_path">Caminho do arquivo de salvamento GBA</string>
 
     <string name="theme_option_light">Claro</string>
     <string name="theme_option_dark">Escuro</string>
@@ -295,11 +290,6 @@
         <item>Linear (Suave)</item>
     </string-array>
 
-    <string-array name="game_runtime_console_type_options">
-        <item>Padrão</item>
-        <item>@string/console_ds</item>
-        <item>@string/console_dsi</item>
-    </string-array>
 
     <string-array name="firmware_settings_language_options">
         <item>Inglês</item>
@@ -310,12 +300,6 @@
         <item>Japonês</item>
     </string-array>
 
-    <string-array name="game_runtime_mic_source_options">
-        <item>Padrão</item>
-        <item>Nenhum</item>
-        <item>Blow (Sopro)</item>
-        <item>Microfone do dispositivo</item>
-    </string-array>
 
     <string-array name="console_type_options">
         <item>@string/console_ds</item>

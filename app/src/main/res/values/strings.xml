@@ -1,5 +1,5 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
-    <string name="app_name">Twinleaf DS</string>
+    <string name="app_name" translatable="false">Twinleaf DS</string>
 
     <string name="ok">OK</string>
     <string name="yes">Yes</string>
@@ -244,7 +244,6 @@
     <string name="volume_percentage">%1$d%%</string>
     <string name="audio_latency">Audio latency</string>
     <string name="microphone_source">Microphone source</string>
-    <string name="controller_layout">Controller layout</string>
     <string name="category_save_files">Save Files</string>
     <string name="category_save_files_summary">Save file &amp; save state locations</string>
     <string name="save_next_rom">Save next to ROM file</string>
@@ -313,12 +312,6 @@
     <string name="symbol_decrease">-</string>
 
     <string name="rom_settings">Rom settings</string> <!-- Accessibility string. Should not use acronyms -->
-    <string name="label_rom_config_console">Boot system</string>
-    <string name="label_rom_config_custom_name">ROM display name</string>
-    <string name="label_rom_config_gba_slot">GBA slot</string>
-    <string name="label_rom_config_gba_rom_path">GBA ROM path</string>
-    <string name="label_rom_config_gba_save_path">GBA save path</string>
-    <string name="rom_details_configuration_tab">Configuration</string>
     <string name="retro_achievements_tab">Retro&#8203;Achievements</string> <!-- Keep zero-width space to allow line breaks in the middle of the word -->
 
     <string name="theme_option_light">Light</string>
@@ -479,11 +472,6 @@
         <item>Linear (Smooth)</item>
     </string-array>
 
-    <string-array name="game_runtime_console_type_options">
-        <item>Default</item>
-        <item>@string/console_ds</item>
-        <item>@string/console_dsi</item>
-    </string-array>
 
     <string-array name="firmware_settings_language_options">
         <item>English</item>
@@ -494,19 +482,7 @@
         <item>Japanese</item>
     </string-array>
 
-    <string-array name="game_runtime_mic_source_options">
-        <item>Default</item>
-        <item>None</item>
-        <item>Blow</item>
-        <item>Device microphone</item>
-    </string-array>
 
-    <string-array name="gba_slot_options">
-        <item>None</item>
-        <item>GBA ROM</item>
-        <item>Rumble Pak</item>
-        <item>Memory expansion</item>
-    </string-array>
 
     <string-array name="console_type_options">
         <item>@string/console_ds</item>
@@ -631,6 +607,12 @@
     <string name="save_file_changed_message">You left this game on %1$s. Since then its save file has changed. It is from %2$s now.\n\nUse save file: The game starts from the beginning with this save file.\n\nContinue: The game goes on where you left off. The save file is replaced with the one from back then.</string>
     <string name="save_file_missing_message">You left this game on %1$s. Now its save file is missing or empty.\n\nUse save file: The game starts from the beginning, without a save.\n\nContinue: The game goes on where you left off. That brings back the save file from back then.</string>
     <string name="use_save_file">Use save file</string>
+    <string name="state_save_changed_message">You saved this state on %1$s. Since then the save file of the game has changed. It is from %2$s now.\n\nPlay from here: The game goes on at this state. The save file is replaced with the one from back then.\n\nCancel: Nothing changes.</string>
+    <string name="state_save_missing_message">You saved this state on %1$s. Now the save file of the game is missing or empty.\n\nPlay from here: The game goes on at this state. That brings back the save file from back then.\n\nCancel: Nothing changes.</string>
+    <string name="play_from_here">Play from here</string>
+    <string name="original_name">Original name</string>
+    <string name="name_of_game">Name of this game</string>
+    <string name="state_does_not_fit">The game did not start: this state is damaged or does not fit</string>
     <string name="continue_game">Continue</string>
     <string name="nothing_to_rewind">There is no moment to go back to yet</string>
 </resources>

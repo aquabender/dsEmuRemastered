@@ -3,7 +3,9 @@ package me.magnum.melonds.ui.romlist
 import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
+import android.graphics.Color
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.view.LayoutInflater
@@ -16,6 +18,7 @@ import me.magnum.melonds.R
 import me.magnum.melonds.common.Permission
 import me.magnum.melonds.common.contracts.DirectoryPickerContract
 import me.magnum.melonds.databinding.FragmentNoDirectoriesBinding
+import me.magnum.melonds.profiles.TwinUi
 
 @AndroidEntryPoint
 class NoRomSearchDirectoriesFragment : Fragment() {
@@ -40,6 +43,15 @@ class NoRomSearchDirectoriesFragment : Fragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
+        with(TwinUi(requireContext())) {
+            binding.root.background = tile(rim, edge, 15)
+            binding.textRomSearchDirectoryInfo.setTextColor(ink)
+            binding.buttonAction.background = ripple(raised(primary = true))
+            binding.buttonAction.foreground = ring()
+            binding.buttonAction.setTextColor(Color.WHITE)
+            // Otherwise the pad would begin at the bar above.
+            if (Build.VERSION.SDK_INT >= 26) binding.buttonAction.isFocusedByDefault = true
+        }
 
         val packageManager = requireActivity().packageManager
         val directoryPickerContract = DirectoryPickerContract(Permission.READ_WRITE)

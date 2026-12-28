@@ -3,8 +3,12 @@ package me.magnum.melonds.profiles
 import java.io.InputStream
 
 /** What the header of a game file says about its cartridge. */
-class CartInfo(val code: String, val maker: String, private val unit: Int, private val capacity: Int, val revision: Int) {
-    val region get() = when (code.last()) {
+class CartInfo(code: String, maker: String, private val unit: Int, private val capacity: Int, private val revision: Int) {
+    // Homemade games often have neither of them.
+    val code = code.takeIf { '#' !in it }
+    private val maker = maker.takeIf { '#' !in it }
+
+    val region get() = when (code?.last()) {
         'E', 'L' -> "USA"
         'T' -> "USA, Australia"
         'P', 'V', 'W', 'X', 'Y', 'Z' -> "Europe"
@@ -35,6 +39,7 @@ class CartInfo(val code: String, val maker: String, private val unit: Int, priva
         else -> null
     }
     val badges get() = listOfNotNull(region, system, size, "Rev $revision")
+    val id get() = listOfNotNull(code?.let { "Game ID $it" }, maker?.let { "Maker $it" }).joinToString("   ")
 
     companion object {
         fun read(rom: InputStream): CartInfo? {

@@ -1,5 +1,4 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
-    <string name="app_name">melonDS</string>
     
     <string name="ok">Ok</string>
     <string name="yes">Sí</string>
@@ -204,7 +203,6 @@
     <string name="volume_percentage">%1$d%%</string>
     <string name="audio_latency">Latencia de audio</string>
     <string name="microphone_source">Fuente de micrófono</string>
-    <string name="controller_layout">Disposición del controlador</string>
     <string name="category_save_files">Archivos de guardado</string>
     <string name="category_save_files_summary">Ubicaciones de archivos de guardado &amp; estados de guardado</string>
     <string name="save_next_rom">Guardar junto al archivo ROM</string>
@@ -253,10 +251,6 @@
     <string name="symbol_decrease">-</string>
 
     <string name="rom_settings">Configuración de Rom</string> <!-- Cadena de accesibilidad. No debe usar acrónimos -->
-    <string name="label_rom_config_console">Sistema de arranque</string>
-    <string name="label_rom_config_gba_rom_path">Ruta de acceso de la ROM de GBA</string>
-    <string name="label_rom_config_gba_save_path">Ruta de guardado de GBA</string>
-    <string name="rom_details_configuration_tab">Configuración</string>
     <string name="retro_achievements_tab">Retro&#8203;Achievements</string> <!-- Mantén las palabras separadas para ayudar con el ajuste de palabras -->
 
     <string name="theme_option_light">Claro</string>
@@ -367,11 +361,6 @@
         <item>Lineal (Suave)</item>
     </string-array>
 
-    <string-array name="game_runtime_console_type_options">
-        <item>Por defecto</item>
-        <item>@string/console_ds</item>
-        <item>@string/console_dsi</item>
-    </string-array>
 
     <string-array name="firmware_settings_language_options">
         <item>Inglés</item>
@@ -382,12 +371,6 @@
         <item>Japonés</item>
     </string-array>
 
-    <string-array name="game_runtime_mic_source_options">
-        <item>Por defecto</item>
-        <item>Ninguno</item>
-        <item>Soplar</item>
-        <item>Micrófono del dispositivo</item>
-    </string-array>
 
     <string-array name="console_type_options">
         <item>@string/console_ds</item>

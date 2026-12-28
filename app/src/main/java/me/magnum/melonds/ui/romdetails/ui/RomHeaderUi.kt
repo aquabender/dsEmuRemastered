@@ -17,8 +17,6 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.pager.PagerState
-import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.Button
 import androidx.compose.material.ButtonDefaults
@@ -29,10 +27,6 @@ import androidx.compose.material.LocalContentAlpha
 import androidx.compose.material.LocalElevationOverlay
 import androidx.compose.material.MaterialTheme
 import androidx.compose.material.Surface
-import androidx.compose.material.Tab
-import androidx.compose.material.TabRow
-import androidx.compose.material.TabRowDefaults
-import androidx.compose.material.TabRowDefaults.tabIndicatorOffset
 import androidx.compose.material.Text
 import androidx.compose.material.TopAppBar
 import androidx.compose.material.icons.Icons
@@ -41,7 +35,6 @@ import androidx.compose.material3.adaptive.currentWindowAdaptiveInfo
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -56,12 +49,10 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.window.core.layout.WindowSizeClass
 import coil.compose.AsyncImage
-import kotlinx.coroutines.launch
 import me.magnum.melonds.R
 import me.magnum.melonds.domain.model.rom.Rom
 import me.magnum.melonds.domain.model.rom.config.RomConfig
 import me.magnum.melonds.ui.common.MelonPreviewSet
-import me.magnum.melonds.ui.romdetails.model.RomDetailsTab
 import me.magnum.melonds.ui.theme.MelonTheme
 import java.util.Date
 import kotlin.time.Duration
@@ -70,11 +61,9 @@ import kotlin.time.Duration
 fun RomHeaderUi(
     modifier: Modifier,
     rom: Rom,
-    pagerState: PagerState,
     initialFocusRequester: FocusRequester,
     onLaunchRom: () -> Unit,
     onNavigateBack: () -> Unit,
-    onTabClicked: (RomDetailsTab) -> Unit,
 ) {
     CompositionLocalProvider(
         LocalElevationOverlay provides null,
@@ -100,40 +89,6 @@ fun RomHeaderUi(
                         initialFocusRequester = initialFocusRequester,
                         onLaunchRom = onLaunchRom,
                         onNavigateBack = onNavigateBack,
-                    )
-                }
-
-                TabRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    selectedTabIndex = pagerState.currentPage,
-                    backgroundColor = MaterialTheme.colors.surface,
-                    contentColor = MaterialTheme.colors.onSurface,
-                    indicator = { tabPositions ->
-                        TabRowDefaults.Indicator(
-                            modifier = Modifier.tabIndicatorOffset(tabPositions[pagerState.currentPage]),
-                            color = MaterialTheme.colors.secondary,
-                        )
-                    }
-                ) {
-                    Tab(
-                        selected = pagerState.currentPage == RomDetailsTab.CONFIG.tabIndex,
-                        onClick = { onTabClicked(RomDetailsTab.CONFIG) },
-                        text = {
-                            Text(
-                                text = stringResource(id = R.string.rom_details_configuration_tab).uppercase(),
-                                color = MaterialTheme.colors.onSurface,
-                            )
-                        }
-                    )
-                    Tab(
-                        selected = pagerState.currentPage == RomDetailsTab.RETRO_ACHIEVEMENTS.tabIndex,
-                        onClick = { onTabClicked(RomDetailsTab.RETRO_ACHIEVEMENTS) },
-                        text = {
-                            Text(
-                                text = stringResource(id = R.string.retro_achievements_tab).uppercase(),
-                                color = MaterialTheme.colors.onSurface
-                            )
-                        }
                     )
                 }
             }
@@ -275,12 +230,6 @@ private fun PlayTimeText(playTime: Duration) {
 @Composable
 private fun PreviewRomHeaderUi() {
     MelonTheme {
-        val pagerState = rememberPagerState(
-            initialPage = RomDetailsTab.CONFIG.tabIndex,
-            pageCount = { RomDetailsTab.entries.size },
-        )
-        val coroutineScope = rememberCoroutineScope()
-
         RomHeaderUi(
             modifier = Modifier.fillMaxWidth(),
             rom = Rom(
@@ -294,14 +243,9 @@ private fun PreviewRomHeaderUi() {
                 isDsiWareTitle = false,
                 retroAchievementsHash = "",
             ),
-            pagerState = pagerState,
             initialFocusRequester = remember { FocusRequester() },
             onLaunchRom = { },
-            onNavigateBack = { }
-        ) {
-            coroutineScope.launch {
-                pagerState.scrollToPage(it.tabIndex)
-            }
-        }
+            onNavigateBack = { },
+        )
     }
 }

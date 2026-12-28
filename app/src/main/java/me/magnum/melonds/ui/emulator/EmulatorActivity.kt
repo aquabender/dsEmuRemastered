@@ -50,8 +50,6 @@ import me.magnum.melonds.profiles.Field
 import me.magnum.melonds.profiles.GameIdentity
 import me.magnum.melonds.profiles.GraphicsChoice
 import me.magnum.melonds.profiles.supportsScaled3D
-import me.magnum.melonds.packs.PackStore
-import me.magnum.melonds.profiles.ProfileStore
 import kotlinx.coroutines.CancellationException
 import me.magnum.melonds.R
 import me.magnum.melonds.common.PermissionHandler
@@ -67,10 +65,8 @@ import me.magnum.melonds.domain.model.layout.LayoutComponent
 import me.magnum.melonds.domain.model.layout.ScreenFold
 import me.magnum.melonds.domain.model.rom.Rom
 import me.magnum.melonds.domain.model.ui.Orientation
-import me.magnum.melonds.domain.repositories.RomsRepository
 import me.magnum.melonds.extensions.insetsControllerCompat
 import me.magnum.melonds.extensions.setLayoutOrientation
-import me.magnum.melonds.impl.RomIconProvider
 import me.magnum.melonds.impl.emulator.LifecycleOwnerProvider
 import me.magnum.melonds.impl.layout.DeviceLayoutDisplayMapper
 import me.magnum.melonds.impl.layout.SecondaryDisplaySelector
@@ -105,6 +101,9 @@ import me.magnum.melonds.ui.emulator.ui.AchievementListDialog
 import me.magnum.melonds.ui.emulator.ui.AchievementUpdatesUi
 import me.magnum.melonds.ui.emulator.ui.PendingSubmissionsDialog
 import me.magnum.melonds.ui.layouteditor.model.LayoutTarget
+import me.magnum.melonds.ui.menu.GameData
+import me.magnum.melonds.ui.menu.MenuPanel
+import me.magnum.melonds.ui.menu.MenuResults
 import me.magnum.melonds.ui.theme.MelonTheme
 import java.text.DateFormat
 import java.util.Date
@@ -119,9 +118,14 @@ class EmulatorActivity : AppCompatActivity() {
         const val KEY_BOOT_FIRMWARE_CONSOLE = "boot_firmware_console"
         const val KEY_BOOT_FIRMWARE_ONLY = "boot_firmware_only"
 
-        fun getRomEmulatorActivityIntent(context: Context, rom: Rom): Intent {
+        /** Where a game starts this one time: the slot of a state, or [START_OVER]. Without it, the game goes on where it was left. */
+        const val KEY_START = "start"
+        const val START_OVER = -1
+
+        fun getRomEmulatorActivityIntent(context: Context, rom: Rom, start: Int? = null): Intent {
             return Intent(context, EmulatorActivity::class.java).apply {
                 putExtra(KEY_ROM, RomParcelable(rom))
+                if (start != null) putExtra(KEY_START, start)
             }
         }
 
@@ -241,24 +245,8 @@ class EmulatorActivity : AppCompatActivity() {
             viewModel.onOpenRewind()
         }
     }
-    // All of these come back to the open menu, which keeps the game paused.
-    internal val settingsLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
-        applySettings()
-        menu?.refresh()
-    }
-    internal val cheatsLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
-        viewModel.onCheatsChanged()
-        menu?.refresh()
-    }
-    internal val packPicker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) menu?.importPack(uri)
-    }
-    internal val profilePicker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) menu?.importProfile(uri)
-    }
-    internal val profileSaver = registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
-        if (uri != null) menu?.exportProfile(uri)
-    }
+    // The open menu keeps the game paused in the meantime.
+    internal val menuResults = MenuResults<EmulatorMenu>(this) { menu?.it() }
 
     internal fun applySettings() {
         viewModel.onSettingsChanged()
@@ -496,6 +484,7 @@ class EmulatorActivity : AppCompatActivity() {
                         ToastEvent.PackNotInstalled -> R.string.hd_pack_not_installed to Toast.LENGTH_LONG
                         ToastEvent.Continued -> R.string.continued_where_left_off to Toast.LENGTH_SHORT
                         ToastEvent.CouldNotContinue -> R.string.could_not_continue to Toast.LENGTH_LONG
+                        ToastEvent.StateDoesNotFit -> R.string.state_does_not_fit to Toast.LENGTH_LONG
                         ToastEvent.QuickSaveSuccessful -> R.string.saved to Toast.LENGTH_SHORT
                         ToastEvent.QuickLoadSuccessful -> R.string.loaded to Toast.LENGTH_SHORT
                         ToastEvent.RewindNotEnabled -> R.string.rewind_not_enabled to Toast.LENGTH_SHORT
@@ -590,7 +579,7 @@ class EmulatorActivity : AppCompatActivity() {
                             backPressedCallback.isEnabled = true
                             game = if (it is EmulatorState.RunningRom) {
                                 try {
-                                    profiles.identify(this@EmulatorActivity, it.rom)
+                                    gameData.profiles.identify(this@EmulatorActivity, it.rom)
                                 } catch (cancel: CancellationException) {
                                     throw cancel
                                 } catch (_: Exception) {
@@ -661,10 +650,7 @@ class EmulatorActivity : AppCompatActivity() {
         frameRenderCoordinator.addSurface(binding.surfaceMain)
     }
 
-    @Inject lateinit var profiles: ProfileStore
-    @Inject lateinit var packs: PackStore
-    @Inject lateinit var roms: RomsRepository
-    @Inject lateinit var romIcons: RomIconProvider
+    @Inject lateinit var gameData: GameData
     internal var game: GameIdentity? = null
         private set
     private var restoreSwap = false
@@ -679,7 +665,7 @@ class EmulatorActivity : AppCompatActivity() {
         applyGraphics()
     }
 
-    private fun profile() = game?.key?.let { runCatching { profiles.read(this, it) }.getOrNull() }
+    private fun profile() = game?.key?.let { runCatching { gameData.profiles.read(this, it) }.getOrNull() }
 
     internal fun applyControls() {
         // This cancels an existing stroke before it arms the steering again.
@@ -1039,7 +1025,7 @@ class EmulatorActivity : AppCompatActivity() {
     internal fun mountMenu() {
         val menu = menu ?: return
         presentation?.setPauseOverlayVisibility(true, dim = false)
-        menu.mount(presentation?.takeIf { hostUpper == true })
+        menu.mount(presentation?.takeIf { hostUpper == true }?.let { MenuPanel(it.context, it::setMenu) })
     }
 
     private fun showMenu() {
@@ -1142,13 +1128,16 @@ class EmulatorActivity : AppCompatActivity() {
 
     private fun showSaveFileChangedDialog(question: EmulatorState.SaveFileChanged) {
         val left = describe(question.left)
-        val message = if (question.saved == null) {
-            getString(R.string.save_file_missing_message, left)
+        val (missing, changed) = if (question.picked) R.string.state_save_missing_message to R.string.state_save_changed_message
+            else R.string.save_file_missing_message to R.string.save_file_changed_message
+        val message = if (question.saved == null) getString(missing, left) else getString(changed, left, describe(question.saved))
+        if (question.picked) {
+            askWhetherToContinue(R.string.save_file_changed, message, first = R.string.cancel to null,
+                second = R.string.play_from_here to true, question.answer)
         } else {
-            getString(R.string.save_file_changed_message, left, describe(question.saved))
+            askWhetherToContinue(R.string.save_file_changed, message, first = R.string.use_save_file to false,
+                second = R.string.continue_game to true, question.answer)
         }
-        askWhetherToContinue(R.string.save_file_changed, message, first = R.string.use_save_file to false,
-            second = R.string.continue_game to true, question.answer)
     }
 
     private fun showCrashedLastTimeDialog(question: EmulatorState.CrashedLastTime) {
@@ -1160,7 +1149,7 @@ class EmulatorActivity : AppCompatActivity() {
     private fun describe(date: Date?) = date?.let(DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT)::format) ?: "?"
 
     /** A pad starts on [first], so that has to be the answer that replaces nothing. */
-    private fun askWhetherToContinue(title: Int, message: String, first: Pair<Int, Boolean>, second: Pair<Int, Boolean>, answer: (Boolean?) -> Unit) {
+    private fun askWhetherToContinue(title: Int, message: String, first: Pair<Int, Boolean?>, second: Pair<Int, Boolean?>, answer: (Boolean?) -> Unit) {
         activeOverlays.addActiveOverlay(EmulatorOverlay.CONTINUE_DIALOG)
         AlertDialog.Builder(this)
             .setTitle(title)

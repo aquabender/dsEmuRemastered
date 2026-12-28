@@ -2,7 +2,6 @@ package me.magnum.melonds.ui.menu
 
 import android.graphics.Color
 import android.graphics.drawable.Drawable
-import android.text.TextUtils
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -117,7 +116,7 @@ internal class PageBuilder(val ui: TwinUi, val width: Int, private val refresh: 
 
     fun action(title: String, note: String?, vararg presses: Press) {
         val words = words(title, note)
-        val controls = presses.map { button(it, words.ask) }
+        val controls = presses.map { button(it, words.ask, title) }
         val stops = controls.map(::stop).toTypedArray()
         row(words, controls.singleOrNull() ?: Wrap(ui).apply { controls.forEach(::addView) }, *stops)
     }
@@ -134,9 +133,9 @@ internal class PageBuilder(val ui: TwinUi, val width: Int, private val refresh: 
 
     /**
      * [ask] shows the question beside the button, otherwise it is on the button. No button moves or grows for it:
-     * the next quick press would land on another one.
+     * the next quick press would land on another one. [of] is what a screen reader says before the name of the button.
      */
-    fun button(press: Press, ask: ((String?) -> Unit)? = null): TextView {
+    fun button(press: Press, ask: ((String?) -> Unit)? = null, of: String? = null): TextView {
         var asked = press.question == null
         lateinit var view: TextView
         fun show(text: String?, color: Int, back: Drawable) {
@@ -145,7 +144,7 @@ internal class PageBuilder(val ui: TwinUi, val width: Int, private val refresh: 
             view.compoundDrawables[0]?.setTint(color)
             view.background = back
         }
-        view = ui.button(press.label, press.primary) {
+        view = ui.button(press.label, press.primary, press.icon) {
             if (asked) return@button press.action()
             forget?.invoke()
             val color = view.currentTextColor
@@ -165,18 +164,8 @@ internal class PageBuilder(val ui: TwinUi, val width: Int, private val refresh: 
         if (press.question != null && ask == null && press.icon == 0) view.minWidth = maxOf(view.minWidth,
             view.paddingLeft + view.paddingRight + ceil(view.paint.measureText(press.question)).toInt())
         view.isFocusable = false
-        if (press.icon != 0) {
-            view.setCompoundDrawables(ui.icon(press.icon, 18, view.currentTextColor), null, null, null)
-            view.compoundDrawablePadding = ui.dp(6)
-        }
+        if (of != null) view.contentDescription = "$of: ${press.label.ifEmpty { "Delete" }}"
         return view
-    }
-
-    fun badge(value: String) = ui.label(value, 12, ui.ink).apply {
-        background = ui.tile(ui.well, ui.well, 9)
-        setPadding(ui.dp(8), ui.dp(2), ui.dp(8), ui.dp(2))
-        maxLines = 1
-        ellipsize = TextUtils.TruncateAt.END
     }
 }
 
@@ -204,7 +193,8 @@ internal class Wrap(ui: TwinUi, private val center: Boolean = false, gap: Int = 
         rows = found.filter { it.isNotEmpty() }
         val height = rows.sumOf { row -> row.maxOf { it.measuredHeight } } + gap * maxOf(0, rows.size - 1)
         val widest = rows.maxOfOrNull(::width) ?: 0
-        setMeasuredDimension(if (MeasureSpec.getMode(widthSpec) == MeasureSpec.EXACTLY) limit else widest, height)
+        setMeasuredDimension(if (MeasureSpec.getMode(widthSpec) == MeasureSpec.EXACTLY) limit else widest,
+            maxOf(height, suggestedMinimumHeight))
     }
 
     private fun width(row: List<View>) = row.sumOf { it.measuredWidth } + gap * (row.size - 1)

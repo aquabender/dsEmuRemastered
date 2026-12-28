@@ -36,7 +36,6 @@ import me.magnum.melonds.impl.layout.UILayoutProvider
 import me.magnum.melonds.impl.layout.devicemapper.AynThorLayoutDisplayMapper
 import me.magnum.melonds.impl.layout.devicemapper.DefaultLayoutDisplayMapper
 import me.magnum.melonds.impl.romprocessors.Api24RomFileProcessorFactory
-import me.magnum.melonds.ui.romdetails.RomDetailsUiMapper
 import me.magnum.rcheevosapi.RAApi
 import me.magnum.rcheevosapi.RAUserAuthStore
 import javax.inject.Singleton
@@ -194,12 +193,6 @@ object MelonModule {
         configurationDirectoryVerifier: ConfigurationDirectoryVerifier
     ): DSiNandManager {
         return AndroidDSiNandManager(context, settingsRepository, dSiWareMetadataRepository, configurationDirectoryVerifier)
-    }
-
-    @Provides
-    @Singleton
-    fun provideRomDetailsUiMapper(@ApplicationContext context: Context, layoutsRepository: LayoutsRepository): RomDetailsUiMapper {
-        return RomDetailsUiMapper(context, layoutsRepository)
     }
 
     @Provides

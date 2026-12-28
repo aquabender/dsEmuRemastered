@@ -30,7 +30,6 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.filterNotNull
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
@@ -48,7 +47,6 @@ import me.magnum.melonds.MelonEmulator
 import me.magnum.melonds.common.romprocessors.RomFileProcessorFactory
 import me.magnum.melonds.common.runtime.ScreenshotFrameBufferProvider
 import me.magnum.melonds.domain.model.Cheat
-import me.magnum.melonds.domain.model.CheatFolder
 import me.magnum.melonds.domain.model.ConsoleType
 import me.magnum.melonds.domain.model.FpsCounterPosition
 import me.magnum.melonds.domain.model.RomInfo
@@ -298,8 +296,9 @@ class EmulatorViewModel @Inject constructor(
         startObservingLayoutForRom(rom)
         startRetroAchievementsSession(rom)
 
+        val start = savedStateHandle.get<Any>(EmulatorActivity.KEY_START) as? Int
         // In a folder with many files the search takes a moment, so it runs while the game loads.
-        val place = async { findPlace(rom) }
+        val place = async { findPlace(rom, start) }
         val cheats = getRomInfo(rom)?.let { getRomEnabledCheats(it) } ?: emptyList()
         val result = emulatorManager.loadRom(rom, cheats)
         when (result) {
@@ -313,7 +312,12 @@ class EmulatorViewModel @Inject constructor(
                 if (!result.isGbaLoadSuccessful) {
                     _toastEvent.tryEmit(ToastEvent.GbaLoadFailed)
                 }
-                if (startRom(rom, place.await())) {
+                val started = if (start == null || start == EmulatorActivity.START_OVER) startRom(rom, place.await())
+                    else startRomAt(rom, place.await())
+                if (started) {
+                    // That was for one start. If Android ends the app and brings it back, the game goes on where it was left.
+                    savedStateHandle.remove<Any>(EmulatorActivity.KEY_START)
+                    romsRepository.setRomLastPlayed(rom, Date())
                     _emulatorState.value = EmulatorState.RunningRom(rom)
                     startTrackingFps()
                     startTrackingPlayTime(rom)
@@ -330,12 +334,19 @@ class EmulatorViewModel @Inject constructor(
     private class Place(val state: Uri, val date: Date?)
 
     /** Hardcore mode allows no states. A DSi game also changes the internal storage, which a state does not hold. */
-    private fun canContinue(rom: Rom) = settingsRepository.isContinueWhereLeftOffEnabled() && canLoadStates &&
+    private fun canStartAtState(rom: Rom) = canLoadStates &&
         (rom.config.runtimeConsoleType.targetConsoleType ?: settingsRepository.getDefaultConsoleType()) == ConsoleType.DS
 
-    private suspend fun findPlace(rom: Rom): Place? = if (!canContinue(rom)) null else onDisk {
-        val slot = saveStatesRepository.getRomLeftOffSlot(rom)
-        if (slot.exists) Place(saveStatesRepository.getRomSaveStateUri(rom, slot), slot.lastUsedDate) else null
+    private fun canContinue(rom: Rom) = settingsRepository.isContinueWhereLeftOffEnabled() && canStartAtState(rom)
+
+    /** The state in the slot [start], or the place where the game was left if the user has not picked anything. */
+    private suspend fun findPlace(rom: Rom, start: Int?): Place? {
+        if (start == EmulatorActivity.START_OVER || !(if (start == null) canContinue(rom) else canStartAtState(rom))) return null
+        return onDisk {
+            val slot = if (start == null) saveStatesRepository.getRomLeftOffSlot(rom)
+                else saveStatesRepository.getRomSaveStates(rom).find { it.slot == start }
+            if (slot?.exists == true) Place(saveStatesRepository.getRomSaveStateUri(rom, slot), slot.lastUsedDate) else null
+        }
     }
 
     /** Starts the loaded game, at [place] if that still belongs to it. False if the user wants to leave it as it is. */
@@ -372,6 +383,24 @@ class EmulatorViewModel @Inject constructor(
             onDisk { crashWatch.end() }
         }
         return true
+    }
+
+    /**
+     * Starts the loaded game at a [state] that the user has picked. If that does not work, the game does not start at all:
+     * from the beginning, it would lose the place where it was left.
+     */
+    private suspend fun startRomAt(rom: Rom, state: Place?): Boolean {
+        val fit = if (state == null) MelonEmulator.StateFit.NONE else emulatorManager.compareState(state.state)
+        if (state != null && fit != MelonEmulator.StateFit.NONE) {
+            if (fit == MelonEmulator.StateFit.OTHER_SAVE) {
+                val saved = emulatorManager.getSaveFileDate(rom)
+                if (ask { EmulatorState.SaveFileChanged(state.date, saved, it, picked = true) } != true) return false
+            }
+            followScreen()
+            if (emulatorManager.startRom(state.state)) return true
+        }
+        _toastEvent.tryEmit(ToastEvent.StateDoesNotFit)
+        return false
     }
 
     /** Waits for the user's answer to [question], whether to go on where the game was left. Null is neither. */
@@ -718,14 +747,6 @@ class EmulatorViewModel @Inject constructor(
         }
     }
 
-    suspend fun getSaveStates(): List<SaveStateSlot> = withContext(Dispatchers.IO) {
-        runningRom?.let(saveStatesRepository::getRomSaveStates).orEmpty()
-    }
-
-    suspend fun deleteSaveState(slot: SaveStateSlot) = withContext(Dispatchers.IO) {
-        runningRom?.let { saveStatesRepository.deleteRomSaveState(it, slot) }
-    }
-
     /** Null if the state could not be saved. Otherwise the job that stores its picture. */
     private suspend fun saveRomState(rom: Rom, slot: SaveStateSlot): Job? {
         val slotUri = try {
@@ -758,19 +779,6 @@ class EmulatorViewModel @Inject constructor(
     /** The touch screen of the paused game, or null if hardcore mode does not let it draw. */
     suspend fun takeTouchPicture(): Bitmap? = if (!canLoadStates) null else takePicture()?.let {
         Bitmap.createBitmap(it, 0, it.height / 2, it.width, it.height / 2)
-    }
-
-    suspend fun getCheats(): List<CheatFolder> {
-        val info = getRunningRomInfo() ?: return emptyList()
-        val game = cheatsRepository.findGameForRom(info) ?: return emptyList()
-        return cheatsRepository.getAllGameCheats(game).first()
-    }
-
-    suspend fun getRunningRomInfo(): RomInfo? = withContext(Dispatchers.IO) { runningRom?.let(::getRomInfo) }
-
-    suspend fun switchCheat(cheat: Cheat, enabled: Boolean) {
-        cheatsRepository.updateCheatsStatus(listOf(cheat.copy(enabled = enabled)))
-        onCheatsChanged()
     }
 
     private suspend fun loadRomState(rom: Rom, slot: SaveStateSlot): Boolean {

@@ -32,8 +32,9 @@
     <color name="melonMain">#5C913B</color>
     <color name="melonDark">#49732F</color>
 
-    <color name="splashBackground">@color/colorPrimary</color>
-    <color name="splashToolbar">@color/colorPrimaryDark</color>
+    <!-- Like "paper" and "blue" in TwinUi -->
+    <color name="splashBackground">#E9EBF0</color>
+    <color name="twinBlue">#1B5FD0</color>
 
     <color name="statusOk">#4A4</color>
     <color name="statusWarn">#FF9800</color>

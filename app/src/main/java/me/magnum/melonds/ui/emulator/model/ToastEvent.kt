@@ -19,4 +19,5 @@ sealed class ToastEvent {
     data object PackNotInstalled : ToastEvent()
     data object Continued : ToastEvent()
     data object CouldNotContinue : ToastEvent()
+    data object StateDoesNotFit : ToastEvent()
 }
