@@ -898,3 +898,76 @@ Passed. On 2026-12-28 the owner wrote from their Thor: "the fixes are fine and t
 6. Use the tabs on the lower panel with a finger.
 7. Is the text on the cards and in the tabs large enough, and does scrolling feel smooth?
 8. Does the first look at a large game's tabs take long?
+
+## Milestone 6, part 4 · one panel
+
+App code [870f45bd](https://github.com/aquabender/dsEmuRemastered/commit/870f45bd), step 6 of [Milestone 6](MILESTONE-6.md#one-panel). APK SHA-256 `ecd3da81b19344ed50a8fd054f548e965b811e7516a46c703b0f528d11f55087`, same signer as before. It is not published yet. Everything in this section comes from the simulator. Nothing of it has been tried on a Thor.
+
+### Automated checks
+
+- The app builds for arm64-v8a, armeabi-v7a and x86_64. All 74 JVM tests and all 16 instrumentation tests passed. The native libraries and the assets are byte-identical to the published library build, and the permissions are the same.
+- The older checks passed again: 19 of `tools/widescreen/scene_test.py`, 46 of `tools/menu/menu_test.py`, 92 of `tools/menu/library_test.py` and 70 of `tools/states/resume_test.py`, the last ones with the saves in the app's own folder and next to the games. The Display tab has new rows and the menu only takes half of the panel, so some places in the first two menu tests had to change. `scene_test.py` now sets the arrangement of the screens itself. Before, five of its checks failed if a gap between the screens was left over from something else.
+- **Who does not touch the new settings sees no difference.** 15 views of the test scenes were compared with the library build pixel by pixel, once with both screens on one panel and once with two panels like those of the Thor. They have different filters and resolutions, all kinds of widescreen, and the screens in both orders. 14 are identical in both cases. The last one is the panel test, and it only differs in its white dot, which always moves.
+- `tools/menu/one_panel_test.py` is new. It plays the panel test, looks for its colors in the picture, and uses keys, a finger and made-up gamepads. All 94 checks passed.
+
+| Part | Checks | What it does |
+| --- | ---: | --- |
+| places | 7 | Where two screens of the same size are: stacked, with a gap, with the touch screen above, side by side, and turned by 90°, 180° and 270° |
+| corners | 7 | One large screen: the small one in its three sizes, in two corners and switched off, the touch screen as the large one, and both turned by 270° |
+| touch | 9 | A pen on the touch screen in nine arrangements. The mark in the game has to be below the finger |
+| edges | 4 | A finger on the small top screen reaches the touch screen below it. The outermost pixels count if the pictures are upside down. A line that leaves the small touch screen ends at its edge |
+| cross | 4 | The cross moves things to where it points on the panel, for every turn |
+| swap | 4 | R3 in four arrangements, and the pen after it |
+| sticks | 4 | The sticks for the stylus and for the cursor, with pictures turned by 90° and 270° |
+| menu | 16 | The menu beside the game, with the pad and a finger. Every choice is visible at once and still there after a restart |
+| look | 7 | Hold Y or a finger for the full size |
+| speed | 3 | The speed display goes away with the menu and comes back after it |
+| away | 6 | The open menu after sleep, after a visit to the home screen and when the panel gets another size |
+| wide | 8 | Wide 3D in six arrangements, a finger on the picture beside a turned screen, and the small screen, which keeps its own size |
+| upright | 8 | A panel that stands upright, and one of 1240×1080 like the lower one of the Thor |
+| both | 4 | With two panels nothing of this counts, and it comes back when one of them goes away |
+| library | 3 | The same choices for a game that is not running |
+
+### Tried by hand
+
+The first three rows were tried on earlier builds of this step, the others on the final one.
+
+| Check | Result |
+| --- | --- |
+| Pictures of Wide 3D in eight arrangements, and of a scene with its own camera and one with a patch in twelve | Nothing is cut off, mixed up or stretched |
+| The menu beside the game at 1920×1080, on 1240×1080 with a width of 400 dp, and on an upright 1080×1920 | Nothing is cut off. Long notes take two lines |
+| The Games tab with seven played games | Reset and Stop are right below the running game |
+| The preview of the stylus stick, upright and turned by 90° and 270° | It points to where the stick points |
+| The note of Wide 3D while the 3D world is on the small screen | "Wide 3D needs the large screen. R3 swaps the pictures" |
+| Install over the published library build, with a game left in the middle | It goes on where it was left. Its profile, state and save file and the settings of the panels are the same |
+| Animal Crossing and Phantom Hourglass, from the owner's own copies | With one large screen, side by side, turned by 270° and beside the menu, all with Wide 3D, everything is in its place. One saved place of each game was tried |
+
+### Faults that this work showed
+
+These were in the new code only and never in a release. All are fixed:
+
+- With turned pictures, the small screen went to another corner than the chosen one.
+- The outermost line of pixels of a turned touch screen did not react.
+- The names of the rows, such as Upper screen, did not follow the turn. Neither did the preview of the stick for the stylus.
+- The speed display stayed in its corner while the menu was open, in the empty space beside the game.
+
+One is older, and the builds before this one have it. **Average fingers** in the Controls tab only counted after the screens had been set up again, for example at the next start. Now it counts at once.
+
+### Not tested
+
+- Anything of this on a real device, so also whether the text in the narrower menu is large enough there.
+- A display with a cutout or round corners beside the open menu.
+- Other commercial games on one panel.
+
+### Thor verification
+
+Open. These are the checks for the owner:
+
+1. Install the update. With both panels, is everything as it was?
+2. In a game, open **L3 → Display → Panels → One**. Both screens are on one panel, and the menu takes half of it. If a panel is too small for that, the menu covers the game as before. Is the text large enough?
+3. Try **Screens**, **Small screen**, **Corner** and **Gap**. Every change should be visible at once beside the menu.
+4. With **One large**, tap and draw on the small touch screen, and then on the large one after **R3**. Does the pen hit the right place?
+5. In the menu, hold **Y**, and then a finger on the picture. The game is in its full size as long as you hold it.
+6. Set **Turn** to 270° with **Stacked**. The cross and the pen should follow the turned pictures. If you have a game that is held like a book, try it with that.
+7. Turn on **Wide 3D** with **One large** and with **Side by side**.
+8. Set **Panels** back to **Both**. Is everything as before?

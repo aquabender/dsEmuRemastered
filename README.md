@@ -26,6 +26,17 @@ This part is in the newest pre-release. The owner of this project has confirmed 
 - What you change there counts from the next start of the game.
 - **Up** from the first row leads to search, sort and settings.
 
+### One panel
+
+This part is not in a release yet, and it has only been tested in the simulator. It is for playing with one panel: **Display → Panels → One**, or the other panel is off.
+
+![Four ways to show both screens on one panel, and the menu beside the game](docs/avd/one-panel.jpg)
+
+- **Display → Screens** puts one large screen with a small one in a corner, both stacked, or both side by side. You choose the size and the corner of the small screen, or the gap between two of the same size. This counts for all games.
+- **Large screen** and **Turn** belong to the game. Games that are held like a book mostly need **Stacked** and **270°**. Touches, the cross and the sticks turn along.
+- The menu takes one half of the panel, and the game stays visible beside it. Hold **Y** or a finger on the picture to see it in full size.
+- **R3** still swaps the two pictures.
+
 The steps for older builds below use the names of the old menu and the old profile page. This is where things are now:
 
 | Before | Now |
@@ -154,7 +165,7 @@ On Linux or macOS use your SDK and JDK paths and `./gradlew`. For an offline ins
 
 1. Open **Twinleaf DS**. Choose **Set ROM directory**, select a dedicated folder of your own software and grant access. Select a game. An [original test program](tools/panel-test/README.md) is included as source.
 2. On Thor the physical upper LCD should show the DS top, regardless of launch panel. For unknown displays choose which symbol is above the other. The triangle identifies the host. Only the LCD with touch content accepts the stylus.
-3. **R3** swaps the images. **L3**, Mode or Android Back opens the menu. In the **Display** tab, **Which panel is which** corrects the panel order, and **Panels → One** stacks both LCDs on one panel. **Whole pixels** is there too. **Average fingers** is in the **Controls** tab.
+3. **R3** swaps the images. **L3**, Mode or Android Back opens the menu. In the **Display** tab, **Which panel is which** corrects the panel order, and **Panels → One** puts both LCDs on [one panel](#one-panel). **Whole pixels** is there too. **Average fingers** is in the **Controls** tab.
 4. D-pad and left stick move. The east, south, north and west buttons map to DS A, B, X and Y with Android standard button positions. L1/R1, Start and Select map directly. Remap keys under controller settings if the system swaps labels or intercepts Mode. Thor Dual keeps both images clear of virtual buttons.
 5. Save in the game and leave it with **Games → Stop** in the menu. The next start [goes on from there](#continue-where-you-left-off). Default save RAM and states use the package's external files directory under `Android/data/io.github.aquabender.twinleaf.dev/files/saves`. Back up before uninstalling. Avoid sharing folders with upstream or importing states from different builds. Equal ROM filenames can collide in the same save folder. Select a separate directory in save settings if needed.
 

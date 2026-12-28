@@ -41,7 +41,8 @@ The line under Widescreen says what is happening:
 | Wide 3D | The app is drawing the sides |
 | Wide 3D is ready. This scene is 4:3 | This menu, video or 2D scene has nothing to show at the sides |
 | Wide 3D needs the upper screen. R3 swaps the pictures | The 3D world is on the lower panel, which has no room for sides |
-| Wide 3D has no room beside the picture | One display shows both LCDs and is not wide enough |
+| Wide 3D needs the large screen. R3 swaps the pictures | The 3D world is on the small screen in the corner of [one panel](MILESTONE-6.md#one-panel) |
+| Wide 3D has no room beside the picture | The picture fills the whole width of the display |
 | Wide 3D needs OpenGL | The device or the driver cannot draw it |
 | Widescreen 16:9 or 16:10 | The game is drawing a wide picture |
 | Widescreen is ready. This scene is 4:3 | The patch is active, but this menu or scene is not drawn wide |
@@ -52,7 +53,8 @@ The line under Widescreen says what is happening:
 
 The Legend of Zelda: Phantom Hourglass and Spirit Tracks are played on the touch LCD. The Thor's lower panel is almost square, so there is no room beside that picture.
 
-- Press **R3** to bring the touch LCD to the upper panel. To start that way every time, set **Layout** to **Touch Focus** in the game's profile.
+- Press **R3** to bring the touch LCD to the upper panel. To start that way every time, choose **Display → Upper screen → Touch screen** for this game.
+- If both screens share [one panel](MILESTONE-6.md#one-panel), stacked and side by side leave room at the sides of both, so there is nothing to swap. With one large screen, choose **Large screen → Touch screen**.
 - Tap and draw in the middle of the upper screen, where the DS picture is. The game does not know about the sides, so nothing there can be tapped. A touch that starts there acts at the edge of the DS picture.
 
 ## What to expect from Wide 3D

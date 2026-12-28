@@ -2,7 +2,7 @@
 
 Usage: python -B tools/widescreen/scene_test.py <adb serial of a simulator>
 Needs ANDROID_HOME, the debug app and one display of 1920x1080 (adb shell wm size 1920x1080).
-It replaces the game profiles in the app, so it refuses to run on a real device.
+It replaces the game profiles and the arrangement of the screens in the app, so it refuses to run on a real device.
 """
 import hashlib
 import json
@@ -105,6 +105,8 @@ def main():
     shell(f'am force-stop {APP}; rm -f {PLACE}')
     shell(f"run-as {APP} sh -c 'cat > shared_prefs/game_profiles.xml'",
           input=f'<map><string name="{digest}">{profile.replace(chr(34), "&quot;")}</string></map>')
+    # Both screens are on the display, one above the other and without a gap.
+    shell(f"run-as {APP} sh -c 'cat > shared_prefs/thor_dual.xml'", input='<map><boolean name="enabled" value="true" /></map>')
     shell(f'am start -W -a {APP}.LAUNCH_ROM -n {APP}/me.magnum.melonds.ui.emulator.EmulatorActivity --es PATH {FOLDER}/Isle.nds')
     time.sleep(4)
 

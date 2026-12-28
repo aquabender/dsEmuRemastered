@@ -1,6 +1,6 @@
 # Milestone 6 · One menu for everything
 
-**Status: steps 1 to 3 are done and published as a [pre-release](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m6-part-1-debug), and the owner confirmed them on their Thor. Step 4 is done and published as [part 2](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m6-part-2-debug). The owner confirmed it on their Thor, except for one start that could not go on. The fix is published with [update 3 of Milestone 5](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m5-update-3-debug). Step 5, the library, is done and published as [part 3](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m6-part-3-debug). The owner confirmed both on their Thor on 2026-12-28 and asked for step 6, [one panel](#one-panel), which is in work.** On 2026-12-26 the owner asked for the look and the features of [this video](https://www.youtube.com/watch?v=MwtOv53ZTH8), which introduces another DS emulator. It is the guide for this milestone and the ones after it.
+**Status: steps 1 to 3 are done and published as a [pre-release](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m6-part-1-debug), and the owner confirmed them on their Thor. Step 4 is done and published as [part 2](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m6-part-2-debug). The owner confirmed it on their Thor, except for one start that could not go on. The fix is published with [update 3 of Milestone 5](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m5-update-3-debug). Step 5, the library, is done and published as [part 3](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m6-part-3-debug). The owner confirmed both on their Thor on 2026-12-28. Step 6, [one panel](#one-panel), is done. It has only been tested in the simulator and is not published yet.** On 2026-12-26 the owner asked for the look and the features of [this video](https://www.youtube.com/watch?v=MwtOv53ZTH8), which introduces another DS emulator. It is the guide for this milestone and the ones after it.
 
 ## What the video shows
 
@@ -12,7 +12,7 @@
 | Settings change while the game is visible | Done. They applied after Save & play before | This milestone |
 | Save slots with pictures, named states, a state saved on exit | Slots with pictures, and a game goes on where it was left. States have no names | This milestone, names are open |
 | Games as cards with region, size and maker | Done | This milestone |
-| One or both screens, stacked or side by side, gap, rotation, large top screen on a stick click | Both panels of the Thor, R3 swaps the pictures. Other devices use the layout editor | Later part of this milestone |
+| One or both screens, stacked or side by side, gap, rotation, large top screen on a stick click | Done for one panel. On both panels of the Thor, R3 swaps the pictures. Other devices use the layout editor | This milestone |
 | Left stick as stylus, right stick aims, a trigger presses | Yes, in the Controls tab | This milestone |
 | 16:9 | Yes, by patches and with Wide 3D, in the Display tab | This milestone |
 | Sharper textures with filters that follow edges | Only HD packs | Milestone 7 |
@@ -32,7 +32,7 @@ The order can change if the owner wants something sooner.
 - Everything is our own code and our own drawings. The name, logo, font, pictures and game art of the video are not used. Its source code is not public, so nothing comes from there.
 - A tab, switch or slider appears only when its function works. There are no empty tabs for later.
 - Everything in the menu works with touch and with the pad.
-- On two panels the menu is on the lower one, and the game stays visible on the upper one. On one panel the menu covers the game.
+- On two panels the menu is on the lower one, and the game stays visible on the upper one. On one panel both share it.
 - Settings apply at once. The paused game draws a few more frames, about a tenth of a second, so that the change is visible.
 - What cannot be undone asks first. No button moves or grows for that, so a quick second press does not hit another one.
 - Original stays one press away, and it never changes the saved profile.
@@ -52,7 +52,7 @@ The order can change if the owner wants something sooner.
 | --- | --- |
 | Games | The running game and the last played ones as cards. Resume, Reset, Stop |
 | States | Quick slot and slots 1 to 8 with picture, date, Save, Load and Delete. Rewind. The place where the game was left |
-| Display | Which LCD is on the upper panel, widescreen, whole pixels, panel sizes, assignment of the panels |
+| Display | Which LCD is on the upper panel, how both share one panel, widescreen, whole pixels, panel sizes, assignment of the panels |
 | Graphics | Original or enhanced, 3D resolution, one filter per LCD, speed and renderer. Milestone 7 adds lighting and textures |
 | Sound | On or off, volume, interpolation, delay, microphone |
 | Controls | Sticks, stylus, circle and dead zone, stylus pad, button mapping |
@@ -67,7 +67,7 @@ The order can change if the owner wants something sooner.
 3. **Changes at once: done.** A paused game draws a few frames after a change.
 4. **State on exit: done.** A game goes on [where it was left](#continue-where-you-left-off). If its save file is another one now, the app asks.
 5. **Library: done.** [Game cards](#library), and the same tabs for a game that is not running. The profile page is gone.
-6. **One panel.** Screen layouts and the menu over the game.
+6. **One panel: done.** [Screen layouts](#one-panel), and the menu beside the game.
 
 ## Continue where you left off
 
@@ -100,7 +100,9 @@ The [test report](TESTS.md#milestone-6-part-3--the-library) says how it was test
 
 ## One panel
 
-With one panel both DS screens share it. That is the case if **Display → Panels** is on One, if the other panel is off, or on a device like the Thor that has only one. This is the plan. Other devices keep the layout editor and its buttons on the screen.
+The [test report](TESTS.md#milestone-6-part-4--one-panel) says how it was tested.
+
+With one panel both DS screens share it. That is the case if **Display → Panels** is on One, or if the other panel is off or not there. A device that never had a second display keeps the layout editor of melonDS and its buttons on the screen. It only gets the menu beside the game.
 
 **Screen layouts, in the Display tab**
 
@@ -109,29 +111,36 @@ With one panel both DS screens share it. That is the case if **Display → Panel
 | Screens | One large, Stacked, Side by side | All games |
 | Large screen | Top screen, Touch screen. R3 swaps it for a moment | This game |
 | Small screen | Off, S, M, L. It is a quarter, a third or half as wide as the large one | All games |
-| Corner | ↖ ↗ ↙ ↘ | All games |
+| Corner | ↖ ↗ ↙ ↘ of the panel, also if the screens are turned | All games |
+| Upper, right, lower or left screen | Top screen, Touch screen, if both have the same size. It is the same choice as Upper screen with two panels | This game |
 | Gap | 0 to 96 DS pixels between two screens of the same size. A DS has about 90 | All games |
 | Turn | 0°, 90°, 180°, 270° clockwise, for games that are held like a book | This game |
 
 - Stacked without a gap stays the default, and it looks exactly as before.
 - The large screen moves away from the small one as far as it can. With widescreen it stays in the middle, because it shows more on both sides.
 - A finger on a small top screen reaches the touch screen below it. The small screen is only a picture then.
-- If the screens are turned, touches, the stylus on the sticks and the cross turn with them. Up is always up in the picture.
+- Turn works like turning the whole DS. Touches, the cross and the sticks for the stylus turn with the pictures, so a press to the left still goes to the left on the panel.
 
 **The menu and the game share the panel**
 
 - The menu takes one half, and the whole picture of the panel is beside it, or above it on an upright panel. So every change is visible at once, as with two panels.
 - Hold **Y** or a finger on the picture to see it in full size without the menu.
-- If there is no room for both, the menu covers the game as before.
+- The menu gets at least 400 dp beside the picture or 360 dp below it, and the picture at least 200 dp. If the panel is too small for both, the menu covers the game as before.
+- Reset and Stop are right below the card of the running game, above the other games.
+
+**Limits**
+
+- Wide 3D needs room on both sides of a screen, so a screen that fills the whole width of the panel gets smaller. The small screen in the corner has no such room. The menu says so then: "Wide 3D needs the large screen. R3 swaps the pictures".
+- For games that are held like a book, **Stacked** with 270° puts the top screen on the left and the touch screen on the right. If you set such a game to left-handed, it needs 90°. No game of this kind has been tried here. **Side by side** with 90° or 270° puts one above the other, and that is small on a wide panel.
 
 ## Done when
 
 | Check | State |
 | --- | --- |
 | Every function of the old quick menu, profile page and display dialog is in a tab | Done, for running games and for the others |
-| Every control works with touch and with the pad, on both panels and on one | Done in the simulator, see the test reports for [the menu](TESTS.md#milestone-6-part-1--one-menu-with-tabs) and [the library](TESTS.md#milestone-6-part-3--the-library) |
+| Every control works with touch and with the pad, on both panels and on one | Done in the simulator, see the test reports for [the menu](TESTS.md#milestone-6-part-1--one-menu-with-tabs), [the library](TESTS.md#milestone-6-part-3--the-library) and [one panel](TESTS.md#milestone-6-part-4--one-panel) |
 | A changed setting is visible at once and still there after a restart | Done in the simulator |
 | Nothing is cut off at 400 dp, on the simulated Thor panels and at 16:9 | Done. At 400 dp a long maker name is shortened, and pages scroll |
-| Old profiles load, and the older test scenes look the same as before | Done, ten pictures are identical |
+| Old profiles load, and the older test scenes look the same as before | Done. The pictures of the test scenes are identical, pixel by pixel |
 | A game goes on where it was left, however it was left, and no save is lost | Done in the simulator, see the [test report](TESTS.md#milestone-6-part-2--a-game-goes-on-where-it-was-left) |
 | The owner tries it on the Thor | Steps 1 to 3: [passed](TESTS.md#thor-verification-5). Step 4: [passed except for one start](TESTS.md#thor-verification-6), and the fix [passed](TESTS.md#thor-verification-8). Step 5: [passed](TESTS.md#thor-verification-9). Step 6: open |

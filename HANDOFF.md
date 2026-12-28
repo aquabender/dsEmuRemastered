@@ -1,41 +1,41 @@
-# Twinleaf DS · Milestone 6, part 3
+# Twinleaf DS · Milestone 6, part 4
 
 ## 1. What changed and why
 
-On 2026-12-28 the owner asked for step 5 of [the plan](docs/MILESTONE-6.md#steps), the library, and wanted the work to stop after it. The plan follows a [video](https://www.youtube.com/watch?v=MwtOv53ZTH8) about another DS emulator that the owner likes. The step is done:
+On 2026-12-28 the owner reported that the library build and update 3 of Milestone 5 are fine on their Thor. They asked for step 6 of [the plan](docs/MILESTONE-6.md#steps), one panel, and wanted the work to stop after it. The step is done:
 
-- **Every game is a card** with its icon, name, region, size and maker. A or a tap on Play starts it where it was left.
-- **The same tabs as in a running game** belong to the chosen card. With two panels they are on the lower one, with one panel they open over the cards. The profile page and the settings behind the gear of a game are gone, because the tabs have all of it.
-- **A game can start from any of its states or from its beginning.** That counts for one start only. If a state does not work, the app goes back to the library, and the place where the game was left stays.
-- Five faults that the builds before this one have are fixed. The list of games was emptied before it was written again. If Android had ended the app in between, the names and settings of all games would have been lost. Sorting by last played could crash the app with 32 or more games, the direction of the order was stored wrongly, Refresh kept games whose files are gone, and the search did not find "Café" with "Cafe".
+- **Three arrangements for both screens on one panel:** one large screen with a small one in a corner, stacked, or side by side. Size, corner and gap can be chosen. Before, there was only stacked without a gap, which stays the default.
+- **Turn** shows both screens turned by 90°, 180° or 270°, for games that are held like a book. Touches, the cross and the sticks for the stylus turn along.
+- **The menu is beside the game on one panel.** It covered the game before. Hold Y or a finger on the picture for the full size.
+- One fault that the builds before this one have is fixed: "Average fingers" only counted after the screens had been set up again.
 
-[Milestone 6](docs/MILESTONE-6.md#library) says how the library works. This is tested in the simulator only. The owner approved the build, and it was published on 2026-12-28 as [twinleaf-m6-part-3-debug](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m6-part-3-debug), the newest release. The owner confirmed it on their Thor on 2026-12-28, and [update 3 of Milestone 5](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m5-update-3-debug) before it too.
+[Milestone 6](docs/MILESTONE-6.md#one-panel) says how it works. This is tested in the simulator only. **It is not published, and nothing of it has been tried on a Thor.** The newest release is still [part 3](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m6-part-3-debug).
 
 ## 2. Files
 
-The app code is at 12eee9b9 on `thor-dual-screen`. Later commits only change tests and documents. Changed since update 3, which is built from 3ac0ad51. Paths are below `app/src/main/java/me/magnum/melonds/` unless they say otherwise:
+The app code is at 870f45bd on `thor-dual-screen`. Later commits only change tests and documents. Changed since the published part 3, which is built from 12eee9b9. Paths are below `app/src/main/java/me/magnum/melonds/` unless they say otherwise:
 
-- **Kotlin, pages for both:** `ui/menu/GameMenu.kt`, `GameCard.kt`, `GameData.kt`, `MenuResults.kt` (new), `PageBuilder.kt`, `TabbedMenu.kt`, `profiles/TwinUi.kt`, `CartInfo.kt`, `ProfileStore.kt`.
-- **Kotlin, the library:** `ui/romlist/LibraryFragment.kt`, `LibraryCards.kt`, `LibraryGrid.kt`, `LibraryMenu.kt` (new), `LibraryPanels.kt`, `RomListActivity.kt`, `RomListViewModel.kt`, `RomListFragment.kt`, `NoRomSearchDirectoriesFragment.kt`, `ui/shortcutsetup/ShortcutSetupActivity.kt`, `impl/FileSystemRomsRepository.kt`.
-- **Kotlin, a running game:** `ui/emulator/EmulatorMenu.kt`, `EmulatorActivity.kt`, `EmulatorViewModel.kt` (`startRomAt`, `findPlace`), `model/LaunchArgs.kt`, `EmulatorState.kt`, `ToastEvent.kt`.
-- **Kotlin, removed:** `profiles/ProfileActivity.kt`, and in `ui/romdetails/` the settings of a game: `RomDetailsUiMapper.kt`, `RomDetailsViewModel.kt`, `ui/RomConfigUi.kt` and five files in `model/`. `RomDetailsActivity.kt`, `ui/RomDetailsScreen.kt` and `ui/RomHeaderUi.kt` only show the achievements now. `di/MelonModule.kt` lost one provider.
-- **C/C++, JNI, Gradle, CMake, shaders and assets:** no change.
-- **Resources:** `AndroidManifest.xml`, `res/layout/library_fragment.xml` (new), `activity_rom_list.xml`, `rom_list_fragment.xml`, `fragment_no_directories.xml`, `item_rom_configurable.xml` (removed), `values/strings.xml` and its seven translations, `values/styles.xml`, `values/colors.xml`, `values-night/colors.xml`.
-- **Tests:** `tools/menu/library_test.py` (new), `tools/menu/menu_test.py`, `tools/states/resume_test.py`, `app/src/test/java/me/magnum/melonds/MenuTest.kt`.
+- **Kotlin, where the screens are:** `impl/layout/OnePanel.kt` (new, with the class `Turn`), `ThorPanels.kt`, `ThorSettings.kt`, `ui/emulator/RuntimeLayoutView.kt`, `EmulatorActivity.kt` (`arrange`, `firstScreen`, `followProfile`, `shrinkPicture`), `EmulatorViewModel.kt` (`widescreenStatus`).
+- **Kotlin, the picture:** `ui/emulator/DSRenderer.kt`, `common/opengl/Shader.kt`, `ShaderProgramSource.kt` (the vertex shader for the camera of Prism Horizon).
+- **Kotlin, touch, sticks and cross:** `ui/emulator/input/TouchscreenInputHandler.kt`, `PenTools.kt`, `MelonTouchHandler.kt`.
+- **Kotlin, the menu:** `ui/menu/Split.kt` (new), `TabbedMenu.kt`, `GameMenu.kt` (`screens`), `MenuControls.kt`, `ui/emulator/EmulatorMenu.kt`, `ui/romlist/LibraryMenu.kt`, `profiles/GameProfile.kt` (fields `large` and `turn`), `StickPreview.kt`.
+- **C/C++, JNI, Gradle, CMake, resources and assets:** no change.
+- **Tests and tools:** `tools/menu/one_panel_test.py` (new), `tools/start_simulator.py` (new), `tools/menu/menu_test.py`, `library_test.py`, `tools/states/resume_test.py`, `tools/widescreen/scene_test.py`, `app/src/test/java/me/magnum/melonds/OnePanelTest.kt` (new), `app/src/androidTest/java/me/magnum/melonds/PenToolsTest.kt`, `docs/profiles/schema.json`.
 
 ## 3. Build status
 
-Passing for arm64-v8a, armeabi-v7a and x86_64. APK SHA-256 `56d857ffda227073c7b73b9e536a2fbf726541f4a7bee910efe1e2aeef7652a6`, same signer as before, versionCode 40, built from 12eee9b9. The local package is `../Milestone-6-part-3/`. The files of the release were read back from the public links, and their hashes match.
+Passing for arm64-v8a, armeabi-v7a and x86_64. APK SHA-256 `ecd3da81b19344ed50a8fd054f548e965b811e7516a46c703b0f528d11f55087`, same signer as before, versionCode 40, built from 870f45bd. The local package is `../Milestone-6-part-4/`.
 
-Everything passes on this build: 63 JVM tests, 15 instrumentation tests, 92 checks of `library_test.py`, 46 of `menu_test.py`, 19 of `scene_test.py` and 70 of `resume_test.py`, the last ones both with the states in the app's own folder and beside the games. With widescreen off, all six test scenes are identical to update 3, pixel by pixel.
+Everything passes on this build: 74 JVM tests, 16 instrumentation tests, 94 checks of `one_panel_test.py`, 92 of `library_test.py`, 46 of `menu_test.py`, 19 of `scene_test.py` and 70 of `resume_test.py`, the last ones both with the states in the app's own folder and beside the games. 15 views of the test scenes are identical to part 3 with one and with two panels, pixel by pixel, except for a dot that moves.
 
-The native libraries, the shaders and the assets are byte-identical to update 3. An update over update 3 kept every name, setting, profile and state. The [test report](docs/TESTS.md#milestone-6-part-3--the-library) has the details.
+The native libraries and the assets are byte-identical to part 3. The [test report](docs/TESTS.md#milestone-6-part-4--one-panel) has the details.
 
 ## 4. Known bugs and open points
 
-- There is no report from the Thor about this build, about update 3 of Milestone 5 or about the patches of Milestone 4. Which of two weak points led to the message "could not continue" on the Thor cannot be told. A place that an older build has cut off stays damaged, so the message can come up one more time.
+- There is no report from the Thor about this build or about the patches of Milestone 4. Which of two weak points led to the message "could not continue" on the Thor cannot be told. A place that an older build has cut off stays damaged, so the message can come up one more time.
 - **One weak point in the core, never seen to fail:** the drawing thread waits for the next picture inside the emulator instance (`presentFrame` in `MelonDSAndroidJNI.cpp`), and `stopEmulation` frees that instance without waiting for the thread. It comes with upstream. In 100 stops here, 40 of them with a longer wait than normal, nothing happened, because freeing the console takes longer than the wait. A lock around both would rule it out.
-- After many games, Reset and Stop are below up to three rows of cards in the Games tab of a running game. That was the same before. They could move above the cards of the other games.
+- **One panel:** a small 3D screen in the corner has no wide sides, and the menu says so. Side by side with a turn of 90° or 270° is small on a wide panel. A device that never had a second display keeps the layout editor of melonDS and only gets the menu beside the game. The menu beside the game does not look for a cutout of the display on the side of the picture.
+- With two panels, Reset and Stop are below up to three rows of cards in the Games tab after many games. Beside the game on one panel they are right below the running game. The same order could be used for two panels.
 - `res/drawable-xhdpi/logo_splash.png` from upstream is not used any more.
 - **The numbers for trees and bushes fit only the USA version of Phantom Hourglass.** The way works for any game, but every version of a game needs its own line in `wide3d.txt`, found with a copy of that game. The European and the Japanese version are not covered.
 - In Phantom Hourglass the sides are confirmed on the Thor on land. The Temple of the Ocean King, the sea and everything later are open, also for the new limits. The sea is drawn by another part of the game (around 021014FC), and nobody has looked for its limits. For Animal Crossing the owner had a list of checks and reported no fault. No other commercial game has been run.
@@ -59,9 +59,9 @@ The native libraries, the shaders and the assets are byte-identical to update 3.
 
 ## 5. Exact next step
 
-1. The owner asked for step 6 on 2026-12-28, and it is in work: [one panel](docs/MILESTONE-6.md#one-panel). Look at the newest commits and at [PROGRESS.md](docs/PROGRESS.md) to see how far it is. Stop after it. Ask before every release. A yes counts for one build only.
-2. If the owner reports from the Thor, act on that first. For the library, start with `ui/romlist/LibraryPanels.kt` (panels, pad, which game is chosen) and `LibraryMenu.kt` (content of the tabs). For the menu in a game, start with `ui/menu/TabbedMenu.kt` and `EmulatorMenu.kt`. For the sides, start with `SideLines.cpp`. For things that the game leaves out, start with `wide3d.txt` and `Widescreen.kt`. For going on after a game was left, start with `EmulatorViewModel.kt` and `FileSystemSaveStatesRepository.kt`.
-3. Nothing after step 6 has a go-ahead.
+1. Ask the owner whether to publish this build. It needs a yes of its own, like every release. The local package has everything for it, and "Publishing a release" below says how. After that, wait for the report from the Thor. The [list of checks](docs/TESTS.md#thor-verification-10) is in the test report.
+2. If the owner reports from the Thor, act on that first. For the library, start with `ui/romlist/LibraryPanels.kt` (panels, pad, which game is chosen) and `LibraryMenu.kt` (content of the tabs). For the menu in a game, start with `ui/menu/TabbedMenu.kt` and `EmulatorMenu.kt`. For the screens on one panel, start with `impl/layout/OnePanel.kt` and `EmulatorActivity.arrange`. For the sides, start with `SideLines.cpp`. For things that the game leaves out, start with `wide3d.txt` and `Widescreen.kt`. For going on after a game was left, start with `EmulatorViewModel.kt` and `FileSystemSaveStatesRepository.kt`.
+3. Milestone 6 is complete with this step. Nothing after it has a go-ahead. The [table](docs/MILESTONE-6.md#what-the-video-shows) says what the owner's video shows and what comes next, Milestone 7: sharper textures and light.
 
 For reports on the sides of a game:
 - **Still wrong somewhere:** ask for the place, a photo and, if possible, a copy of the save file. The owner's copies of Phantom Hourglass and Animal Crossing are in `../my-games/`. They are for the simulator only and must never go into Git, a release or any service.
@@ -81,17 +81,20 @@ python -B tools/widescreen/test_widescreen.py
 python -B tools/states/test_states.py
 python -B tools/widescreen/scene_test.py emulator-5584
 python -B tools/menu/menu_test.py emulator-5584
+python -B tools/menu/one_panel_test.py emulator-5584
 python -B tools/menu/library_test.py emulator-5584
 python -B tools/states/resume_test.py emulator-5584
 python -B tools/states/resume_test.py emulator-5584 --beside
 ```
 
-The Python lines need the simulator. The last five also need the installed app and `adb shell wm size 1920x1080`, and they refuse to run on a real device. Run them one after the other, because they share the one display. `library_test.py` takes about 20 minutes. It also runs in parts, for example `cards pad`.
+The Python lines need the simulator. The last six also need the installed app and `adb shell "wm size 1920x1080; wm density 260"`, and they refuse to run on a real device. Run them one after the other, because they share the one display. `library_test.py` takes about 15 minutes. It also runs in parts, for example `cards pad`.
 
 ## Notes
 
 ### Working with the simulator
 
+- **If the simulator freezes or ends with code 5,** an overlay program such as RivaTuner Statistics Server is running on the PC and has put its DLL into it. `python -B tools/start_simulator.py` starts the simulator without such hooks. The other program can stay open.
+- The script leaves the virtual device as it is, so every start begins with an old build of the app and a second display of 800x600. Install the current APK, push the scenes and run `settings delete global overlay_display_devices` first. If many checks fail at once, see whether the right build is installed.
 - Start Twinleaf33 with `-gpu host`. With software GLES it only has ES 3.0, and OpenGL 3D and packs are off. Guest ANGLE crashes this image. The simulator has ES 3.1 and the Thor has ES 3.2.
 - A build for one ABI (`-Pandroid.injected.build.abi=x86_64`) lands in `app/build/intermediates/apk/`, not in `outputs`, and needs `adb install -t`. Never ship that APK.
 - `settings put global overlay_display_devices 800x600/180` adds a second display. Delete the setting afterwards. The app remembers its lower display by name and size, so assign a display of another size again with **Assign displays**. Use 1240x1080/320 and `wm size 1920x1080` for the panels of the Thor.

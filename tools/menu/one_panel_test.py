@@ -411,7 +411,7 @@ def speed():
 
 
 def sticks():
-    """The stylus stick, the cursor stick and the preview of the menu point to where the player sees them point."""
+    """The stylus stick and the cursor stick point to where the player sees them point."""
     for turn, name in ((1, 'to the right'), (3, 'like a book')):
         play(turn=turn, steering=1, cursor=1, press=2, radius=60)
         screen = picture().screens()[1]
