@@ -333,7 +333,7 @@ internal class LibraryMenu(
 
     private fun PageBuilder.display() {
         profileOrNote()?.let { profile ->
-            upperScreen(library.two, profile[Field.layout] == 1) {}
+            screens(library.two, profile[firstScreen(library.two)] == 1) {}
             widescreen()
         }
         if (findingGame) return

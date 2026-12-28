@@ -25,10 +25,13 @@ import android.widget.TextView
 import androidx.core.graphics.drawable.toDrawable
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.children
+import androidx.core.view.isInvisible
 import androidx.core.view.isVisible
 import androidx.core.widget.TextViewCompat
 import me.magnum.melonds.R
 import me.magnum.melonds.profiles.TwinUi
+import me.magnum.melonds.domain.model.Rect as Area
 import kotlin.math.abs
 
 /** Another panel that the menu can be on. [show] puts a view on it, and null takes that away again. */
@@ -47,6 +50,8 @@ internal class TabbedMenu(
     start: Int = 0,
     /** Takes all touches on the host. Without that the menu can only be on another panel, and the host stays usable. */
     val covers: Boolean = true,
+    /** Moves the picture of the whole host to a part of it, or back with null. */
+    private val shrinkPicture: (Area?) -> Unit = {},
     private val leave: () -> Unit,
 ) {
     private val cover = FrameLayout(activity).apply {
@@ -58,6 +63,9 @@ internal class TabbedMenu(
         if (Build.VERSION.SDK_INT >= 26) defaultFocusHighlightEnabled = false
     }
     private var panel: MenuPanel? = null
+    /** Whether the picture of the host should stay in sight, and how both share the host if there is room. */
+    private var share = false
+    private var split: Split? = null
     private var mounted = false
     private lateinit var ui: TwinUi
     private lateinit var folder: Folder
@@ -96,19 +104,45 @@ internal class TabbedMenu(
         if (covers) {
             activity.addContentView(cover, TwinUi.fill)
             cover.requestFocus()
+            cover.setOnTouchListener { _, event ->
+                when (event.actionMasked) {
+                    MotionEvent.ACTION_DOWN -> look(true)
+                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> look(false)
+                }
+                false
+            }
+            // The host can get another size, for example if it is turned.
+            cover.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+                if (mounted && panel == null && findSplit() != split) cover.post { rebuild() }
+            }
         }
     }
 
-    /** Builds the whole menu, on [other] or over the host. */
-    fun mount(other: MenuPanel?) {
+    private fun findSplit(): Split? {
+        val host = (cover.parent as? View)?.takeIf { share && panel == null } ?: return null
+        return Split.of(host.width, host.height, activity.resources.displayMetrics.density)
+    }
+
+    /** Builds the whole menu, on [other] or over the host. With [share] it leaves room for the picture of the host. */
+    fun mount(other: MenuPanel?, share: Boolean = false) {
         if (other == null && !covers) return
         val position = if (::scroll.isInitialized) scroll.scrollY else 0
         panel?.show?.invoke(null)
         panel = other
+        this.share = share
+        split = findSplit()
+        looking = false
         cover.removeAllViews()
         ui = TwinUi(other?.context ?: activity)
         val root = build(other == null)
-        if (other == null) cover.addView(root, TwinUi.fill) else other.show(root)
+        when (val split = split) {
+            null -> if (other == null) cover.addView(root, TwinUi.fill) else other.show(root)
+            else -> {
+                cover.addView(root, place(split.menu))
+                frame(split)
+            }
+        }
+        shrinkPicture(split?.picture)
         mounted = true
         show(chosen, keep = true)
         // The page is a new one, and only has a height after its first layout.
@@ -118,13 +152,53 @@ internal class TabbedMenu(
         }
     }
 
+    private fun place(area: Area) =
+        FrameLayout.LayoutParams(area.width, area.height).apply { setMargins(area.x, area.y, 0, 0) }
+
+    /** A line around the picture of the host, and what can be done with it. */
+    private fun frame(split: Split) = with(ui) {
+        val line = dp(1)
+        cover.addView(View(context).apply {
+            background = GradientDrawable().apply { setStroke(line, 0xff3a4150.toInt()) }
+            contentDescription = "Picture of the game"
+        }, place(split.picture.run { copy(x = x - line, y = y - line, width = width + 2 * line, height = height + 2 * line) }))
+        cover.addView(label("Full size: hold Y, or a finger here", 13, 0xffa7adbd.toInt()).apply {
+            gravity = Gravity.CENTER
+            setPadding(0, dp(4), 0, 0)
+            maxLines = 1
+            TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(this, 9, 13, 1, TypedValue.COMPLEX_UNIT_SP)
+        }, place(split.caption))
+    }
+
+    private var looking = false
+
+    /** The game in its full size, for as long as a finger or a key is held. */
+    private fun look(on: Boolean) {
+        val split = split
+        if (!mounted || split == null || on == looking) return
+        looking = on
+        held = 0
+        timer.removeCallbacks(again)
+        cover.children.forEach { it.isInvisible = on }
+        shrinkPicture(if (on) null else split.picture)
+    }
+
+    /** The key that is held may never be released here. */
+    fun letGo() = look(false)
+
+    fun onKeyUp(code: Int) {
+        if (code == KeyEvent.KEYCODE_BUTTON_Y) look(false)
+    }
+
     /** Builds everything again, because the bar at the top has changed. */
     fun rebuild() {
-        if (mounted) mount(panel)
+        if (mounted) mount(panel, share)
     }
 
     fun close() {
         mounted = false
+        split = null
+        shrinkPicture(null)
         timer.removeCallbacksAndMessages(null)
         panel?.show?.invoke(null)
         panel = null
@@ -132,7 +206,8 @@ internal class TabbedMenu(
     }
 
     private fun build(onHost: Boolean): View = with(ui) {
-        width = minOf(context.resources.configuration.screenWidthDp, 1040)
+        width = split?.run { (menu.width / context.resources.displayMetrics.density).toInt() }
+            ?: minOf(context.resources.configuration.screenWidthDp, 1040)
         side = FrameLayout(context)
         scroll = ScrollView(context).apply {
             setPadding(dp(10), dp(8), dp(10), dp(8))
@@ -144,7 +219,7 @@ internal class TabbedMenu(
         }
         // Inside of a view, "width" is that of the view.
         val besideWidth = minOf(300, width * 2 / 5)
-        val bodyWidth = if (width < 1040) -1 else dp(width)
+        val bodyWidth = if (split != null || width < 1040) -1 else dp(width)
         val sheet = row().apply {
             background = tile(card, line, 11)
             clipToOutline = true
@@ -182,7 +257,11 @@ internal class TabbedMenu(
             isClickable = true
             background = LayerDrawable(arrayOf(paper.toDrawable(), Glow(this@with, about.icon)))
             if (onHost) ViewCompat.getRootWindowInsets(activity.window.decorView)
-                ?.getInsets(WindowInsetsCompat.Type.displayCutout() or WindowInsetsCompat.Type.systemBars())?.let { setPadding(it.left, it.top, it.right, it.bottom) }
+                ?.getInsets(WindowInsetsCompat.Type.displayCutout() or WindowInsetsCompat.Type.systemBars())?.let {
+                    // The other sides of a menu beside the picture are not at an edge of the host.
+                    val menu = split?.menu
+                    setPadding(it.left, if (menu != null && menu.y > 0) 0 else it.top, if (menu != null && menu.y == 0) 0 else it.right, it.bottom)
+                }
             addView(body, FrameLayout.LayoutParams(bodyWidth, -1, Gravity.CENTER_HORIZONTAL))
         }
     }
@@ -338,6 +417,8 @@ internal class TabbedMenu(
     }
 
     fun onKey(code: Int, repeated: Boolean) {
+        if (code == KeyEvent.KEYCODE_BUTTON_Y && !repeated) return look(true)
+        if (looking) return
         when (code) {
             KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT ->
                 step(code, false)
@@ -367,6 +448,7 @@ internal class TabbedMenu(
     private var held = 0
 
     fun onMotion(event: MotionEvent) {
+        if (looking) return
         val stickX = event.getAxisValue(MotionEvent.AXIS_X)
         val stickY = event.getAxisValue(MotionEvent.AXIS_Y)
         val taken = page.stick?.invoke(stickX, stickY) == true

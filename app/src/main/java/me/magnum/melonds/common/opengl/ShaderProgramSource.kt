@@ -117,7 +117,8 @@ class ShaderProgramSource private constructor(val textureFiltering: TextureFilte
         // menu, cutscene and stale frames in 4:3 without CPU texture readback.
         private const val HORIZON_VERTEX = """
             uniform highp sampler2D tex;
-            uniform vec4 horizonRect;
+            // Where the upper left, the upper right and the lower left corner go.
+            uniform vec2 horizonCorners[3];
             vec3 lamp(int x) {
                 int scale = textureSize(tex, 0).x / 256;
                 return texelFetch(tex, ivec2(x, 10) * scale, 0).rgb;
@@ -126,7 +127,8 @@ class ShaderProgramSource private constructor(val textureFiltering: TextureFilte
                 if (distance(lamp(10), vec3(1,0,1)) > 0.13 ||
                     distance(lamp(16), vec3(1)) > 0.13 ||
                     distance(lamp(22), vec3(0,1,0)) > 0.13) return vPos;
-                return mix(horizonRect.xy, horizonRect.zw, vUV * vec2(1.0, 386.0/192.0));
+                vec2 at = vUV * vec2(1.0, 386.0/192.0);
+                return horizonCorners[0] + at.x * (horizonCorners[1] - horizonCorners[0]) + at.y * (horizonCorners[2] - horizonCorners[0]);
             }
         """
 

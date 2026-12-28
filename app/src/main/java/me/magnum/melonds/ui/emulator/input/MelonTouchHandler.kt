@@ -22,6 +22,20 @@ class MelonTouchHandler : IInputListener {
 
     private val held = mutableSetOf<Input>()
 
+    /** How often the pictures are turned clockwise by a quarter. */
+    var quarters = 0
+        set(value) {
+            if (field != value) releaseButtons()
+            field = value
+            pens.quarters = value
+        }
+
+    /** The cross points to what the player sees, so it turns with the pictures. */
+    private fun turned(key: Input): Input {
+        val index = CROSS.indexOf(key)
+        return if (index < 0) key else CROSS[Math.floorMod(index - quarters, CROSS.size)]
+    }
+
     fun releaseButtons() {
         held.forEach { MelonEmulator.onInputUp(it) }
         held.clear()
@@ -34,16 +48,18 @@ class MelonTouchHandler : IInputListener {
         if (key == Input.HINGE) {
             handleHingePress()
         } else {
-            if (key != Input.TOUCHSCREEN) held.add(key)
-            MelonEmulator.onInputDown(key)
+            val button = turned(key)
+            if (key != Input.TOUCHSCREEN) held.add(button)
+            MelonEmulator.onInputDown(button)
         }
     }
 
     override fun onKeyReleased(key: Input) {
         if (key == Input.TOUCHSCREEN) pens.direct(false)
-        held.remove(key)
+        val button = turned(key)
+        held.remove(button)
         if (key != Input.HINGE) {
-            MelonEmulator.onInputUp(key)
+            MelonEmulator.onInputUp(button)
         }
     }
 
@@ -58,5 +74,9 @@ class MelonTouchHandler : IInputListener {
         } else {
             MelonEmulator.onInputUp(Input.HINGE)
         }
+    }
+
+    private companion object {
+        val CROSS = listOf(Input.UP, Input.RIGHT, Input.DOWN, Input.LEFT)
     }
 }

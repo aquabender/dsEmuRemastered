@@ -51,22 +51,13 @@ object ThorPanels {
     // Only the 3D LCD has an alternate frame. Preserve the touch viewport and
     // its inverse mapping even if the physical panels are reversed or stacked.
     fun wide(area: Rect, upper: Boolean?, swapped: Boolean, trim: Int = 0, rows: Int = 9): Rect {
-        val slot = if (upper == null) {
-            val half = area.height / 2
-            area.copy(y = area.y + if (swapped) half else 0, height = half)
-        } else area
-        val reduction = when (upper) {
-            true -> trim
-            false -> -trim
-            null -> 0
-        }.coerceIn(0, 60)
-        val units = minOf(slot.width / 16, slot.height / rows).coerceAtLeast(0)
+        if (upper == null) return requireNotNull(OnePanel().wide(area, !swapped, rows))
+        val reduction = (if (upper) trim else -trim).coerceIn(0, 60)
+        val units = minOf(area.width / 16, area.height / rows).coerceAtLeast(0)
         val scale = units * (100 - reduction) / 100
         val w = 16 * scale
         val h = rows * scale
-        val y = if (upper != null) slot.y + (slot.height - h) / 2
-            else if (swapped) slot.y else slot.bottom - h
-        return Rect(slot.x + (slot.width - w) / 2, y, w, h)
+        return Rect(area.x + (area.width - w) / 2, area.y + (area.height - h) / 2, w, h)
     }
 
     /** An LCD together with the space beside it that a wide view can use. The LCD itself stays where it is. */
@@ -83,25 +74,13 @@ object ThorPanels {
     }
 
     fun viewports(area: Rect, upper: Boolean?, integer: Boolean, trim: Int = 0): Pair<Rect?, Rect?> {
+        if (upper == null) return OnePanel().places(area, integer)
         val capped = fit(area, integer)
-        val reduction = when (upper) {
-            true -> trim
-            false -> -trim
-            null -> 0
-        }.coerceIn(0, 60)
+        val reduction = (if (upper) trim else -trim).coerceIn(0, 60)
         val width = capped.width * (100 - reduction) / 100
         val full = if (reduction == 0) capped else fit(
             area.copy(x = area.x + (area.width - width) / 2, width = width), false,
         )
-        return when (upper) {
-            true -> full to null
-            false -> null to full
-            null -> {
-                val half = area.copy(height = area.height / 2)
-                val top = fit(half, integer)
-                val center = area.y + half.height
-                top.copy(y = center - top.height) to top.copy(y = center)
-            }
-        }
+        return if (upper) full to null else null to full
     }
 }

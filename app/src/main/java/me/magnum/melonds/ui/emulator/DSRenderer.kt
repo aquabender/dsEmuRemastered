@@ -9,6 +9,7 @@ import me.magnum.melonds.common.opengl.ShaderFactory
 import me.magnum.melonds.common.opengl.ShaderProgramSource
 import me.magnum.melonds.common.opengl.VideoFilterShaderProvider
 import me.magnum.melonds.impl.layout.ThorPanels
+import me.magnum.melonds.impl.layout.Turn
 import me.magnum.melonds.domain.model.Rect
 import me.magnum.melonds.domain.model.RuntimeBackground
 import me.magnum.melonds.domain.model.SCREEN_HEIGHT
@@ -42,7 +43,8 @@ class DSRenderer(private val context: Context) : EmulatorRenderer {
     /** Whether this panel shows more of the 3D world beside an LCD. */
     @Volatile var sidesVisible = false
         private set
-    private val horizonBounds = FloatArray(4)
+    /** Where the upper left, the upper right and the lower left corner of that view go. */
+    private val horizonCorners = FloatArray(6)
     private var passes = emptyList<Shader>()
     private lateinit var backgroundShader: Shader
 
@@ -66,6 +68,14 @@ class DSRenderer(private val context: Context) : EmulatorRenderer {
     private var width = 0f
     private var height = 0f
 
+    private var quarters = 0
+    private var hasCorner = false
+    /** The LCD that lies over the other one in a corner, with a thin edge. */
+    private var corner: Rect? = null
+    private val turn get() = Turn(quarters, width.toInt(), height.toInt())
+    /** Where the whole picture of the panel goes while a menu needs the rest. Null means all of the panel. */
+    @Volatile var miniature: Rect? = null
+
     private var backgroundWidth = 0
     private var backgroundHeight = 0
 
@@ -88,8 +98,14 @@ class DSRenderer(private val context: Context) : EmulatorRenderer {
         bottomOnTop: Boolean,
         horizonViewport: Rect? = null,
         tallViewport: Rect? = null,
+        /** How often the pictures are turned clockwise by a quarter. All areas are those on the panel. */
+        quarters: Int = 0,
+        /** Whether the LCD on top lies in a corner of the other one. */
+        hasCorner: Boolean = false,
     ) {
         synchronized(configurationLock) {
+            this.quarters = quarters
+            this.hasCorner = hasCorner
             this.horizonViewport = horizonViewport
             this.tallViewport = tallViewport
             this.topScreenRect = topScreenRect
@@ -105,8 +121,15 @@ class DSRenderer(private val context: Context) : EmulatorRenderer {
     /** Where the picture of the touch LCD is, with what a wide view shows beside it. */
     val touchPicture: Rect? get() = synchronized(configurationLock) {
         bottomScreenRect?.let {
-            if (sides and 4 != 0) ThorPanels.beside(it, width.toInt(), topScreenRect) else it
+            if (sides and 4 != 0) turn.onPanel(beside(turn.upright(it), topScreenRect?.let(turn::upright), bottomOnTop)) else it
         }
+    }
+
+    /** The LCD with the room that a wide view has beside it. An LCD in the corner has none, and it takes none away. */
+    private fun beside(lcd: Rect, other: Rect?, onTop: Boolean) = when {
+        !hasCorner -> ThorPanels.beside(lcd, turn.width, other)
+        onTop -> lcd
+        else -> ThorPanels.beside(lcd, turn.width, null)
     }
 
     fun setBackground(background: RuntimeBackground) {
@@ -118,13 +141,9 @@ class DSRenderer(private val context: Context) : EmulatorRenderer {
         }
     }
 
-    private fun screenXToViewportX(x: Int): Float {
-        return (x / width) * 2f - 1f
-    }
-
-    private fun screenYToViewportY(y: Int): Float {
-        return 1f - y / height * 2f
-    }
+    /** The place of an upright point on the panel, from -1 to 1. */
+    private fun viewportX(x: Int, y: Int) = turn.panelX(x.toFloat(), y.toFloat()) / width * 2f - 1f
+    private fun viewportY(x: Int, y: Int) = 1f - turn.panelY(x.toFloat(), y.toFloat()) / height * 2f
 
     override fun onSurfaceCreated() {
         screenShaders.values.forEach { it.delete() }
@@ -192,11 +211,15 @@ class DSRenderer(private val context: Context) : EmulatorRenderer {
                 else -> it
             }
         }
-        val top = topRect?.let {
-            buildScreenVertexData(it, bottomScreenRect, sides and 2 != 0, 0f, 0.5f - lineRelativeSize, topAlpha)
+        // The shader decides about the shape of the test scene, so its edge is not known here.
+        corner = (if (bottomOnTop) bottomScreenRect else topRect.takeIf { rendererConfiguration?.horizonWide != true }).takeIf { hasCorner }
+        val uprightTop = topRect?.let(turn::upright)
+        val uprightBottom = bottomScreenRect?.let(turn::upright)
+        val top = uprightTop?.let {
+            buildScreenVertexData(it, if (sides and 2 != 0) beside(it, uprightBottom, topOnTop) else it, 0f, 0.5f - lineRelativeSize, topAlpha)
         }
-        val bottom = bottomScreenRect?.let {
-            buildScreenVertexData(it, topRect, sides and 4 != 0, 0.5f + lineRelativeSize, 1f, bottomAlpha)
+        val bottom = uprightBottom?.let {
+            buildScreenVertexData(it, if (sides and 4 != 0) beside(it, uprightTop, bottomOnTop) else it, 0.5f + lineRelativeSize, 1f, bottomAlpha)
         }
         val (overScreenVertexData, underScreenVertexData) = if (bottomOnTop) bottom to top else top to bottom
 
@@ -215,29 +238,27 @@ class DSRenderer(private val context: Context) : EmulatorRenderer {
         GLES30.glBufferData(GLES30.GL_ARRAY_BUFFER, vertexBufferSize, vertexBuffer, GLES30.GL_STATIC_DRAW)
     }
 
-    /** The LCD fills its rectangle. If it has more to show, the picture goes on beside it as far as there is room. */
-    private fun buildScreenVertexData(lcd: Rect, other: Rect?, wide: Boolean, v0: Float, v1: Float, alpha: Float): FloatArray {
-        val rect = if (wide) ThorPanels.beside(lcd, width.toInt(), other) else lcd
+    /** The LCD fills its rectangle. If it has more to show, the picture goes on beside it and fills [rect]. */
+    private fun buildScreenVertexData(lcd: Rect, rect: Rect, v0: Float, v1: Float, alpha: Float): FloatArray {
         if (rect.width > lcd.width) sidesVisible = true
-        val left = screenXToViewportX(rect.x)
-        val right = screenXToViewportX(rect.x + rect.width)
-        val top = screenYToViewportY(rect.y)
-        val bottom = screenYToViewportY(rect.y + rect.height)
+        val left = rect.x
+        val right = rect.right
+        val top = rect.y
+        val bottom = rect.bottom
 
         val margin = if (sides and 1 != 0) ThorPanels.SIDE else 0
         fun column(x: Int) = (margin + (x - lcd.x) * 256f / lcd.width) / (256 + 2 * margin)
         val u0 = column(rect.x)
         val u1 = column(rect.right)
 
-        // TODO: Apply rotation, like in ExternalScreenRender. Apply to background as well. Rename this class to something more generic
         return floatArrayOf(
-            // Position    UVs               Alpha
-            left, bottom,  u0, v1,           alpha,
-            left, top,     u0, v0,           alpha,
-            right, top,    u1, v0,           alpha,
-            left, bottom,  u0, v1,           alpha,
-            right, top,    u1, v0,           alpha,
-            right, bottom, u1, v1,           alpha,
+            // Position                                              UVs      Alpha
+            viewportX(left, bottom), viewportY(left, bottom),        u0, v1,  alpha,
+            viewportX(left, top), viewportY(left, top),              u0, v0,  alpha,
+            viewportX(right, top), viewportY(right, top),            u1, v0,  alpha,
+            viewportX(left, bottom), viewportY(left, bottom),        u0, v1,  alpha,
+            viewportX(right, top), viewportY(right, top),            u1, v0,  alpha,
+            viewportX(right, bottom), viewportY(right, bottom),      u1, v1,  alpha,
         )
     }
 
@@ -247,11 +268,11 @@ class DSRenderer(private val context: Context) : EmulatorRenderer {
         val top = topScreenRect?.let { original ->
             val filter = rendererConfiguration?.videoFiltering ?: VideoFiltering.NONE
             if (rendererConfiguration?.horizonWide == true) {
-                val rect = horizonViewport ?: ThorPanels.wide(original, true, false)
-                horizonBounds[0] = screenXToViewportX(rect.x)
-                horizonBounds[1] = screenYToViewportY(rect.y)
-                horizonBounds[2] = screenXToViewportX(rect.right)
-                horizonBounds[3] = screenYToViewportY(rect.bottom)
+                val rect = turn.upright(horizonViewport ?: ThorPanels.wide(original, true, false))
+                listOf(rect.x to rect.y, rect.right to rect.y, rect.x to rect.bottom).forEachIndexed { index, (x, y) ->
+                    horizonCorners[2 * index] = viewportX(x, y)
+                    horizonCorners[2 * index + 1] = viewportY(x, y)
+                }
                 when (filter) {
                     VideoFiltering.LINEAR -> ShaderProgramSource.HorizonLinear
                     VideoFiltering.SHARP -> ShaderProgramSource.HorizonSharp
@@ -302,11 +323,16 @@ class DSRenderer(private val context: Context) : EmulatorRenderer {
             return
         }
 
+        val whole = Rect(0, 0, width.toInt(), height.toInt())
+        val space = miniature ?: whole
+        GLES30.glViewport(space.x, whole.height - space.bottom, space.width, space.height)
+
         synchronized(backgroundLock) {
             renderBackground()
         }
 
         passes.forEachIndexed { index, shader ->
+            if (index == 1) corner?.let { clearAround(it, space, whole) }
             GLES30.glDisable(GLES30.GL_DEPTH_TEST)
             GLES30.glEnable(GLES30.GL_BLEND)
             GLES30.glBlendFunc(GLES30.GL_SRC_ALPHA, GLES30.GL_ONE_MINUS_SRC_ALPHA)
@@ -325,12 +351,26 @@ class DSRenderer(private val context: Context) : EmulatorRenderer {
             GLES30.glVertexAttribPointer(shader.attribUv, 2, GLES30.GL_FLOAT, false, 5 * Float.SIZE_BYTES, 2 * Float.SIZE_BYTES)
             GLES30.glVertexAttribPointer(shader.attribAlpha, 1, GLES30.GL_FLOAT, false, 5 * Float.SIZE_BYTES, 4 * Float.SIZE_BYTES)
             GLES30.glUniform1i(shader.uniformTex, 0)
-            if (shader.uniformHorizon >= 0) GLES30.glUniform4fv(shader.uniformHorizon, 1, horizonBounds, 0)
+            if (shader.uniformHorizon >= 0) GLES30.glUniform2fv(shader.uniformHorizon, 3, horizonCorners, 0)
             GLES30.glDrawArrays(GLES30.GL_TRIANGLES, 6 * index, 6)
 
             GLES30.glBindVertexArray(0)
             GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, 0)
         }
+    }
+
+    /** The edge of a picture that lies over another one. */
+    private fun clearAround(rect: Rect, space: Rect, whole: Rect) {
+        val scale = space.width.toFloat() / whole.width
+        val edge = maxOf(1f, minOf(whole.width, whole.height) * scale / 360)
+        val left = (space.x + rect.x * scale - edge).roundToInt()
+        val right = (space.x + rect.right * scale + edge).roundToInt()
+        val top = (space.y + rect.y * scale - edge).roundToInt()
+        val bottom = (space.y + rect.bottom * scale + edge).roundToInt()
+        GLES30.glEnable(GLES30.GL_SCISSOR_TEST)
+        GLES30.glScissor(left, whole.height - bottom, right - left, bottom - top)
+        GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT)
+        GLES30.glDisable(GLES30.GL_SCISSOR_TEST)
     }
 
     private fun renderBackground() {

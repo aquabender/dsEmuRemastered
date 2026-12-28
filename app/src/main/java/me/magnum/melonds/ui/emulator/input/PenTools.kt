@@ -6,6 +6,7 @@ import android.view.MotionEvent
 import android.view.View
 import me.magnum.melonds.domain.model.Point
 import me.magnum.melonds.domain.model.Rect
+import me.magnum.melonds.impl.layout.Turn
 import me.magnum.melonds.profiles.Field
 import me.magnum.melonds.profiles.GameProfile
 import me.magnum.melonds.profiles.Steering
@@ -28,6 +29,12 @@ class PenTools(private val send: (Point?) -> Unit) {
         KeyEvent.KEYCODE_BUTTON_R1, KeyEvent.KEYCODE_BUTTON_L1)
     var redraw: () -> Unit = {}
     var swapped = false
+        set(value) {
+            if (field != value) cancel()
+            field = value
+        }
+    /** How often the pictures are turned clockwise by a quarter. The sticks point to what the player sees. */
+    var quarters = 0
         set(value) {
             if (field != value) cancel()
             field = value
@@ -121,15 +128,17 @@ class PenTools(private val send: (Point?) -> Unit) {
         trigger(MotionEvent.AXIS_LTRIGGER, MotionEvent.AXIS_BRAKE, KeyEvent.KEYCODE_BUTTON_L2)
         trigger(MotionEvent.AXIS_RTRIGGER, MotionEvent.AXIS_GAS, KeyEvent.KEYCODE_BUTTON_R2)
         if (finger || heldPad) return
-        if (!pressed) steering.move(event.getAxisValue(MotionEvent.AXIS_X), event.getAxisValue(MotionEvent.AXIS_Y))
+        val sx = event.getAxisValue(MotionEvent.AXIS_X)
+        val sy = event.getAxisValue(MotionEvent.AXIS_Y)
+        if (!pressed) steering.move(Turn.uprightX(quarters, sx, sy), Turn.uprightY(quarters, sx, sy))
         if (!cursorEnabled) return
         val standard = event.device?.getMotionRange(MotionEvent.AXIS_Z) != null
         val vx = event.getAxisValue(if (standard) MotionEvent.AXIS_Z else MotionEvent.AXIS_RX)
         val vy = event.getAxisValue(if (standard) MotionEvent.AXIS_RZ else MotionEvent.AXIS_RY)
         val length = hypot(vx, vy)
         val gain = if (length.isFinite() && length > .12f) ((length - .12f) / .88f).coerceAtMost(1f) / length else 0f
-        dx = if (gain == 0f) 0f else vx * gain
-        dy = if (gain == 0f) 0f else vy * gain
+        dx = if (gain == 0f) 0f else Turn.uprightX(quarters, vx, vy) * gain
+        dy = if (gain == 0f) 0f else Turn.uprightY(quarters, vx, vy) * gain
         if (lastTick == 0L) lastTick = SystemClock.uptimeMillis()
         redraw()
     }
@@ -153,7 +162,8 @@ class PenTools(private val send: (Point?) -> Unit) {
         if (!padVisible) return false
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN, MotionEvent.ACTION_MOVE -> {
-                val point = pad.sample(Rect(0, 0, view.width, view.height), event.x, event.y,
+                val turn = Turn(quarters, view.width, view.height)
+                val point = pad.sample(Rect(0, 0, turn.width, turn.height), turn.uprightX(event.x, event.y), turn.uprightY(event.x, event.y),
                     event.actionMasked == MotionEvent.ACTION_DOWN) ?: return false
                 padPoint = point
                 send(point)

@@ -41,7 +41,8 @@ internal class EmulatorMenu(private val activity: EmulatorActivity) : GameMenu(a
         rom?.let { MenuPage("Packs", R.drawable.menu_packs) { packs() } },
         MenuPage("System", R.drawable.menu_system) { system("press Reset in the Games tab") },
     )
-    override val menu = TabbedMenu(activity, pages, ::header, "L1  R1   Change tab       A   Choose       B   Resume") {
+    override val menu = TabbedMenu(activity, pages, ::header, "L1  R1   Change tab       A   Choose       B   Resume",
+        shrinkPicture = activity::shrinkPicture) {
         activity.closeMenu(model::resumeEmulator)
     }
 
@@ -137,7 +138,7 @@ internal class EmulatorMenu(private val activity: EmulatorActivity) : GameMenu(a
 
     private fun PageBuilder.display() {
         val two = activity.hasPeer
-        upperScreen(two, activity.screensSwapped) { if (activity.screensSwapped != it) activity.swapScreen() }
+        screens(two, activity.screensSwapped) { if (activity.screensSwapped != it) activity.swapScreen() }
         if (rom != null) widescreen()
         wholePixels()
         if (!activity.canUseTwoPanels) return

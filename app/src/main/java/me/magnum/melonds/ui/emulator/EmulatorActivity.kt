@@ -69,6 +69,7 @@ import me.magnum.melonds.extensions.insetsControllerCompat
 import me.magnum.melonds.extensions.setLayoutOrientation
 import me.magnum.melonds.impl.emulator.LifecycleOwnerProvider
 import me.magnum.melonds.impl.layout.DeviceLayoutDisplayMapper
+import me.magnum.melonds.impl.layout.OnePanel
 import me.magnum.melonds.impl.layout.SecondaryDisplaySelector
 import me.magnum.melonds.impl.layout.ThorSettings
 import me.magnum.melonds.impl.layout.panel
@@ -657,9 +658,7 @@ class EmulatorActivity : AppCompatActivity() {
 
     internal fun applyProfile() {
         releaseStylus()
-        if (!restoreSwap && binding.viewLayoutControls.areScreensSwapped() != (profile()?.get(Field.layout) == 1)) {
-            swapScreen()
-        }
+        if (restoreSwap) followed = firstScreen else followProfile()
         restoreSwap = false
         applyControls()
         applyGraphics()
@@ -672,10 +671,33 @@ class EmulatorActivity : AppCompatActivity() {
         melonTouchHandler.pens.profile = profile()
     }
 
-    internal fun applyGraphics(original: Boolean = false) =
-        viewModel.setGraphics(GraphicsChoice.from(profile(), supportsScaled3D(), game?.widescreen).copy(original = original))
+    internal fun applyGraphics(original: Boolean = false) {
+        val choice = GraphicsChoice.from(profile(), supportsScaled3D(), game?.widescreen)
+        viewModel.setGraphics(choice.copy(original = original))
+        arrange(choice)
+    }
 
     internal val panels by lazy { ThorSettings(this) }
+    private val hasLargeScreen get() = panels.enabled && !hasPeer && panels.one.kind == OnePanel.Kind.LARGE
+    /** What the profile of a game says about the order of its screens. One large screen has a choice of its own. */
+    internal val firstScreen get() = if (hasLargeScreen) Field.large else Field.layout
+    private var followed: Field? = null
+
+    private fun followProfile() {
+        followed = firstScreen
+        if (screensSwapped != (profile()?.get(firstScreen) == 1)) swapScreen()
+    }
+
+    /** Puts the pictures where the settings for all games and the profile of this one want them. */
+    internal fun arrange(choice: GraphicsChoice = GraphicsChoice.from(profile(), supportsScaled3D(), game?.widescreen)) {
+        val quarters = if (hasPeer || !panels.enabled) 0 else profile()?.get(Field.turn) ?: 0
+        binding.viewLayoutControls.configurePanels(panels, hostUpper, quarters,
+            wide = choice.wide || choice.wideView != null, sides = choice.wideWorld)
+        hostUpper?.let { presentation?.layoutView?.configurePanels(panels, !it) }
+        melonTouchHandler.quarters = quarters
+        if (followed != null && followed != firstScreen) followProfile()
+    }
+
     private var identification: ThorIdentification? = null
     private var started = false
     private var hostUpper: Boolean? = null
@@ -719,8 +741,7 @@ class EmulatorActivity : AppCompatActivity() {
         if (panels.enabled && (force || !panelsConfigured || previous !== presentation || previousRole != hostUpper)) {
             panelsConfigured = true
             releaseStylus()
-            binding.viewLayoutControls.configurePanels(panels, hostUpper)
-            presentation?.layoutView?.configurePanels(panels, !route.hostUpper)
+            arrange()
             mainScreenRenderer.setBackground(RuntimeBackground.None)
             presentation?.updateBackground(RuntimeBackground.None)
         }
@@ -738,7 +759,7 @@ class EmulatorActivity : AppCompatActivity() {
         if (identification != null || !started) return
         detachPeer()
         hostUpper = null
-        binding.viewLayoutControls.configurePanels(panels, null)
+        arrange()
         activeOverlays.addActiveOverlay(EmulatorOverlay.PANEL_SETTINGS)
         viewModel.pauseEmulator(false)
         identification = ThorIdentification(this, panels) {
@@ -838,7 +859,7 @@ class EmulatorActivity : AppCompatActivity() {
                     releaseStylus()
                     hostUpper = null
                     mountMenu()
-                    binding.viewLayoutControls.configurePanels(panels, null)
+                    arrange()
                     handler.postDelayed({ updateDisplays(force = true) }, 300L)
                 }
             }
@@ -894,6 +915,7 @@ class EmulatorActivity : AppCompatActivity() {
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
         if (!hasFocus && ::binding.isInitialized) releaseStylus()
+        if (!hasFocus) menu?.letGo()
         setupFullscreen()
     }
 
@@ -998,6 +1020,8 @@ class EmulatorActivity : AppCompatActivity() {
             bottomView?.onTop ?: false,
             binding.viewLayoutControls.wideViewport(9),
             binding.viewLayoutControls.wideViewport(10),
+            binding.viewLayoutControls.quarters,
+            binding.viewLayoutControls.hasCorner,
         )
     }
 
@@ -1025,7 +1049,14 @@ class EmulatorActivity : AppCompatActivity() {
     internal fun mountMenu() {
         val menu = menu ?: return
         presentation?.setPauseOverlayVisibility(true, dim = false)
-        menu.mount(presentation?.takeIf { hostUpper == true }?.let { MenuPanel(it.context, it::setMenu) })
+        menu.mount(presentation?.takeIf { hostUpper == true }?.let { MenuPanel(it.context, it::setMenu) }, share = !hasPeer)
+    }
+
+    /** The picture of the whole panel goes to [place] while the menu needs the rest. Null brings it back. */
+    internal fun shrinkPicture(place: Rect?) {
+        mainScreenRenderer.miniature = place
+        // The cursor and the buttons on the screen are drawn for the full size.
+        binding.viewLayoutControls.alpha = if (place == null) 1f else 0f
     }
 
     private fun showMenu() {
@@ -1049,7 +1080,8 @@ class EmulatorActivity : AppCompatActivity() {
     internal val screensSwapped get() = binding.viewLayoutControls.areScreensSwapped()
 
     internal fun widescreenStatus() =
-        viewModel.widescreenStatus(mainScreenRenderer.sidesVisible || presentation?.sidesVisible == true, hasPeer)
+        viewModel.widescreenStatus(mainScreenRenderer.sidesVisible || presentation?.sidesVisible == true,
+            if (hasPeer) "upper" else if (hasLargeScreen) "large" else null)
 
     internal fun graphicsSummary(): String {
         val current = viewModel.runtimeRendererConfiguration.value ?: return "Waiting for the renderer"
@@ -1076,7 +1108,10 @@ class EmulatorActivity : AppCompatActivity() {
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         val code = event.keyCode
         val down = event.action == KeyEvent.ACTION_DOWN
-        if (event.action == KeyEvent.ACTION_UP && menuKeys.remove(code)) return true
+        if (event.action == KeyEvent.ACTION_UP && menuKeys.remove(code)) {
+            menu?.onKeyUp(code)
+            return true
+        }
         if (down && event.repeatCount == 0) menuKeys.remove(code)
         menu?.let { menu ->
             if (code == KeyEvent.KEYCODE_VOLUME_UP || code == KeyEvent.KEYCODE_VOLUME_DOWN ||

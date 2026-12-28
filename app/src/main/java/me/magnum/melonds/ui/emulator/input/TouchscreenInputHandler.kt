@@ -6,8 +6,14 @@ import android.view.View
 import me.magnum.melonds.MelonEmulator
 import me.magnum.melonds.domain.model.Input
 import me.magnum.melonds.domain.model.Rect
+import me.magnum.melonds.impl.layout.Turn
 
-class TouchscreenInputHandler(listener: IInputListener, private val average: Boolean) : BaseInputHandler(listener) {
+class TouchscreenInputHandler(
+    listener: IInputListener,
+    private val average: Boolean,
+    /** How often the picture is turned clockwise by a quarter. */
+    private val quarters: Int = 0,
+) : BaseInputHandler(listener) {
     private val stylus = Stylus {
         inputListener.onKeyReleased(Input.TOUCHSCREEN)
         MelonEmulator.onScreenRelease()
@@ -32,7 +38,9 @@ class TouchscreenInputHandler(listener: IInputListener, private val average: Boo
         }
         val down = action == MotionEvent.ACTION_DOWN
         val skip = if (action == MotionEvent.ACTION_POINTER_UP) event.actionIndex else -1
-        val viewport = Rect(0, 0, v.width, v.height)
+        val turn = Turn(quarters, v.width, v.height)
+        val viewport = Rect(0, 0, turn.width, turn.height)
+        val picture = turn.upright(start)
         // Android already transforms events to this LCD view's local coordinates.
         for (history in 0..event.historySize) {
             var x = 0f
@@ -45,7 +53,9 @@ class TouchscreenInputHandler(listener: IInputListener, private val average: Boo
                 count++
                 if (!average) break
             }
-            val point = stylus.sample(viewport, x / count, y / count, down && history == 0, start) ?: return false
+            x /= count
+            y /= count
+            val point = stylus.sample(viewport, turn.uprightX(x, y), turn.uprightY(x, y), down && history == 0, picture) ?: return false
             if (down && history == 0) inputListener.onKeyPress(Input.TOUCHSCREEN)
             inputListener.onTouch(point)
         }

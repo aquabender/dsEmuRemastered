@@ -18,6 +18,19 @@ class ThorSettings(context: Context) {
     val average get() = prefs.getBoolean("average", true)
     val single get() = prefs.getBoolean("single", false)
 
+    /** How both screens share one panel, for all games. */
+    var one: OnePanel
+        get() = OnePanel(
+            OnePanel.Kind.entries.getOrElse(prefs.getInt("oneKind", -1)) { OnePanel.Kind.STACKED },
+            prefs.getInt("oneGap", 0).coerceIn(0, 192), prefs.getInt("oneSmall", 2).coerceIn(0, 3), prefs.getInt("oneCorner", 1).coerceIn(0, 3),
+        )
+        set(value) = prefs.edit {
+            putInt("oneKind", value.kind.ordinal)
+            putInt("oneGap", value.gap)
+            putInt("oneSmall", value.small)
+            putInt("oneCorner", value.corner)
+        }
+
     fun enable() = prefs.edit { putBoolean("enabled", true) }
     fun toggleInteger() = prefs.edit { putBoolean("integer", !integer) }
     fun toggleAverage() = prefs.edit { putBoolean("average", !average) }

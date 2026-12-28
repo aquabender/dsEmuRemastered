@@ -11,8 +11,10 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import me.magnum.melonds.domain.model.Rect
 import me.magnum.melonds.domain.model.layout.PositionedLayoutComponent
+import me.magnum.melonds.impl.layout.OnePanel
 import me.magnum.melonds.impl.layout.ThorPanels
 import me.magnum.melonds.impl.layout.ThorSettings
+import me.magnum.melonds.impl.layout.Turn
 import androidx.core.view.isGone
 import androidx.core.view.isVisible
 import dagger.hilt.android.AndroidEntryPoint
@@ -83,7 +85,7 @@ class RuntimeLayoutView(context: Context, attrs: AttributeSet? = null) : LayoutV
 
     fun instantiateLayout(runtimeLayout: RuntimeInputLayoutConfiguration, layoutTarget: LayoutTarget) {
         currentRuntimeLayout = runtimeLayout
-        if (thorPreset) {
+        if (arrangement != null) {
             rebuildPanels()
             return
         }
@@ -93,10 +95,24 @@ class RuntimeLayoutView(context: Context, attrs: AttributeSet? = null) : LayoutV
         setLayoutComponentToggleState(LayoutComponent.BUTTON_TOGGLE_SOFT_INPUT, isSoftInputVisible)
     }
 
-    private var thorPreset = false
-    private var upperPanel: Boolean? = null
-    private var integerScaling = false
-    private var widthTrim = 0
+    /** What decides where the LCDs are. Without it, the layout editor does. */
+    private data class Arrangement(
+        /** Whether this is the upper or the lower panel. Null means both LCDs on one usable panel. */
+        val upper: Boolean?,
+        val integer: Boolean,
+        val trim: Int,
+        val average: Boolean,
+        val one: OnePanel,
+        val quarters: Int,
+        val wide: Boolean,
+        val sides: Boolean,
+    )
+
+    private var arrangement: Arrangement? = null
+    /** How often the pictures are turned clockwise by a quarter. */
+    val quarters get() = arrangement?.quarters ?: 0
+    /** Whether one LCD is large and the other one lies over it, in a corner. */
+    val hasCorner get() = arrangement?.run { upper == null && one.kind == OnePanel.Kind.LARGE } == true
     private val guide = Paint(Paint.ANTI_ALIAS_FLAG)
     private val pens get() = (systemInputHandler as? MelonTouchHandler)?.pens
     var calibrating = false
@@ -107,16 +123,18 @@ class RuntimeLayoutView(context: Context, attrs: AttributeSet? = null) : LayoutV
         val tools = pens ?: return
         val touch = if (areScreensSwapped) LayoutComponent.TOP_SCREEN else LayoutComponent.BOTTOM_SCREEN
         for (component in listOf(LayoutComponent.TOP_SCREEN, LayoutComponent.BOTTOM_SCREEN)) {
-            val rect = getLayoutComponentView(component)?.getRect() ?: continue
+            val turn = Turn(quarters, width, height)
+            val rect = getLayoutComponentView(component)?.getRect()?.let(turn::upright) ?: continue
             if (rect.width <= 0) continue
             canvas.save()
-            canvas.translate(rect.x.toFloat(), rect.y.toFloat())
+            rect.run { x.toFloat() to y.toFloat() }.let { (left, top) -> canvas.translate(turn.panelX(left, top), turn.panelY(left, top)) }
+            canvas.rotate(quarters * 90f)
             canvas.scale(rect.width / 256f, rect.height / 192f)
             guide.style = Paint.Style.STROKE
             guide.strokeWidth = 2f
             guide.color = 0xff52edcb.toInt()
             if (calibrating) {
-                val y = if (upperPanel == true) 182f else 10f
+                val y = if (arrangement?.upper == true) 182f else 10f
                 canvas.drawLine(0f, y, 256f, y, guide)
                 for (i in 0..16) {
                     val h = if (i % 4 == 0) 9f else 4f
@@ -144,13 +162,15 @@ class RuntimeLayoutView(context: Context, attrs: AttributeSet? = null) : LayoutV
     private var lastArea: Rect? = null
     var onScreensLaidOut: (() -> Unit)? = null
 
-    // Null means both LCDs on one usable panel. Swap is entirely independent.
-    fun configurePanels(settings: ThorSettings, upper: Boolean?) {
+    /**
+     * With [upper] null, both LCDs share this panel. Swap is entirely independent. The rest only counts for one panel:
+     * [quarters] turns the pictures, [wide] says that a widescreen view is on, and [sides] that it needs room beside any LCD.
+     */
+    fun configurePanels(settings: ThorSettings, upper: Boolean?, quarters: Int = 0, wide: Boolean = false, sides: Boolean = false) {
         if (!settings.enabled) return
-        thorPreset = true
-        integerScaling = settings.integer
-        widthTrim = settings.widthTrim
-        upperPanel = upper
+        val next = Arrangement(upper, settings.integer, settings.widthTrim, settings.average, settings.one, quarters, wide, sides)
+        if (next == arrangement) return
+        arrangement = next
         rebuildPanels()
     }
 
@@ -163,23 +183,33 @@ class RuntimeLayoutView(context: Context, attrs: AttributeSet? = null) : LayoutV
     }
 
     /** Where a picture of 16 to [rows] from the upper LCD goes. */
-    fun wideViewport(rows: Int): Rect? = if (thorPreset) {
-        ThorPanels.wide(contentArea(), upperPanel, areScreensSwapped, widthTrim, rows)
-    } else null
+    fun wideViewport(rows: Int): Rect? = arrangement?.run {
+        if (upper != null) return ThorPanels.wide(contentArea(), upper, areScreensSwapped, trim, rows)
+        val turn = Turn(quarters, width, height)
+        one.wide(turn.upright(contentArea()), !areScreensSwapped, rows, integer)?.let(turn::onPanel)
+    }
 
-    private fun rebuildPanels(area: Rect = contentArea()) {
+    private fun rebuildPanels(w: Int = width, h: Int = height) {
         releaseStylus()
         destroyLayout()
         if (currentRuntimeLayout == null) return
+        val now = arrangement ?: return
+        val area = contentArea(w, h)
         lastArea = area
-        val (upper, lower) = ThorPanels.viewports(area, upperPanel, integerScaling, widthTrim)
-        fun add(rect: Rect?, component: LayoutComponent) {
+        val turn = Turn(now.quarters, w, h)
+        val (first, second) = now.run {
+            if (upper != null) ThorPanels.viewports(area, upper, integer, trim)
+            else one.places(turn.upright(area), integer, wide, sides).run { turn.onPanel(this.first) to this.second?.let(turn::onPanel) }
+        }
+        fun add(rect: Rect?, component: LayoutComponent, onTop: Boolean = false) {
             if (rect != null && rect.width > 0 && rect.height > 0) {
-                views[component] = addPositionedLayoutComponent(PositionedLayoutComponent(rect, component))
+                views[component] = addPositionedLayoutComponent(PositionedLayoutComponent(rect, component, onTop = onTop))
             }
         }
-        add(upper, LayoutComponent.TOP_SCREEN)
-        add(lower, LayoutComponent.BOTTOM_SCREEN)
+        // Each new screen goes below the others.
+        if (hasCorner) add(second, LayoutComponent.BOTTOM_SCREEN, onTop = true)
+        add(first, LayoutComponent.TOP_SCREEN)
+        if (!hasCorner) add(second, LayoutComponent.BOTTOM_SCREEN)
         isVisible = true
         updateScreenInputs()
     }
@@ -187,9 +217,10 @@ class RuntimeLayoutView(context: Context, attrs: AttributeSet? = null) : LayoutV
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         // Both roots are MATCH_PARENT. Build LCD children before FrameLayout measures them.
         // Adding them in onSizeChanged leaves an initially empty Presentation at zero size.
-        if (thorPreset && currentRuntimeLayout != null) {
-            val area = contentArea(MeasureSpec.getSize(widthMeasureSpec), MeasureSpec.getSize(heightMeasureSpec))
-            if (area != lastArea) rebuildPanels(area)
+        if (arrangement != null && currentRuntimeLayout != null) {
+            val w = MeasureSpec.getSize(widthMeasureSpec)
+            val h = MeasureSpec.getSize(heightMeasureSpec)
+            if (contentArea(w, h) != lastArea) rebuildPanels(w, h)
         }
         super.onMeasure(widthMeasureSpec, heightMeasureSpec)
     }
@@ -257,7 +288,7 @@ class RuntimeLayoutView(context: Context, attrs: AttributeSet? = null) : LayoutV
         val picture = touchPicture?.invoke()
         if (lcd == null || handler == null || picture == null) return super.onTouchEvent(event)
         val rect = lcd.getRect()
-        if (picture.width <= rect.width && event.actionMasked == MotionEvent.ACTION_DOWN) return super.onTouchEvent(event)
+        if (rect.contains(picture) && event.actionMasked == MotionEvent.ACTION_DOWN) return super.onTouchEvent(event)
         val local = MotionEvent.obtain(event)
         local.offsetLocation(-rect.x.toFloat(), -rect.y.toFloat())
         val used = handler.touch(lcd.view, local, picture.copy(x = picture.x - rect.x, y = picture.y - rect.y))
@@ -284,7 +315,7 @@ class RuntimeLayoutView(context: Context, attrs: AttributeSet? = null) : LayoutV
         }
         systemInputHandler?.let {
             val settings = ThorSettings(context)
-            touchscreen = TouchscreenInputHandler(it, settings.average)
+            touchscreen = TouchscreenInputHandler(it, settings.average, quarters)
             getLayoutComponentView(touchScreenComponent)?.view?.setOnTouchListener(touchscreen)
         }
         getLayoutComponentView(nonTouchScreenComponent)?.view?.setOnTouchListener { view, event ->

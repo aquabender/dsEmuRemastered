@@ -30,6 +30,7 @@ import me.magnum.melonds.R
 import me.magnum.melonds.domain.model.CheatFolder
 import me.magnum.melonds.domain.model.SaveStateSlot
 import me.magnum.melonds.domain.model.rom.Rom
+import me.magnum.melonds.impl.layout.OnePanel
 import me.magnum.melonds.impl.layout.ThorSettings
 import me.magnum.melonds.packs.PackManifest
 import me.magnum.melonds.packs.PackRef
@@ -80,9 +81,11 @@ internal abstract class GameMenu(
     protected open fun applyCheats() {}
     protected abstract fun applyLook()
 
-    fun mount(other: MenuPanel?) = menu.mount(other)
+    fun mount(other: MenuPanel?, share: Boolean = false) = menu.mount(other, share)
     fun refresh() = menu.refresh()
     fun onKey(code: Int, repeated: Boolean) = menu.onKey(code, repeated)
+    fun onKeyUp(code: Int) = menu.onKeyUp(code)
+    fun letGo() = menu.letGo()
     fun onMotion(event: MotionEvent) = menu.onMotion(event)
 
     fun close() {
@@ -265,13 +268,48 @@ internal abstract class GameMenu(
 
     // Display
 
-    /** [two] tells if the game has a panel for each screen. */
-    protected fun PageBuilder.upperScreen(two: Boolean, touch: Boolean, pick: (Boolean) -> Unit) =
-        choice("Upper screen", if (two) "The picture on the upper panel. R3 swaps it for a moment" else
-            "The picture on top. R3 swaps it for a moment", listOf("Top screen", "Touch screen"), if (touch) 1 else 0) { value ->
-            profile()?.let { store(it.with(Field.layout, value)) {} }
+    /** The part of a profile that says which screen comes first. [two] tells if the game has a panel for each. */
+    protected fun firstScreen(two: Boolean) =
+        if (panels.enabled && !two && panels.one.kind == OnePanel.Kind.LARGE) Field.large else Field.layout
+
+    /** Where the screens are. [touch] tells if the touch screen comes first now, and [pick] changes that in a running game. */
+    protected fun PageBuilder.screens(two: Boolean, touch: Boolean, pick: (Boolean) -> Unit) {
+        fun first(title: String, place: String) = choice(title, "$place. R3 swaps it for a moment", listOf("Top screen", "Touch screen"),
+            if (touch) 1 else 0) { value ->
+            profile()?.let { store(it.with(firstScreen(two), value)) {} }
             pick(value == 1)
         }
+        if (two) return first("Upper screen", "The picture on the upper panel")
+        if (!panels.enabled) return first("Upper screen", "The picture on top")
+        val one = panels.one
+        fun use(next: OnePanel) {
+            panels.one = next
+            applyPanels()
+        }
+        choice("Screens", "How both share this panel. For all games", listOf("One large", "Stacked", "Side by side"), one.kind.ordinal) {
+            use(one.copy(kind = OnePanel.Kind.entries[it]))
+        }
+        when (one.kind) {
+            OnePanel.Kind.LARGE -> {
+                first("Large screen", "The other one is small")
+                choice("Small screen", "It lies over a corner of the panel", listOf("Off", "S", "M", "L"), one.small) { use(one.copy(small = it)) }
+                if (one.small > 0) choice("Corner", null, listOf("↖", "↗", "↙", "↘"), one.corner) { use(one.copy(corner = it)) }
+            }
+            OnePanel.Kind.STACKED -> first("Upper screen", "The picture on top")
+            OnePanel.Kind.BESIDE -> first("Left screen", "The picture on the left")
+        }
+        if (one.kind != OnePanel.Kind.LARGE) {
+            val gaps = listOf(0, 8, 16, 32, 64, 96)
+            choice("Gap", "Between the screens, in DS pixels. A DS has about 90", gaps.map { "$it" }, gaps.indexOf(one.gap)) {
+                use(one.copy(gap = gaps[it]))
+            }
+        }
+        profile()?.let { profile ->
+            choice("Turn", "Clockwise. For games that are held like a book", Field.turn.labels.asList(), profile[Field.turn]) {
+                store(profile.with(Field.turn, it), ::applyPanels)
+            }
+        }
+    }
 
     protected fun PageBuilder.wholePixels() {
         if (panels.enabled) toggle("Whole pixels", "All DS pixels get the same size. The border gets wider", panels.integer) {
@@ -378,6 +416,7 @@ internal abstract class GameMenu(
         }
         if (panels.enabled) toggle("Average fingers", "Two fingers put the stylus between them", panels.average) {
             panels.toggleAverage()
+            applyPanels()
         }
         action("Buttons", "What each button of the pad does. For all games", settingsScreen(SettingsActivity.INPUT))
     }
