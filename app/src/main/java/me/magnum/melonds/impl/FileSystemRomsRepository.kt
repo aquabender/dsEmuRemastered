@@ -2,7 +2,10 @@ package me.magnum.melonds.impl
 
 import android.content.Context
 import android.net.Uri
+import android.util.AtomicFile
 import android.util.Log
+import androidx.core.util.readText
+import androidx.core.util.writeText
 import androidx.documentfile.provider.DocumentFile
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
@@ -28,8 +31,6 @@ import me.magnum.melonds.impl.dtos.rom.RomDto
 import me.magnum.melonds.utils.FileUtils
 import me.magnum.melonds.utils.SubjectSharedFlow
 import java.io.File
-import java.io.FileReader
-import java.io.OutputStreamWriter
 import java.lang.reflect.Type
 import java.util.Date
 import java.util.concurrent.atomic.AtomicBoolean
@@ -54,6 +55,8 @@ class FileSystemRomsRepository(
     private val scanningStatusSubject = MutableStateFlow(RomScanningStatus.NOT_SCANNING)
     private val roms: ArrayList<Rom> = ArrayList()
     private var areRomsLoaded = AtomicBoolean(false)
+    /** Android can end the app at any time. The old content stays until the new one is complete. */
+    private val romDataFile = AtomicFile(File(context.filesDir, ROM_DATA_FILE))
 
     init {
         coroutineScope.launch {
@@ -190,10 +193,7 @@ class FileSystemRomsRepository(
             roms.clear()
         }
 
-        val cacheFile = File(context.filesDir, ROM_DATA_FILE)
-        if (cacheFile.isFile) {
-            cacheFile.delete()
-        }
+        romDataFile.delete()
     }
 
     private fun addRom(rom: Rom) {
@@ -231,7 +231,8 @@ class FileSystemRomsRepository(
     }
 
     private fun onRomsChanged() {
-        romsChannel.tryEmit(roms)
+        // A copy, because a scan can go on while others read the list.
+        romsChannel.tryEmit(roms.toList())
     }
 
     private suspend fun loadCachedRoms() {
@@ -274,30 +275,19 @@ class FileSystemRomsRepository(
     }
 
     private fun getCachedRoms(): List<Rom> {
-        val cacheFile = File(context.filesDir, ROM_DATA_FILE)
-        if (!cacheFile.isFile) {
-            return emptyList()
-        }
-
         return runCatching {
-            gson.fromJson<List<RomDto>>(FileReader(cacheFile), romListType).map {
+            gson.fromJson<List<RomDto>>(romDataFile.readText(), romListType).map {
                 it.toModel()
             }
         }.getOrElse { emptyList() }
     }
 
     private fun saveRomData(romData: List<Rom>) {
-        val cacheFile = File(context.filesDir, ROM_DATA_FILE)
-
         try {
             val romDtos = romData.map {
                 RomDto.fromModel(it)
             }
-            val romsJson = gson.toJson(romDtos)
-
-            OutputStreamWriter(cacheFile.outputStream()).use {
-                it.write(romsJson)
-            }
+            romDataFile.writeText(gson.toJson(romDtos))
         } catch (e: Exception) {
             Log.e(TAG, "Failed to save ROM data", e)
         }
