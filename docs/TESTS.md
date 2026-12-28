@@ -858,6 +858,8 @@ App code [12eee9b9](https://github.com/aquabender/dsEmuRemastered/commit/12eee9b
 | Update over the published build, after filling it with a name, a microphone and a GBA slot choice, an order, a volume, a profile, a state and a place | Everything is still there, and all 32 files are unchanged. The game goes on with the same picture |
 | Phantom Hourglass and Animal Crossing, from the owner's own copies | The cards and tabs show the right name, maker, size and version |
 
+The last two rows were tried on the final build, and the others on earlier builds of this step.
+
 ### Faults that this work showed
 
 These were in the new code only and never in a release. All are fixed:
