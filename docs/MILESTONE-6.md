@@ -1,20 +1,20 @@
 # Milestone 6 · One menu for everything
 
-**Status: steps 1 to 3 are done and published as a [pre-release](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m6-part-1-debug), and the owner confirmed them on their Thor. Step 4 is done and published as [part 2](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m6-part-2-debug). The owner confirmed it on their Thor, except for one start that could not go on. The fix is published with [update 3 of Milestone 5](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m5-update-3-debug). It is tested in the simulator only, and there is no report from a Thor yet. Steps 5 and 6 are open.** On 2026-12-26 the owner asked for the look and the features of [this video](https://www.youtube.com/watch?v=MwtOv53ZTH8), which introduces another DS emulator. It is the guide for this milestone and the ones after it.
+**Status: steps 1 to 3 are done and published as a [pre-release](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m6-part-1-debug), and the owner confirmed them on their Thor. Step 4 is done and published as [part 2](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m6-part-2-debug). The owner confirmed it on their Thor, except for one start that could not go on. The fix is published with [update 3 of Milestone 5](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m5-update-3-debug). It is tested in the simulator only, and there is no report from a Thor yet. Step 5, the library, is done and tested in the simulator only. It is not published yet. Step 6 is open.** On 2026-12-26 the owner asked for the look and the features of [this video](https://www.youtube.com/watch?v=MwtOv53ZTH8), which introduces another DS emulator. It is the guide for this milestone and the ones after it.
 
 ## What the video shows
 
-| In the video | Twinleaf DS today | Plan |
+| In the video | Twinleaf DS | Plan |
 | --- | --- | --- |
-| One menu with tabs for games, states, clips, display, graphics, sound, controls, cheats, packs, assets and system | The same settings are spread over a quick menu, a profile page, Android settings and dialogs | This milestone |
-| A bar on top with the icon, name, maker, region, size, revision and code of the game | Only the name | This milestone |
-| Shoulder buttons switch tabs, the D-pad moves | Yes, in the quick menu | This milestone keeps it |
+| One menu with tabs for games, states, clips, display, graphics, sound, controls, cheats, packs, assets and system | Done, in a running game and in the library. They were spread over a quick menu, a profile page and dialogs | This milestone, without clips and assets |
+| A bar on top with the icon, name, maker, region, size, revision and code of the game | Done | This milestone |
+| Shoulder buttons switch tabs, the D-pad moves | Done | This milestone |
 | Settings change while the game is visible | Done. They applied after Save & play before | This milestone |
 | Save slots with pictures, named states, a state saved on exit | Slots with pictures, and a game goes on where it was left. States have no names | This milestone, names are open |
-| Games as cards with region, size and maker | A plain list and a detail panel | This milestone |
+| Games as cards with region, size and maker | Done | This milestone |
 | One or both screens, stacked or side by side, gap, rotation, large top screen on a stick click | Both panels of the Thor, R3 swaps the pictures. Other devices use the layout editor | Later part of this milestone |
-| Left stick as stylus, right stick aims, a trigger presses | Yes | Moves into the Controls tab |
-| 16:9 | Yes, by patches and with Wide 3D | Moves into the Display tab |
+| Left stick as stylus, right stick aims, a trigger presses | Yes, in the Controls tab | This milestone |
+| 16:9 | Yes, by patches and with Wide 3D, in the Display tab | This milestone |
 | Sharper textures with filters that follow edges | Only HD packs | Milestone 7 |
 | Ambient occlusion, rim light, sun shadows | No | Milestone 7, shadows last |
 | Assets: look at the textures of a game | No | Milestone 8, with export for HD packs |
@@ -66,7 +66,7 @@ The order can change if the owner wants something sooner.
 2. **Menu in the game: done.** All tabs above. It replaces the quick menu.
 3. **Changes at once: done.** A paused game draws a few frames after a change.
 4. **State on exit: done.** A game goes on [where it was left](#continue-where-you-left-off). If its save file is another one now, the app asks.
-5. **Library.** Game cards and the same tabs for a game that is not running. The profile page goes away.
+5. **Library: done.** [Game cards](#library), and the same tabs for a game that is not running. The profile page is gone.
 6. **One panel.** Screen layouts and the menu over the game.
 
 ## Continue where you left off
@@ -84,25 +84,28 @@ The order can change if the owner wants something sooner.
 
 ## Library
 
-What step 5 is meant to be. The [test report](TESTS.md) says what of it works.
+The [test report](TESTS.md#milestone-6-part-3--the-library) says how it was tested.
 
 - **Cards.** Every game is a card like those in the Games tab: icon, series, name, region, size, maker and Play. A on the pad plays the game. So does a finger on Play. A finger anywhere else on the card chooses the game.
+- **The pad always comes back to the chosen card,** from the tabs, from a game and from the buttons at the top.
+- **Search and order.** The search looks at the shown name, the name on the cartridge and the file name, and "Cafe" also finds "Café". The games are in the order of their names or of the last time they were played, and the same choice again turns the order around. A new order begins at its first card. Games that were never played stay together, by name.
 - **The same tabs.** Game, States, Display, Graphics, Sound, Controls, Cheats, Packs and System, built from the same code as in a running game. With two panels they always are on the lower one and belong to the chosen card. With one panel they open over the library. L1 or R1 takes the pad into the tabs, B brings it back to the cards.
 - **What is different without a running game.** There is no Original to compare with, no speed, no rewind and no Save, and the panels are assigned in a running game. A choice counts from the next start.
-- **Game tab.** Play with the picture and the date of the place where the game was left, Start over, name, console, GBA slot, microphone, layout and achievements. The page behind the gear of a game only had these, so only its list of achievements stays.
+- **Game tab.** Play with the picture and the date of the place where the game was left, Start over, name, console, GBA slot, microphone and achievements. Without the Thor panels it also has the layout. The page behind the gear of a game only had these, so only its list of achievements stays.
 - **Starting from a state.** The States tab can start a game from any of its states. It asks if the state would replace a newer save file. If a state is damaged or does not fit, the app goes back to the library. It does not start from the beginning then, because that would cost the place where the game was left. Not in hardcore mode and not in DSi mode.
 - **Only once.** Start over and the chosen state count for one start. If Android ends the app and brings it back, the game goes on where it was left, as always.
-- **Large games.** Settings belong to a game by the hash of its whole file. The library only reads a file when a tab needs that, and remembers the result until the file changes.
-- **The profile page goes away.** Every function of it is in a tab.
+- **Large games.** Settings belong to a game by the hash of its whole file. The library only reads a file when the pad or a finger gets to its tabs. It remembers the result as long as the app runs and the file stays the same.
+- **Android can end the app while another screen is open,** such as the file picker for a pack. What comes back from there still reaches the right game.
+- **The profile page is gone.** Every function of it is in a tab.
 
 ## Done when
 
 | Check | State |
 | --- | --- |
-| Every function of the old quick menu, profile page and display dialog is in a tab | Done for a running game. The profile page stays until step 5, for games that are not running |
-| Every control works with touch and with the pad, on both panels and on one | Done in the simulator, see the [test report](TESTS.md#milestone-6-part-1--one-menu-with-tabs) |
+| Every function of the old quick menu, profile page and display dialog is in a tab | Done, for running games and for the others |
+| Every control works with touch and with the pad, on both panels and on one | Done in the simulator, see the test reports for [the menu](TESTS.md#milestone-6-part-1--one-menu-with-tabs) and [the library](TESTS.md#milestone-6-part-3--the-library) |
 | A changed setting is visible at once and still there after a restart | Done in the simulator |
 | Nothing is cut off at 400 dp, on the simulated Thor panels and at 16:9 | Done. At 400 dp a long maker name is shortened, and pages scroll |
 | Old profiles load, and the older test scenes look the same as before | Done, ten pictures are identical |
 | A game goes on where it was left, however it was left, and no save is lost | Done in the simulator, see the [test report](TESTS.md#milestone-6-part-2--a-game-goes-on-where-it-was-left) |
-| The owner tries it on the Thor | Steps 1 to 3: [passed](TESTS.md#thor-verification-5). Step 4: [passed except for one start](TESTS.md#thor-verification-6), and the fix is open |
+| The owner tries it on the Thor | Steps 1 to 3: [passed](TESTS.md#thor-verification-5). Step 4: [passed except for one start](TESTS.md#thor-verification-6), and the fix is open. Step 5: open |

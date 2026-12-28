@@ -32,7 +32,7 @@ The patches come from [TWiLight Menu++](https://github.com/DS-Homebrew/TWiLightM
 
 In builds up to Milestone 5, Widescreen is under **Graphics**, and **Save & play** applies it.
 
-The choice belongs to the game's profile, so you can also set it with **Profile** in the library. **Original** in the Graphics tab always brings back the untouched 4:3 picture.
+The choice belongs to the game, so you can also make it in the library, in the same tab. **Original** in the Graphics tab always brings back the untouched 4:3 picture.
 
 The line under Widescreen says what is happening:
 
@@ -213,7 +213,7 @@ These patches also change something that cannot be calculated for 16:9.
 
 ## If your game has no patch
 
-Use **Wide 3D**, which needs none. If the game leaves out too much at the sides, a patch may be better, but it only fits one exact version. Open **Profile** for the game and set **Widescreen** to Off. If it says "no patch for this version (ABCE-1234)", that code names your copy. It helps to find out whether a patch can be added.
+Use **Wide 3D**, which needs none. If the game leaves out too much at the sides, a patch may be better, but it only fits one exact version. Open the **Display** tab of the game and set **Widescreen** to Off. If it says "no patch for this version (ABCE-1234)", that code names your copy. It helps to find out whether a patch can be added.
 
 These published patches are left out:
 
