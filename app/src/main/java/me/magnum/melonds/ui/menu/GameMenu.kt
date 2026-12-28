@@ -346,9 +346,9 @@ internal abstract class GameMenu(
         val values = Widescreen.choices(best, canScale)
         val missing = "There is no patch for this version (${game.version})"
         if (values.size == 1) return info("Widescreen", "$missing, and Wide 3D needs OpenGL ES 3.1")
-        choice("Widescreen", widescreenStatus() ?: if (best == 0) "$missing. Wide 3D works without one" else
-            "Shows more of the 3D world at the sides", values.map(Field.widescreen::describe),
-            values.indexOf(Widescreen.effective(profile[Field.widescreen], best, canScale))) {
+        fun note() = widescreenStatus() ?: if (best == 0) "$missing. Wide 3D works without one" else "Shows more of the 3D world at the sides"
+        choice("Widescreen", note(), values.map(Field.widescreen::describe),
+            values.indexOf(Widescreen.effective(profile[Field.widescreen], best, canScale)), ::note) {
             store(profile.with(Field.widescreen, values[it]), ::applyGraphics)
         }
     }

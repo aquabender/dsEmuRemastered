@@ -476,6 +476,16 @@ def wide():
     seen = picture()
     check('wide: a small screen keeps its own size', not any(seen.at(1436, 100)[index] != seen.at(1500, 1000)[index] for index in range(3))
           and any(seen.at(1445, 100)), seen.at(1436, 100), seen.at(1445, 100))
+    press(L3, wait=1)
+    press(R1, R1, wait=.9)
+    check('wide: the menu says so', Screen().has('Wide 3D needs the large screen'))
+    press(DOWN, RIGHT, wait=.9)
+    check('wide: and it notices when the 3D world is on the large screen', wide_note(Screen()), [name for name, _, _ in Screen().nodes if name])
+
+
+def wide_note(screen):
+    """Whether the menu says that Wide 3D works. The names of its choices are longer."""
+    return 'Wide 3D' in [name for name, _, _ in screen.nodes]
 
 
 def share(box):
@@ -591,6 +601,11 @@ def switch():
         press(B, wait=.8)
         pictures = drawn()
         check('switch: a game that began on one panel can go on on both', app() == running and len(pictures) == 2 and min(pictures) > 20, pictures)
+        play(more=m.PAIR, game=ISLE, widescreen=3, kind=LARGE, large=1)
+        press(L3, wait=1)
+        press(R1, R1, DOWN, DOWN, DOWN, RIGHT, wait=1.2)
+        alone = Screen()
+        check('switch: what the menu says about Wide 3D belongs to the new arrangement', wide_note(alone), [name for name, _, _ in alone.nodes if name])
     finally:
         shell('settings delete global overlay_display_devices')
 

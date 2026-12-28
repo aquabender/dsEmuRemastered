@@ -33,8 +33,8 @@ internal class Press(
 internal class PageBuilder(val ui: TwinUi, val width: Int, private val refresh: () -> Unit) {
     class Line(val view: View, val stops: List<Stop>, val title: String? = null)
 
-    /** A title with a note. [ask] puts a question in the place of the note, and null brings the note back. */
-    class Words(val title: String, val view: View, val ask: (String?) -> Unit)
+    /** A title with a note. [write] changes the note. [ask] puts a question in its place, and null brings the note back. */
+    class Words(val title: String, val view: View, val write: (String) -> Unit, val ask: (String?) -> Unit)
 
     val column = ui.column()
     val lines = mutableListOf<Line>()
@@ -63,7 +63,8 @@ internal class PageBuilder(val ui: TwinUi, val width: Int, private val refresh: 
         return view
     }
 
-    fun words(title: String, note: String?): Words {
+    fun words(title: String, about: String?): Words {
+        var note = about
         val below = ui.label(note.orEmpty(), 13, ui.soft).apply {
             setPadding(0, ui.dp(1), 0, 0)
             isVisible = !note.isNullOrEmpty()
@@ -72,7 +73,7 @@ internal class PageBuilder(val ui: TwinUi, val width: Int, private val refresh: 
             addView(ui.label(title, 16, ui.ink, true).apply { setPadding(0, 0, 0, 0) })
             addView(below)
         }
-        return Words(title, view) { question ->
+        return Words(title, view, { note = it; below.text = it }) { question ->
             below.minHeight = below.height
             below.text = question ?: note
             below.setTextColor(if (question == null) ui.soft else ui.red)
@@ -87,14 +88,19 @@ internal class PageBuilder(val ui: TwinUi, val width: Int, private val refresh: 
         row(title, note, null)
     }
 
-    fun choice(title: String, note: String?, options: List<String>, selected: Int, pick: (Int) -> Unit) {
+    /** The picture of a paused game follows a change a moment later. [later] says what the note should be then. */
+    fun choice(title: String, note: String?, options: List<String>, selected: Int, later: (() -> String)? = null, pick: (Int) -> Unit) {
         fun choose(index: Int) {
             if (index == selected || index !in options.indices) return
             pick(index)
             refresh()
         }
         val control = Segments(ui, title, options, selected, ::choose)
-        row(title, note, control, Stop(control, { choose(selected + it) }) { choose((selected + 1) % options.size) })
+        val words = words(title, note)
+        if (later != null) for (delay in longArrayOf(150, 500, 1500)) words.view.postDelayed({
+            if (words.view.isAttachedToWindow) words.write(later())
+        }, delay)
+        row(words, control, Stop(control, { choose(selected + it) }) { choose((selected + 1) % options.size) })
     }
 
     fun toggle(title: String, note: String?, on: Boolean, change: (Boolean) -> Unit) {
