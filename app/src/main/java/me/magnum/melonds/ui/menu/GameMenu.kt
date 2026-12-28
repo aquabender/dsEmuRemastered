@@ -268,15 +268,21 @@ internal abstract class GameMenu(
 
     // Display
 
-    /** The part of a profile that says which screen comes first. [two] tells if the game has a panel for each. */
-    protected fun firstScreen(two: Boolean) =
-        if (panels.enabled && !two && panels.one.kind == OnePanel.Kind.LARGE) Field.large else Field.layout
+    /** Whether the game has a panel for each screen. */
+    protected abstract val two: Boolean
+
+    /** The part of a profile that says which screen comes first. */
+    protected val firstScreen
+        get() = if (panels.enabled && !two && panels.one.kind == OnePanel.Kind.LARGE) Field.large else Field.layout
+
+    /** How often the pictures of the game are turned clockwise by a quarter. */
+    private val quarters get() = if (panels.enabled && !two) profile()?.get(Field.turn) ?: 0 else 0
 
     /** Where the screens are. [touch] tells if the touch screen comes first now, and [pick] changes that in a running game. */
-    protected fun PageBuilder.screens(two: Boolean, touch: Boolean, pick: (Boolean) -> Unit) {
+    protected fun PageBuilder.screens(touch: Boolean, pick: (Boolean) -> Unit) {
         fun first(title: String, place: String) = choice(title, "$place. R3 swaps it for a moment", listOf("Top screen", "Touch screen"),
             if (touch) 1 else 0) { value ->
-            profile()?.let { store(it.with(firstScreen(two), value)) {} }
+            profile()?.let { store(it.with(firstScreen, value)) {} }
             pick(value == 1)
         }
         if (two) return first("Upper screen", "The picture on the upper panel")
@@ -289,23 +295,22 @@ internal abstract class GameMenu(
         choice("Screens", "How both share this panel. For all games", listOf("One large", "Stacked", "Side by side"), one.kind.ordinal) {
             use(one.copy(kind = OnePanel.Kind.entries[it]))
         }
-        when (one.kind) {
-            OnePanel.Kind.LARGE -> {
-                first("Large screen", "The other one is small")
-                choice("Small screen", "It lies over a corner of the panel", listOf("Off", "S", "M", "L"), one.small) { use(one.copy(small = it)) }
-                if (one.small > 0) choice("Corner", null, listOf("↖", "↗", "↙", "↘"), one.corner) { use(one.copy(corner = it)) }
-            }
-            OnePanel.Kind.STACKED -> first("Upper screen", "The picture on top")
-            OnePanel.Kind.BESIDE -> first("Left screen", "The picture on the left")
-        }
-        if (one.kind != OnePanel.Kind.LARGE) {
+        if (one.kind == OnePanel.Kind.LARGE) {
+            first("Large screen", "The other one is small")
+            choice("Small screen", "It lies over a corner of the panel", listOf("Off", "S", "M", "L"), one.small) { use(one.copy(small = it)) }
+            if (one.small > 0) choice("Corner", null, listOf("↖", "↗", "↙", "↘"), one.corner) { use(one.copy(corner = it)) }
+        } else {
+            // The turn takes the first screen to another side.
+            val sides = listOf("Upper" to "on top", "Right" to "on the right", "Lower" to "below", "Left" to "on the left")
+            val (side, place) = sides[((if (one.kind == OnePanel.Kind.STACKED) 0 else 3) + quarters) % 4]
+            first("$side screen", "The picture $place")
             val gaps = listOf(0, 8, 16, 32, 64, 96)
             choice("Gap", "Between the screens, in DS pixels. A DS has about 90", gaps.map { "$it" }, gaps.indexOf(one.gap)) {
                 use(one.copy(gap = gaps[it]))
             }
         }
         profile()?.let { profile ->
-            choice("Turn", "Clockwise. For games that are held like a book", Field.turn.labels.asList(), profile[Field.turn]) {
+            choice("Turn", "Both screens together. Most games that are held like a book need 270°", Field.turn.labels.asList(), profile[Field.turn]) {
                 store(profile.with(Field.turn, it), ::applyPanels)
             }
         }
@@ -422,7 +427,7 @@ internal abstract class GameMenu(
     }
 
     private fun PageBuilder.steeringPreview(key: GameKey, set: (Field, Int) -> Unit): View {
-        val view = StickPreview(ui) { profile() ?: GameProfile.empty(key) }
+        val view = StickPreview(ui, quarters) { profile() ?: GameProfile.empty(key) }
         preview = view
         view.moved = { x, y, done ->
             set(Field.centerX, x)

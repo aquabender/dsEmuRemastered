@@ -59,6 +59,7 @@ internal class EmulatorMenu(private val activity: EmulatorActivity) : GameMenu(a
     }
 
     override val game get() = activity.game
+    override val two get() = activity.hasPeer
     override val canLoadStates get() = model.canLoadStates
     override val canCheat get() = model.canCheat
     override fun applySettings() = activity.applySettings()
@@ -137,13 +138,12 @@ internal class EmulatorMenu(private val activity: EmulatorActivity) : GameMenu(a
     }
 
     private fun PageBuilder.display() {
-        val two = activity.hasPeer
-        screens(two, activity.screensSwapped) { if (activity.screensSwapped != it) activity.swapScreen() }
+        screens(activity.screensSwapped) { if (activity.screensSwapped != it) activity.swapScreen() }
         if (rom != null) widescreen()
         wholePixels()
         if (!activity.canUseTwoPanels) return
         // Nobody may have said yet which panel is the upper one, or that panel is gone.
-        panelChoice { if (!activity.hasPeer) activity.closeMenu(activity::identifyPanels) }
+        panelChoice { if (!two) activity.closeMenu(activity::identifyPanels) }
         if (two) action("Same size on both panels", "Line up the pictures by hand, across the hinge",
             Press("Adjust") { activity.closeMenu(activity::startCalibration) })
         action("Which panel is which", "If the upper and the lower picture are mixed up",

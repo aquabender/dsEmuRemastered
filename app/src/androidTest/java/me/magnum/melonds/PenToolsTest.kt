@@ -69,6 +69,29 @@ class PenToolsTest {
         assertEquals(listOf(Point(64, 96), null, Point(192, 96), null), events)
     }
 
+    @Test fun sticksAndPadTurnWithThePictures() {
+        // Like a book: the right side of what the player sees is the lower side of the DS screens.
+        pens.quarters = 3
+        pens.profile = GameProfile(2, key, mapOf("steering" to 1, "pad" to 1))
+        motion(MotionEvent.ACTION_MOVE, 1f, 0f, pens::motion)
+        motion(MotionEvent.ACTION_MOVE, 0f, 1f, pens::motion)
+        pens.cancel()
+        assertEquals(listOf(Point(128, 160), Point(64, 96), null), events)
+        events.clear()
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        instrumentation.runOnMainSync {
+            val view = View(instrumentation.targetContext)
+            view.layout(0, 0, 384, 512)
+            pens.swapped = true
+            pens.key(KeyEvent.KEYCODE_BUTTON_L2, true)
+            motion(MotionEvent.ACTION_DOWN, 100f, 384f) { assertTrue(pens.padTouch(view, it)) }
+            // Beyond the edge, the pen stays at it.
+            motion(MotionEvent.ACTION_MOVE, 400f, -9f) { assertTrue(pens.padTouch(view, it)) }
+            pens.key(KeyEvent.KEYCODE_BUTTON_L2, false)
+        }
+        assertEquals(listOf(Point(63, 50), Point(255, 191), null), events)
+    }
+
     @Test fun customCursorKeyAndPadNeverShareThePen() {
         pens.profile = GameProfile(2, key, mapOf("cursor" to 1, "press" to 2, "pad" to 2))
         pens.swapped = true

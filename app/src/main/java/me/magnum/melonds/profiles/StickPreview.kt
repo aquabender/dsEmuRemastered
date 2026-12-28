@@ -8,10 +8,14 @@ import android.graphics.Path
 import android.graphics.RectF
 import android.view.MotionEvent
 import android.view.View
+import me.magnum.melonds.impl.layout.Turn
 
-/** The touch screen with the circle in which the left stick moves the stylus. */
+/** The touch screen with the circle in which the left stick moves the stylus. It is turned by [quarters] like in the game. */
 @SuppressLint("ViewConstructor")
-class StickPreview(private val ui: TwinUi, private val profile: () -> GameProfile) : View(ui.context) {
+class StickPreview(private val ui: TwinUi, private val quarters: Int, private val profile: () -> GameProfile) : View(ui.context) {
+    private val across = if (quarters % 2 == 0) 256 else 192
+    private val down = if (quarters % 2 == 0) 192 else 256
+    private val turn = Turn(quarters, across, down)
     private val pen = Paint(Paint.ANTI_ALIAS_FLAG)
     private val area = RectF(0f, 0f, 256f, 192f)
     private val shape = Path().apply { addRoundRect(area, 8f, 8f, Path.Direction.CW) }
@@ -27,22 +31,25 @@ class StickPreview(private val ui: TwinUi, private val profile: () -> GameProfil
     var moved: ((Int, Int, Boolean) -> Unit)? = null
 
     fun stick(x: Float, y: Float) {
-        this.x = x
-        this.y = y
+        this.x = Turn.uprightX(quarters, x, y)
+        this.y = Turn.uprightY(quarters, x, y)
         invalidate()
     }
 
     override fun onMeasure(widthSpec: Int, heightSpec: Int) {
         val width = MeasureSpec.getSize(widthSpec)
-        setMeasuredDimension(width, resolveSize(width * 192 / 256, heightSpec))
+        setMeasuredDimension(width, resolveSize(width * down / across, heightSpec))
     }
 
-    private val scale get() = minOf(width / 256f, height / 192f)
+    private val scale get() = minOf(width / across.toFloat(), height / down.toFloat())
+    private val left get() = (width - across * scale) / 2
 
     override fun onDraw(canvas: Canvas) {
         val profile = profile()
-        canvas.translate((width - 256 * scale) / 2, 0f)
+        canvas.translate(left, 0f)
         canvas.scale(scale, scale)
+        canvas.translate(turn.panelX(0f, 0f), turn.panelY(0f, 0f))
+        canvas.rotate(quarters * 90f)
         canvas.clipPath(shape)
         pen.style = Paint.Style.FILL
         pen.color = ui.well
@@ -74,8 +81,9 @@ class StickPreview(private val ui: TwinUi, private val profile: () -> GameProfil
         val report = moved ?: return super.onTouchEvent(event)
         if (event.actionMasked == MotionEvent.ACTION_CANCEL) return true
         parent.requestDisallowInterceptTouchEvent(true)
-        val left = (width - 256 * scale) / 2
-        report(((event.x - left) / scale).toInt().coerceIn(0, 255), (event.y / scale).toInt().coerceIn(0, 191),
+        val x = (event.x - left) / scale
+        val y = event.y / scale
+        report(turn.uprightX(x, y).toInt().coerceIn(0, 255), turn.uprightY(x, y).toInt().coerceIn(0, 191),
             event.actionMasked == MotionEvent.ACTION_UP)
         invalidate()
         return true

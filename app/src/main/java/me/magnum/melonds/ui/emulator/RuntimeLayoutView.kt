@@ -186,7 +186,7 @@ class RuntimeLayoutView(context: Context, attrs: AttributeSet? = null) : LayoutV
     fun wideViewport(rows: Int): Rect? = arrangement?.run {
         if (upper != null) return ThorPanels.wide(contentArea(), upper, areScreensSwapped, trim, rows)
         val turn = Turn(quarters, width, height)
-        one.wide(turn.upright(contentArea()), !areScreensSwapped, rows, integer)?.let(turn::onPanel)
+        one.upright(quarters).wide(turn.upright(contentArea()), !areScreensSwapped, rows, integer)?.let(turn::onPanel)
     }
 
     private fun rebuildPanels(w: Int = width, h: Int = height) {
@@ -199,7 +199,8 @@ class RuntimeLayoutView(context: Context, attrs: AttributeSet? = null) : LayoutV
         val turn = Turn(now.quarters, w, h)
         val (first, second) = now.run {
             if (upper != null) ThorPanels.viewports(area, upper, integer, trim)
-            else one.places(turn.upright(area), integer, wide, sides).run { turn.onPanel(this.first) to this.second?.let(turn::onPanel) }
+            else one.upright(quarters).places(turn.upright(area), integer, wide, sides)
+                .run { turn.onPanel(this.first) to this.second?.let(turn::onPanel) }
         }
         fun add(rect: Rect?, component: LayoutComponent, onTop: Boolean = false) {
             if (rect != null && rect.width > 0 && rect.height > 0) {

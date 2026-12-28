@@ -1,6 +1,7 @@
 package me.magnum.melonds.impl.layout
 
 import me.magnum.melonds.domain.model.Rect
+import kotlin.math.nextDown
 
 /**
  * How both LCDs share one panel. The first LCD is the upper, the left or the large one. Which DS screen it shows does
@@ -12,7 +13,7 @@ data class OnePanel(
     val gap: Int = 0,
     /** The small LCD is a quarter, a third or half as wide as the large one. With 0 it is not there. */
     val small: Int = 2,
-    /** Where the small LCD is: ↖ ↗ ↙ ↘. */
+    /** Where the small LCD is: ↖ ↗ ↙ ↘. In the settings, this is a corner of the panel. */
     val corner: Int = 1,
 ) {
     enum class Kind { LARGE, STACKED, BESIDE }
@@ -66,6 +67,13 @@ data class OnePanel(
 
     private fun Rect.middle(size: Rect) = size.copy(x = x + (width - size.width) / 2, y = y + (height - size.height) / 2)
 
+    /** With the corner that [Turn] brings to the one from the settings. */
+    fun upright(quarters: Int): OnePanel {
+        val x = if (right) 1f else -1f
+        val y = if (low) 1f else -1f
+        return copy(corner = (if (Turn.uprightX(quarters, x, y) > 0) 1 else 0) + if (Turn.uprightY(quarters, x, y) > 0) 2 else 0)
+    }
+
     private val right get() = corner and 1 != 0
     private val low get() = corner and 2 != 0
 
@@ -97,8 +105,12 @@ class Turn(private val quarters: Int, private val panelWidth: Int, private val p
 
     fun panelX(x: Float, y: Float) = when (quarters) { 1 -> panelWidth - y; 2 -> panelWidth - x; 3 -> y; else -> x }
     fun panelY(x: Float, y: Float) = when (quarters) { 1 -> x; 2 -> panelHeight - y; 3 -> panelHeight - x; else -> y }
-    fun uprightX(x: Float, y: Float) = when (quarters) { 1 -> y; 2 -> panelWidth - x; 3 -> panelHeight - y; else -> x }
-    fun uprightY(x: Float, y: Float) = when (quarters) { 1 -> panelWidth - x; 2 -> panelHeight - y; 3 -> x; else -> y }
+    /** Where a finger is, seen upright. */
+    fun uprightX(x: Float, y: Float) = when (quarters) { 1 -> y; 2 -> flip(panelWidth, x); 3 -> flip(panelHeight, y); else -> x }
+    fun uprightY(x: Float, y: Float) = when (quarters) { 1 -> flip(panelWidth, x); 2 -> flip(panelHeight, y); 3 -> x; else -> y }
+
+    // The first line of pixels is the last one from the other side, and not the one after it.
+    private fun flip(size: Int, at: Float) = (size - at).nextDown()
 
     fun onPanel(rect: Rect) = when (quarters) {
         1 -> Rect(panelWidth - rect.bottom, rect.x, rect.height, rect.width)

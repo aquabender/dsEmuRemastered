@@ -317,9 +317,9 @@ def tabs():
     check('Game: nothing to go on from yet', screen.has('From the beginning', 'You have not left this game anywhere yet'))
     press(R1, wait=.6)
     check('States: there are none', Screen().has('There are no states of this game yet'))
-    press(R1, RIGHT, wait=.6)
+    press(R1, DOWN, RIGHT, wait=.6)
     check('Display: the touch screen moves up, for this game', (profile() or {}).get('layout') == 1, profile())
-    press(DOWN, RIGHT, wait=.6)
+    press(DOWN, DOWN, DOWN, RIGHT, wait=.6)
     check('Display: Wide 3D is in the profile', profile().get('widescreen') == 3, profile())
     press(R1, RIGHT, RIGHT, RIGHT, RIGHT, wait=.6)
     check('Graphics: 4x is in the profile, and there is no Original to compare with', profile().get('scale3d') == 4

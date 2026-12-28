@@ -1,7 +1,7 @@
 """Drives the menu of a running game in the simulator and checks what each control really does.
 
 Usage: python -B tools/menu/menu_test.py <adb serial of a simulator> [games] [settings] [pad] [panels] [touch]
-Needs ANDROID_HOME, the debug app and one display of 1920x1080 (adb shell wm size 1920x1080).
+Needs ANDROID_HOME, the debug app and one display of 1920x1080 with 260 dpi (adb shell "wm size 1920x1080; wm density 260").
 It plays Prism Isle and replaces the game profiles, some settings and the panel pairing in the app,
 so it refuses to run on a real device. It takes about three minutes.
 """
@@ -193,9 +193,9 @@ def games_and_states():
 def settings():
     play('')
     press(L3, wait=1)
-    press(R1, R1, RIGHT, wait=.5)
+    press(R1, R1, DOWN, RIGHT, wait=.5)
     check('Display: the touch screen moves up, for this game', (profile() or {}).get('layout') == 1, profile())
-    press(DOWN, RIGHT, wait=.5)
+    press(DOWN, DOWN, DOWN, RIGHT, wait=.5)
     check('Display: Wide 3D is in the profile', profile().get('widescreen') == 3)
     press(R1, DOWN, RIGHT, RIGHT, RIGHT, RIGHT, wait=.5)
     check('Graphics: 4x is in the profile', profile().get('scale3d') == 4)
@@ -227,11 +227,11 @@ def settings():
     press(A)
 
     press(R1, R1, wait=.6)
-    shell('input swipe 960 800 960 300 300')  # this tab is longer than one panel
+    shell('input swipe 480 800 480 300 300')  # this tab is longer than one panel
     time.sleep(.6)
     Screen().tap('Dark look', wait=1)  # on the words, not on the switch
     screen = Screen()
-    dark = Capture().area(range(500, 1400, 9), range(560, 1000, 9))
+    dark = Capture().area(range(100, 860, 9), range(560, 1000, 9))
     check('System: the dark look counts at once and the page stays open', stored('thor_dual', 'oled') == 'true'
           and screen.has('Game profile') and sum(max(pixel) < 60 for pixel in dark) > len(dark) * .7)
     screen.tap('Dark look', wait=1)
@@ -349,8 +349,8 @@ def gamepad(*events, model=XBOX):
         return {'code': code, 'info': {'value': 0, 'minimum': -end, 'maximum': end, 'fuzz': 0, 'flat': 0, 'resolution': 0}}
     lines = [{'command': 'register', 'name': 'Test pad', 'vid': model[0], 'pid': model[1], 'bus': 'usb',
               'configuration': [{'type': 100, 'data': [1, 3]}, {'type': 101, 'data': [304, 305, 307, 308, 310, 311, 317, 318, *range(544, 548)]},
-                                {'type': 103, 'data': [0, 1, 2, 5, 16, 17]}],
-              'abs_info': [axis(code, 100) for code in (0, 1, 2, 5)] + [axis(16, 1), axis(17, 1)]}, 1.5, *events, .4]
+                                {'type': 103, 'data': [*range(6), 16, 17]}],
+              'abs_info': [axis(code, 100) for code in range(6)] + [axis(16, 1), axis(17, 1)]}, 1.5, *events, .4]
     lines = [{'command': 'delay', 'duration': int(line * 1000)} if isinstance(line, float) else line if isinstance(line, dict)
              else {'command': 'inject', 'events': [*line, 0, 0, 0]} for line in lines]
     adb('shell', 'uinput', '-', input='\n'.join(json.dumps({'id': 1, **line}) for line in lines).encode())
@@ -362,7 +362,7 @@ def real_pad():
     def button(code): return (1, code, 1), .06, (1, code, 0), .15
     def cross(axis, way): return (3, 16 + axis, way), .06, (3, 16 + axis, 0), .15
     r1, down, right = button(311), cross(1, 1), cross(0, 1)
-    gamepad(*button(317), 1.0, *r1, *r1, *right, *down, *right, *r1, *down, *right)
+    gamepad(*button(317), 1.0, *r1, *r1, *down, *right, *down, *down, *down, *right, *r1, *down, *right)
     check('pad: a cross that is an axis goes one step at a time',
           [(profile() or {}).get(name) for name in ('layout', 'widescreen', 'scale3d')] == [1, 3, 1], profile())
     # This pad tells about its cross as an axis and as buttons, a moment apart.
@@ -379,7 +379,7 @@ def real_pad():
     check('pad: the stick tries the stylus and leaves the cursor where it is', profile().get('steering') == 1 and 'Left stick: Stylus' in screen.cursor(),
           profile(), screen.cursor())
     # The game never stands still, and Android's list of texts waits for that. The menu is much lighter than the scene.
-    page = range(40, 1880, 40), range(600, 1000, 20)
+    page = range(40, 920, 20), range(600, 1000, 20)
     menu = Capture().area(*page)
     gamepad(*button(305), 1.0)
     game = Capture().area(*page)

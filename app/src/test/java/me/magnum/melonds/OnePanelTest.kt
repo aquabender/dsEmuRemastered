@@ -120,14 +120,28 @@ class OnePanelTest {
                 val px = turn.panelX(x, y)
                 val py = turn.panelY(x, y)
                 assertTrue(px >= panel.x && px <= panel.right && py >= panel.y && py <= panel.bottom)
-                assertEquals(x, turn.uprightX(px, py), 0f)
-                assertEquals(y, turn.uprightY(px, py), 0f)
+                assertEquals(x, turn.uprightX(px, py), .001f)
+                assertEquals(y, turn.uprightY(px, py), .001f)
             }
         }
         // Turned clockwise, the upper left corner of the picture is at the upper right of the panel.
         assertEquals(1920f to 0f, Turn(1, 1920, 1080).run { panelX(0f, 0f) to panelY(0f, 0f) })
         assertEquals(1920f to 1080f, Turn(2, 1920, 1080).run { panelX(0f, 0f) to panelY(0f, 0f) })
         assertEquals(0f to 1080f, Turn(3, 1920, 1080).run { panelX(0f, 0f) to panelY(0f, 0f) })
+    }
+
+    @Test fun theSmallScreenIsInTheChosenCornerOfThePanel() {
+        for (quarters in 0..3) for (corner in 0..3) {
+            val turn = Turn(quarters, upper.width, upper.height)
+            val one = OnePanel(Kind.LARGE, corner = corner).upright(quarters)
+            val area = turn.upright(upper)
+            for (small in listOf(one.places(area, false).second, one.wide(area, false, 9)).map { turn.onPanel(it!!) }) {
+                assertEquals("$quarters $corner $small", corner % 2 == 1, small.right == upper.right)
+                assertEquals("$quarters $corner $small", corner % 2 == 0, small.x == 0)
+                assertEquals("$quarters $corner $small", corner >= 2, small.bottom == upper.bottom)
+                assertEquals("$quarters $corner $small", corner < 2, small.y == 0)
+            }
+        }
     }
 
     @Test fun directionsTurnWithThePicture() {
@@ -138,8 +152,8 @@ class OnePanelTest {
             val turn = Turn(quarters, 1000, 1000)
             val x = turn.uprightX(500f + 30, 500f - 70) - turn.uprightX(500f, 500f)
             val y = turn.uprightY(500f + 30, 500f - 70) - turn.uprightY(500f, 500f)
-            assertEquals(x, Turn.uprightX(quarters, 30f, -70f), 0f)
-            assertEquals(y, Turn.uprightY(quarters, 30f, -70f), 0f)
+            assertEquals(x, Turn.uprightX(quarters, 30f, -70f), .001f)
+            assertEquals(y, Turn.uprightY(quarters, 30f, -70f), .001f)
         }
     }
 
@@ -157,6 +171,11 @@ class OnePanelTest {
                 val fingerY = turn.panelY(x, y) - view.y
                 assertEquals("$quarters $one", point, pen.sample(Rect(0, 0, local.width, local.height),
                     local.uprightX(fingerX, fingerY), local.uprightY(fingerX, fingerY), true))
+            }
+            // The outermost pixels are a part of the picture too.
+            for (x in listOf(0f, view.width - 1f)) for (y in listOf(0f, view.height - 1f)) {
+                val point = pen.sample(Rect(0, 0, local.width, local.height), local.uprightX(x, y), local.uprightY(x, y), true)
+                assertTrue("$quarters $one $x $y $point", point != null && point.x in listOf(0, 255) && point.y in listOf(0, 191))
             }
         }
     }

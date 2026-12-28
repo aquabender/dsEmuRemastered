@@ -78,6 +78,7 @@ internal class LibraryMenu(
         private set
     override var game: GameIdentity? = null
         private set
+    override val two get() = library.two
     private var icon: Bitmap? = null
     private var cart = data.profiles.knownCart(rom)
     private var hardcore = false
@@ -333,7 +334,7 @@ internal class LibraryMenu(
 
     private fun PageBuilder.display() {
         profileOrNote()?.let { profile ->
-            screens(library.two, profile[firstScreen(library.two)] == 1) {}
+            screens(profile[firstScreen] == 1) {}
             widescreen()
         }
         if (findingGame) return
