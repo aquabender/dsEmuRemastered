@@ -1,7 +1,7 @@
 """Checks how both screens share one panel, and the menu beside the game, in the simulator.
 
 Usage: python -B tools/menu/one_panel_test.py <adb serial of a simulator> [places] [corners] [touch] [edges] [cross] [swap] [sticks]
-       [menu] [look] [wide] [upright] [both] [library]
+       [menu] [look] [speed] [away] [wide] [upright] [both] [library]
 Needs ANDROID_HOME, the debug app and one display of 1920x1080 with 260 dpi
 (adb shell "wm size 1920x1080; wm density 260"). It plays the panel test and replaces the game profiles
 and the panel settings in the app, so it refuses to run on a real device. Each part takes about a minute.
@@ -9,6 +9,7 @@ and the panel settings in the app, so it refuses to run on a real device. Each p
 import hashlib
 import html
 import json
+import re
 import sys
 import threading
 import time
@@ -87,6 +88,15 @@ def play(kind=STACKED, small=2, corner=NE, gap=0, more='', game=PANELS, **values
     text = json.dumps({'version': 2, 'game': game.key, 'values': values})
     m.write('game_profiles', f'<string name="{game.digest}">{html.escape(text)}</string>')
     start(game)
+
+
+def prefer(key, value):
+    """Changes one of the settings for all games."""
+    file = f'shared_prefs/{m.APP}_preferences.xml'
+    shell(f'am force-stop {m.APP}')
+    known = shell(f'run-as {m.APP} cat {file}')
+    others = re.sub(rf'\s*<string name="{key}">[^<]*</string>', '', known)
+    shell(f"run-as {m.APP} sh -c 'cat > {file}'", input=others.replace('</map>', f'<string name="{key}">{value}</string>\n</map>'))
 
 
 def start(game=PANELS):
@@ -325,6 +335,34 @@ def menu():
     check('menu: the X closes it', near(picture().box(TOP), (672, 648, 1248, 1080), 2))
 
 
+def away():
+    """The menu and the picture beside it are still right after sleep, after a visit to the home screen and in another size."""
+    play(kind=BESIDE)
+    screens = picture().screens()
+    press(L3, wait=1.2)
+    beside = [shrunk(box) for box in screens]
+
+    def right():
+        seen = picture()
+        return menu_is_open() and all(near(seen.box(color, SMALL), box, 2) for color, box in zip((TOP, TOUCH), beside))
+    check('away: the menu is beside the game', right())
+    press(223, wait=1.5)
+    press(224, wait=1)
+    check('away: after sleep', until(right))
+    press(3, wait=1.5)
+    shell(f'am start -W -n {m.APP}/me.magnum.melonds.ui.emulator.EmulatorActivity --activity-reorder-to-front')
+    check('away: after a visit to the home screen', until(right))
+    try:
+        shell('wm size 1240x1080')
+        check('away: the panel gets smaller', until(lambda: near(picture().box(TOP), (666, 411, 945, 620), 2) and share((0, 0, 650, 1080)) > .7),
+              picture().screens())
+    finally:
+        shell('wm size 1920x1080')
+    check('away: and large again', until(right))
+    press(B, wait=.8)
+    check('away: B goes on with the game in its full size', until(lambda: picture().screens() == screens), picture().screens(), screens)
+
+
 def during(action, look, wait=1.0):
     """What [look] finds while [action] is still going on."""
     worker = threading.Thread(target=action)
@@ -355,6 +393,21 @@ def look():
     check('look: the game has not gone on', tick == small.box(WHITE, SMALL), tick)
     press(L3, wait=.8)
     check('look: L3 closes the menu', picture().screens() == full)
+
+
+def speed():
+    """The speed display belongs to the full size of the picture."""
+    prefer('fps_counter_position', 'top_right')
+    try:
+        play()
+        shown = lambda: picture().box(b'\xff' * 4, (1700, 0, 1920, 90))
+        check('speed: it is in its corner', until(shown))
+        press(L3, wait=1.2)
+        check('speed: the menu takes it away', menu_is_open() and not shown(), shown())
+        press(B)
+        check('speed: and it comes back', until(shown))
+    finally:
+        prefer('fps_counter_position', 'hidden')
 
 
 def sticks():
@@ -501,7 +554,7 @@ def main():
         sys.exit('This is not a simulator.')
     for game in (PANELS, ISLE):
         m.adb('push', str(game.file), f'{m.FOLDER}/{game.name}.nds')
-    parts = {'places': places, 'corners': corners, 'touch': touch, 'edges': edges, 'cross': cross, 'swap': swap, 'sticks': sticks, 'menu': menu, 'look': look,
+    parts = {'places': places, 'corners': corners, 'touch': touch, 'edges': edges, 'cross': cross, 'swap': swap, 'sticks': sticks, 'menu': menu, 'look': look, 'speed': speed, 'away': away,
              'wide': wide, 'upright': upright, 'both': both, 'library': library}
     read_colors()
     for name in sys.argv[2:] or parts:

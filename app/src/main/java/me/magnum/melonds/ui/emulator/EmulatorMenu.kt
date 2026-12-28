@@ -2,6 +2,7 @@ package me.magnum.melonds.ui.emulator
 
 import android.graphics.Bitmap
 import android.view.Gravity
+import android.view.View
 import android.widget.LinearLayout
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -85,18 +86,22 @@ internal class EmulatorMenu(private val activity: EmulatorActivity) : GameMenu(a
                 Press("Play", R.drawable.menu_play, primary = true, question = "Stop and play?") { play(entry.rom) })
         }
         val size = minOf(190, (width - 60) / columns - 10)
-        for (group in cards.chunked(columns)) {
+        fun show(views: List<View>) = views.chunked(columns).forEach { group ->
             val line = ui.row().apply { gravity = Gravity.CENTER_HORIZONTAL }
             for (view in group) line.addView(view, LinearLayout.LayoutParams(ui.dp(size), -1).apply {
                 setMargins(ui.dp(5), 0, ui.dp(5), 0)
             })
             add(line, group.map(::stop))
         }
+        // Beside the game, the cards need more rows. What is for the running game stays near its card then.
+        val first = if (menu.beside) 1 else cards.size
+        show(cards.take(first))
         buttons(*listOfNotNull(
             Press("Reset", question = "Reset now?") { activity.closeMenu(model::resetEmulator) },
             Press("Stop", question = "Stop the game?") { activity.closeMenu { model.exitEmulator() } },
             if (model.hasAchievements) Press("Achievements") { activity.closeMenu(model::openAchievements) } else null,
         ).toTypedArray())
+        show(cards.drop(first))
     }
 
     private fun PageBuilder.card(icon: Bitmap?, name: String, cart: CartInfo?, maker: String, running: Boolean, press: Press) =

@@ -925,8 +925,10 @@ class EmulatorViewModel @Inject constructor(
     private var wideView: WideView? = null
     private var wideWorld = false
 
-    /** What widescreen is doing right now, or null if it is off. [sidesVisible] tells if a panel has room for a wide view, [twoPanels] if R3 can move it to another one. */
-    /** [needed] is the screen that has room for a wider view, if only one of them has. */
+    /**
+     * What widescreen is doing right now, or null if it is off. [sidesVisible] tells if a panel has room for a wide view.
+     * [needed] is the screen that has this room if only one of them has it, so that R3 can bring the picture there.
+     */
     fun widescreenStatus(sidesVisible: Boolean, needed: String?): String? {
         if (graphics.value.wideWorld) {
             if (!wideWorld) return "Widescreen is off in hardcore mode"

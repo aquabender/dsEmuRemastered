@@ -296,7 +296,7 @@ internal abstract class GameMenu(
             use(one.copy(kind = OnePanel.Kind.entries[it]))
         }
         if (one.kind == OnePanel.Kind.LARGE) {
-            first("Large screen", "The other one is small")
+            first("Large screen", if (one.small > 0) "The other one is small" else "The other one is hidden")
             choice("Small screen", "It lies over a corner of the panel", listOf("Off", "S", "M", "L"), one.small) { use(one.copy(small = it)) }
             if (one.small > 0) choice("Corner", null, listOf("↖", "↗", "↙", "↘"), one.corner) { use(one.copy(corner = it)) }
         } else {

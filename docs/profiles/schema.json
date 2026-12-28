@@ -105,6 +105,16 @@
           "type": "integer",
           "minimum": 0,
           "maximum": 3
+        },
+        "large": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "turn": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 3
         }
       },
       "additionalProperties": false,
@@ -179,6 +189,16 @@
           "maximum": 3
         },
         "widescreen": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 3
+        },
+        "large": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "turn": {
           "type": "integer",
           "minimum": 0,
           "maximum": 3

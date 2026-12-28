@@ -1055,8 +1055,8 @@ class EmulatorActivity : AppCompatActivity() {
     /** The picture of the whole panel goes to [place] while the menu needs the rest. Null brings it back. */
     internal fun shrinkPicture(place: Rect?) {
         mainScreenRenderer.miniature = place
-        // The cursor and the buttons on the screen are drawn for the full size.
-        binding.viewLayoutControls.alpha = if (place == null) 1f else 0f
+        // These have their place on the full size: the cursor, the buttons on the screen and the speed display.
+        for (view in listOf(binding.viewLayoutControls, binding.textFps)) view.alpha = if (place == null) 1f else 0f
     }
 
     private fun showMenu() {

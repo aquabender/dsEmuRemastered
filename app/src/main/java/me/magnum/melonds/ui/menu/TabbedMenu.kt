@@ -66,6 +66,8 @@ internal class TabbedMenu(
     /** Whether the picture of the host should stay in sight, and how both share the host if there is room. */
     private var share = false
     private var split: Split? = null
+    /** Whether the picture of the host is beside the menu. */
+    val beside get() = split != null
     private var mounted = false
     private lateinit var ui: TwinUi
     private lateinit var folder: Folder

@@ -40,7 +40,10 @@ internal class Segments(private val ui: TwinUi, title: String, options: List<Str
             }.apply {
                 text = name
                 contentDescription = "$title: $name"
-                textSize = 14.5f
+                // The arrows of the system font are small.
+                val arrow = name.length == 1 && name[0] in '\u2190'..'\u21ff'
+                textSize = if (arrow) 22f else 14.5f
+                includeFontPadding = !arrow
                 typeface = ui.medium
                 gravity = Gravity.CENTER
                 maxLines = 1
