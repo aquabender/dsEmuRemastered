@@ -901,7 +901,7 @@ Passed. On 2026-12-28 the owner wrote from their Thor: "the fixes are fine and t
 
 ## Milestone 6, part 4 · one panel
 
-App code [870f45bd](https://github.com/aquabender/dsEmuRemastered/commit/870f45bd), step 6 of [Milestone 6](MILESTONE-6.md#one-panel). APK SHA-256 `ecd3da81b19344ed50a8fd054f548e965b811e7516a46c703b0f528d11f55087`, same signer as before. It is not published yet. Everything in this section comes from the simulator. Nothing of it has been tried on a Thor.
+App code [870f45bd](https://github.com/aquabender/dsEmuRemastered/commit/870f45bd), step 6 of [Milestone 6](MILESTONE-6.md#one-panel). APK SHA-256 `ecd3da81b19344ed50a8fd054f548e965b811e7516a46c703b0f528d11f55087`, same signer as before. Both files in the [published pre-release](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m6-part-4-debug) were read back from the public links, and their hashes match. Everything in this section comes from the simulator. There is no report from a Thor yet.
 
 ### Automated checks
 
@@ -961,7 +961,7 @@ One is older, and the builds before this one have it. **Average fingers** in the
 
 ### Thor verification
 
-Open. These are the checks for the owner:
+Open. The build was published on 2026-12-28. The owner has this list, and the release notes have it with the same numbers:
 
 1. Install the update. With both panels, is everything as it was?
 2. In a game, open **L3 → Display → Panels → One**. Both screens are on one panel, and the menu takes half of it. If a panel is too small for that, the menu covers the game as before. Is the text large enough?

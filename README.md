@@ -6,7 +6,7 @@ An Android 13 handheld fork of [melonDS Android 2.0.1](UPSTREAM.md). It keeps th
 
 Press **L3** in a game. One menu with nine tabs opens on the lower panel, and the game stays visible on the upper one. Every change counts at once. The [plan](docs/MILESTONE-6.md) shows what comes next. The owner of this project has confirmed it on a Thor.
 
-Install the APK from the [newest pre-release](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m6-part-3-debug) over the previous build. It has everything from the milestones below too. It also fixes a sound fault: in Milestone 5 and its update 1, a new volume during a game made it silent until the next pause.
+Install the APK from the [newest pre-release](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m6-part-4-debug) over the previous build. It has everything from the milestones below too. It also fixes a sound fault: in Milestone 5 and its update 1, a new volume during a game made it silent until the next pause.
 
 ![Games, states, graphics and controls in the new menu](docs/avd/menu.jpg)
 
@@ -16,7 +16,7 @@ Install the APK from the [newest pre-release](https://github.com/aquabender/dsEm
 
 ### The library
 
-This part is in the newest pre-release. The owner of this project has confirmed it on a Thor.
+The owner of this project has confirmed this part on a Thor.
 
 ![The library with its cards, and the tabs of a game that is not running](docs/avd/library.jpg)
 
@@ -28,7 +28,7 @@ This part is in the newest pre-release. The owner of this project has confirmed 
 
 ### One panel
 
-This part is not in a release yet, and it has only been tested in the simulator. It is for playing with one panel: **Display → Panels → One**, or the other panel is off.
+This part is new in the newest pre-release. It is tested in the simulator, but not confirmed on a Thor yet. It is for playing with one panel: **Display → Panels → One**, or the other panel is off.
 
 ![Four ways to show both screens on one panel, and the menu beside the game](docs/avd/one-panel.jpg)
 

@@ -9,7 +9,7 @@ On 2026-12-28 the owner reported that the library build and update 3 of Mileston
 - **The menu is beside the game on one panel.** It covered the game before. Hold Y or a finger on the picture for the full size.
 - One fault that the builds before this one have is fixed: "Average fingers" only counted after the screens had been set up again.
 
-[Milestone 6](docs/MILESTONE-6.md#one-panel) says how it works. This is tested in the simulator only. **It is not published, and nothing of it has been tried on a Thor.** The newest release is still [part 3](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m6-part-3-debug).
+[Milestone 6](docs/MILESTONE-6.md#one-panel) says how it works. This is tested in the simulator only. The owner approved the build, and it was published on 2026-12-28 as [twinleaf-m6-part-4-debug](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m6-part-4-debug), the newest release. **There is no report from the Thor on it yet.**
 
 ## 2. Files
 
@@ -24,7 +24,7 @@ The app code is at 870f45bd on `thor-dual-screen`. Later commits only change tes
 
 ## 3. Build status
 
-Passing for arm64-v8a, armeabi-v7a and x86_64. APK SHA-256 `ecd3da81b19344ed50a8fd054f548e965b811e7516a46c703b0f528d11f55087`, same signer as before, versionCode 40, built from 870f45bd. The local package is `../Milestone-6-part-4/`.
+Passing for arm64-v8a, armeabi-v7a and x86_64. APK SHA-256 `ecd3da81b19344ed50a8fd054f548e965b811e7516a46c703b0f528d11f55087`, same signer as before, versionCode 40, built from 870f45bd. The local package is `../Milestone-6-part-4/`. The files of the release were read back from the public links, and their hashes match.
 
 Everything passes on this build: 74 JVM tests, 16 instrumentation tests, 94 checks of `one_panel_test.py`, 92 of `library_test.py`, 46 of `menu_test.py`, 19 of `scene_test.py` and 70 of `resume_test.py`, the last ones both with the states in the app's own folder and beside the games. 15 views of the test scenes are identical to part 3 with one and with two panels, pixel by pixel, except for a dot that moves.
 
@@ -59,7 +59,7 @@ The native libraries and the assets are byte-identical to part 3. The [test repo
 
 ## 5. Exact next step
 
-1. Ask the owner whether to publish this build. It needs a yes of its own, like every release. The local package has everything for it, and "Publishing a release" below says how. After that, wait for the report from the Thor. The [list of checks](docs/TESTS.md#thor-verification-10) is in the test report.
+1. The owner tests this release on their Thor. They have [eight checks](docs/TESTS.md#thor-verification-10), which are also in the release notes. Ask for the result before you start something new, unless they ask for it themself. Ask before every release. A yes counts for one build only.
 2. If the owner reports from the Thor, act on that first. For the library, start with `ui/romlist/LibraryPanels.kt` (panels, pad, which game is chosen) and `LibraryMenu.kt` (content of the tabs). For the menu in a game, start with `ui/menu/TabbedMenu.kt` and `EmulatorMenu.kt`. For the screens on one panel, start with `impl/layout/OnePanel.kt` and `EmulatorActivity.arrange`. For the sides, start with `SideLines.cpp`. For things that the game leaves out, start with `wide3d.txt` and `Widescreen.kt`. For going on after a game was left, start with `EmulatorViewModel.kt` and `FileSystemSaveStatesRepository.kt`.
 3. Milestone 6 is complete with this step. Nothing after it has a go-ahead. The [table](docs/MILESTONE-6.md#what-the-video-shows) says what the owner's video shows and what comes next, Milestone 7: sharper textures and light.
 
@@ -105,7 +105,7 @@ The Python lines need the simulator. The last six also need the installed app an
 
 ### Publishing a release
 
-Only when the owner asks. `gh` is not installed on this PC, so every release since part 3 of Milestone 3 was published with a git push and a [one-off GitHub Actions job](https://github.com/aquabender/dsEmuRemastered/actions/runs/52325538981):
+Only when the owner asks. `gh` is not installed on this PC, so every release since part 3 of Milestone 3 was published with a git push and a [one-off GitHub Actions job](https://github.com/aquabender/dsEmuRemastered/actions/runs/52372052510):
 
 1. Make a new Git repository outside this one with `core.autocrlf` set to false. Add the release files, SHA256.txt, notes.md and a workflow with `permissions: contents: write`.
 2. Let the workflow run on pushes to a temporary branch such as `publish/m6-part-2`. It runs `sha256sum --check --strict SHA256.txt`, then `gh release create <tag> --repo "$GITHUB_REPOSITORY" --target <commit> --prerelease --title <title> --notes-file notes.md <files>` with `GH_TOKEN: ${{ github.token }}`.
