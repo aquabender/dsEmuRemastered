@@ -17,12 +17,12 @@
 | 16:9 | Yes, by patches and with Wide 3D, in the Display tab | This milestone |
 | Sharper textures with filters that follow edges | Done, in the Graphics tab | [Milestone 7](MILESTONE-7.md) |
 | Ambient occlusion, rim light, sun shadows | Done, in the Graphics tab | [Milestone 7](MILESTONE-7.md) |
-| Assets: look at the textures of a game | No | Milestone 8, with export for HD packs |
+| Assets: look at the textures of a game | No | [Milestone 8](MILESTONE-8.md), with export for HD packs |
 | Wider or stronger perspective | Only wider to the sides | Milestone 9 |
 | Smoother models | No | Milestone 9 |
 | Clips: record inputs, replay, move the camera, export | No | Milestone 10 |
 | Twice as many frames by interpolation | No | Milestone 11 |
-| Redrawn letters | Yes, in HD packs | A tool that redraws them by itself, with Milestone 8 |
+| Redrawn letters | Yes, in HD packs | [Milestone 8](MILESTONE-8.md) redraws them by itself |
 | Solid models instead of flat pictures, better item icons, two cameras joined to one view, stars on the lower screen | No | Needs work for every single game. After the general features |
 
 The order can change if the owner wants something sooner.

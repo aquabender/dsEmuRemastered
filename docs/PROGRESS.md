@@ -401,4 +401,10 @@ On 2026-12-26 the owner asked for the look and the features of a [video](https:/
 - **Measured on the Thor,** with the test app, after the owner had said that it was free: the processor has 28 to 37 percent less to do, the whole device uses 22 to 33 percent less power in the two games, and fast forward is 2.7 to 3.6 times as fast. After 8 minutes in Phantom Hourglass with everything on, the processor is at 50 °C instead of 64 °C. The numbers are in the [test report](TESTS.md#on-the-thor-in-the-test-app).
 - The Thor tells what comes in through USB and what goes into its battery, so power can be compared over the cable. The script reads that now, with the temperatures and the load of the graphics chip.
 - The published build was then installed in the owner's own app over the cable, as a normal update, and not started there.
-- **Next:** the owner's report from normal play. After that, Milestone 8 is next by the [plan](MILESTONE-6.md#what-the-video-shows), a tab for the textures of a game. It has no go-ahead yet, and it begins with five questions.
+- **Still open:** the owner's report from normal play.
+
+## Milestone 8 · Part 1, smooth letters
+
+- **Go-ahead:** on 2026-12-29 the owner asked for the five questions and answered them. The answers are in the [plan](MILESTONE-8.md#the-owners-answers). The letters come first, the textures tab follows as its own release.
+- **What was looked at first:** the fonts in the owner's two games, on the PC only. Phantom Hourglass has five in Nintendo's common format, thin ones with one bit per pixel and soft ones with up to seven shades. Animal Crossing has five in a format of its own, with one bit per pixel.
+- **Next:** read the letters from the game file, redraw them, and swap them on the screen.
