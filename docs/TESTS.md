@@ -974,7 +974,7 @@ Failed at check 8. On 2026-12-28 the owner wrote: "trying to swap back to both p
 
 ## Milestone 6, part 4, update 1 · from one panel back to both
 
-App code [f560f808](https://github.com/aquabender/dsEmuRemastered/commit/f560f808). APK SHA-256 `1820351089f4eef300f142d05f3646af7f5843738c4e8526fe87a89b8e923430`, same signer as before. **It is not published yet.** Everything in this section comes from the simulator. There is no report from a Thor yet.
+App code [f560f808](https://github.com/aquabender/dsEmuRemastered/commit/f560f808). APK SHA-256 `1820351089f4eef300f142d05f3646af7f5843738c4e8526fe87a89b8e923430`, same signer as before. Both files in the [published pre-release](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m6-part-4-update-1-debug) were read back from the public links, and their hashes match. Everything in this section comes from the simulator. There is no report from a Thor yet.
 
 ### What the owner reported
 
@@ -1030,7 +1030,7 @@ These checks are new:
 
 ### Thor verification
 
-Open. The owner gets this list with the build:
+Open. The build was published on 2026-12-29. The owner has this list, and the release notes have it with the same numbers:
 
 1. Start a game with both panels and open **L3 → System**. Is there a row **Last crash** at the end? Please send what it shows. If the device was not restarted since part 4 crashed, it may say why that happened.
 2. Switch **Display → Panels** to **One** and back to **Both**. Does the game go on, on both panels? If not, please send **Last problem** or **Last crash** too.

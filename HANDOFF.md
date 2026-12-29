@@ -12,7 +12,7 @@ On 2026-12-28 the owner tried the published part 4 on their Thor: "trying to swa
 - The pad stays on its row when a choice adds or removes rows above it, and the note about Wide 3D in the Display tab is right after a change of the panels.
 - **The touch is intended and stays as it is.** The top screen of a DS cannot feel a touch, so a finger on its small picture reaches the touch screen below it.
 
-[Milestone 6](docs/MILESTONE-6.md#back-to-both-panels) says how it works. This is tested in the simulator only. **The build is not published yet. The owner has been asked.** The newest release is still [twinleaf-m6-part-4-debug](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m6-part-4-debug), which has the crash.
+[Milestone 6](docs/MILESTONE-6.md#back-to-both-panels) says how it works. This is tested in the simulator only. The owner approved the build, and it was published on 2026-12-29 as [twinleaf-m6-part-4-update-1-debug](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m6-part-4-update-1-debug), the newest release. **There is no report from the Thor on it yet.**
 
 ## 2. Files
 
@@ -26,7 +26,7 @@ The app code is at f560f808 on `thor-dual-screen`. Later commits only change tes
 
 ## 3. Build status
 
-Passing for arm64-v8a, armeabi-v7a and x86_64. APK SHA-256 `1820351089f4eef300f142d05f3646af7f5843738c4e8526fe87a89b8e923430`, same signer as before, versionCode 40, built from f560f808. The local package is `../Milestone-6-part-4-update-1/`.
+Passing for arm64-v8a, armeabi-v7a and x86_64. APK SHA-256 `1820351089f4eef300f142d05f3646af7f5843738c4e8526fe87a89b8e923430`, same signer as before, versionCode 40, built from f560f808. The local package is `../Milestone-6-part-4-update-1/`. The files of the release were read back from the public links, and their hashes match.
 
 Everything passes on this build: 77 JVM tests, 21 instrumentation tests, 131 checks of `one_panel_test.py`, 92 of `library_test.py`, 53 of `menu_test.py`, 19 of `scene_test.py` and 70 of `resume_test.py`, the last ones both with the states in the app's own folder and beside the games. 15 views of the test scenes are identical to part 4 with one and with two panels, pixel by pixel, except for a dot that moves.
 
@@ -62,7 +62,7 @@ The native libraries and the assets are byte-identical to part 4. The [test repo
 
 ## 5. Exact next step
 
-1. **Ask the owner whether the build in `../Milestone-6-part-4-update-1/` should be published,** if they have not answered yet. The planned tag is `twinleaf-m6-part-4-update-1-debug`. A yes counts for one build only. The section on publishing below says how. Then ask for the result of the [four checks](docs/TESTS.md#thor-verification-11), above all for the text behind **System → Last crash** and **Last problem**. It says what went wrong and where in the code. Start there if the switch still crashes. Do not start something new before that, unless they ask for it themself.
+1. The owner tests this release on their Thor. They have [four checks](docs/TESTS.md#thor-verification-11), which are also in the release notes. Ask for the result, above all for the text behind **System → Last crash** and **Last problem**. It says what went wrong and where in the code. Start there if the switch still crashes. Do not start something new before that, unless they ask for it themself. Ask before every release. A yes counts for one build only.
 2. If the owner reports from the Thor, act on that first. For the library, start with `ui/romlist/LibraryPanels.kt` (panels, pad, which game is chosen) and `LibraryMenu.kt` (content of the tabs). For the menu in a game, start with `ui/menu/TabbedMenu.kt` and `EmulatorMenu.kt`. For the screens on one panel, start with `impl/layout/OnePanel.kt` and `EmulatorActivity.arrange`. For a panel that stays black or a crash while the panels change, start with `EmulatorSurfaceView.kt` and `FrameRenderCoordinator.kt`. For the sides, start with `SideLines.cpp`. For things that the game leaves out, start with `wide3d.txt` and `Widescreen.kt`. For going on after a game was left, start with `EmulatorViewModel.kt` and `FileSystemSaveStatesRepository.kt`.
 3. Milestone 6 is complete with this step. Nothing after it has a go-ahead. The [table](docs/MILESTONE-6.md#what-the-video-shows) says what the owner's video shows and what comes next, Milestone 7: sharper textures and light.
 
@@ -113,7 +113,7 @@ The Python lines need the simulator. The last six also need the installed app an
 
 ### Publishing a release
 
-Only when the owner asks. `gh` is not installed on this PC, so every release since part 3 of Milestone 3 was published with a git push and a [one-off GitHub Actions job](https://github.com/aquabender/dsEmuRemastered/actions/runs/52372052510):
+Only when the owner asks. `gh` is not installed on this PC, so every release since part 3 of Milestone 3 was published with a git push and a [one-off GitHub Actions job](https://github.com/aquabender/dsEmuRemastered/actions/runs/52415556570):
 
 1. Make a new Git repository outside this one with `core.autocrlf` set to false. Add the release files, SHA256.txt, notes.md and a workflow with `permissions: contents: write`.
 2. Let the workflow run on pushes to a temporary branch such as `publish/m6-part-2`. It runs `sha256sum --check --strict SHA256.txt`, then `gh release create <tag> --repo "$GITHUB_REPOSITORY" --target <commit> --prerelease --title <title> --notes-file notes.md <files>` with `GH_TOKEN: ${{ github.token }}`.
