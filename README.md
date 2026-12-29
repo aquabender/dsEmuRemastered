@@ -10,7 +10,7 @@ This milestone is new and has no release yet. The [plan](docs/MILESTONE-7.md) sa
 
 ![A sign, a tree and an eye with Original, Smooth and Sharp textures](docs/avd/textures.jpg)
 
-DS games put small pictures on their 3D surfaces, and a DS shows their pixels as squares. **Graphics → Textures** draws them again with clean edges while you play. It needs no HD pack and works with every game.
+DS games put small pictures on their 3D surfaces, and a DS shows their pixels as squares. **Graphics → Textures** draws them again with clean edges while you play. It needs no HD pack and is not made for certain games.
 
 - **Original** keeps the squares of the DS. **Smooth** has soft borders, and **Sharp** has crisp ones.
 - Every game keeps its own choice, and all of them start with Original. A change shows at once behind the menu.
@@ -21,7 +21,7 @@ DS games put small pictures on their 3D surfaces, and a DS shows their pixels as
 
 ![An island and a shore, once as the DS shows them and once with all three kinds of light](docs/avd/light.jpg)
 
-On a DS, things throw no shadows on each other. Three more rows in **Graphics** add light to every game that shows a 3D world:
+On a DS, things throw no shadows on each other. Three more rows in **Graphics** add light to the 3D world of a game:
 
 - **Soft shadows** darkens corners and the ground under things, so that they stand on it.
 - **Rim light** draws a thin light along the edges of figures and objects.

@@ -133,10 +133,13 @@ A sun stands over the scene, and things throw a shadow on the ground and on each
 | --- | --- |
 | With everything off, all older test scenes look the same as before, pixel by pixel | Done in the simulator, against the newest release |
 | Every texture format of the DS works, with repeated, mirrored and cut-out pictures | Done in the simulator, with the native test |
+| The sun stays where it is while the camera turns, also where the world rolls below the player | Done in the simulator, with the native test and with recorded walks in both games |
+| Skies, horizons, closed rooms, menus and texts get no wrong light | Done in the simulator, with four own scenes |
+| The light works with a wide picture, with 3D on both screens and with an HD pack | Done in the simulator |
 | Letters, dots and gradients stay what they are, and repeated ground has no seams | Done in the simulator, with the native test |
 | 2D layers and flat pictures in their own size do not change | Done in the simulator, with Prism Studio |
 | The images of an HD pack come first | Done in the simulator, with Prism Gallery |
 | A change shows at once in a paused game, and it is still there after a restart | Done in the simulator |
-| The game keeps its speed in the simulator while new textures arrive | Done in the simulator: 60 pictures a second with every choice |
+| The game keeps its speed in the simulator, also while new textures arrive | Done in the simulator: 60 pictures a second with every choice and with everything at once |
 | Both games of the owner run with it in the simulator without a fault in the picture | Done, in 12 saved places |
 | The owner tries it on the Thor | Open |

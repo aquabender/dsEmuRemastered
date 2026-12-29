@@ -1196,3 +1196,81 @@ Open. This is what only the Thor can show:
 2. Play for ten minutes with Sharp and your usual 3D resolution. Does it stay as smooth as with Original? If not, does a lower 3D resolution help?
 3. Look for faults: missing parts of figures, thin lines, wrong colors, flicker. Please note the game and the place.
 4. Is the text in menus and dialogs still as crisp as before?
+
+## Milestone 7, parts 2 to 4 · light
+
+App code [76d7065b](https://github.com/aquabender/dsEmuRemastered/commit/76d7065b), together with part 1. Not released yet. Every number in this section comes from the PC and the simulator. Nothing of it has been tried on a Thor.
+
+**Graphics** has three new rows, **Soft shadows**, **Rim light** and **Sun shadows**, see [the method](MILESTONE-7.md#light). These tests are new:
+
+| Test | What it checks | Result |
+| --- | --- | --- |
+| `tools/light/test_light.py <serial>` | Without a game: how depth becomes distance, which way is up, where the sun stands while the camera turns, what throws a shadow, closed rooms, and two cameras by turns. 160 random scenes are compared with rays that the test follows by itself | 24679 of 24679 |
+| `tools/light/picture_test.py <serial>` | The picture on the display with five own scenes: where it gets darker or brighter, what must not change, skies and horizons, a closed room, a wide picture, 3D on both screens, an HD pack, the menu, a restart and the software renderer | 103 of 103 |
+| `tools/check_shaders.py` | Every shader that is new or changed, for OpenGL ES 3.1 and 3.2 | 52 of 52 |
+
+### Do the tests notice a fault?
+
+Copies of the code got one fault each, and the native test had to notice it: 166 of 166. A run with the address checker of the compiler found no fault in the use of memory.
+
+### If the graphics chip refuses a shader
+
+The simulator cannot tell whether the chip of the Thor takes every new shader. So the app keeps the reason if one is refused, and the game goes on without that part. A test build broke the shaders of the light, of the sun and of sharper textures on purpose, one after the other. The game went on each time, the other parts still worked, and **System → Last problem** had the message of the driver.
+
+### The owner's games
+
+Both ran in the simulator from the owner's own copies with all three kinds of light on Strong. The pictures of 12 saved places were compared by eye. In 45 places the test counted how much of the picture lies in the shadow of the sun, and 19 recorded walks and turns show how steady the sun stands. No run crashed.
+
+| What was wrong | Where | Now |
+| --- | --- | --- |
+| The sun turned with the player | Outdoors in Animal Crossing, where the world rolls below the player like a log | It moves by 0.05° per picture at most |
+| Bright lines on floors that end in the dark | Houses and the museum in Animal Crossing | Gone, the rim light follows the color of the surface |
+| A whole picture in the shadow | A sky in a film of Phantom Hourglass | No sun shadows there |
+| Shadows and rims on a painted sky | Prism Road | Gone, light ends earlier on what stands upright |
+| A bright line where water meets the horizon | Prism Isle | Gone |
+| Dark inside, because the walls have two sides | Prism Gallery | The sun shines through walls that keep nearly all of it out |
+| Fine stripes on surfaces nearly in line with the sun | Trees in Prism Isle | Gone, a shadow is compared with the slope of the surface |
+
+The lower four came from the own scenes. In both games, 3 to 51 percent of the picture lies in the shadow of the sun, except for that one sky.
+
+### Speed
+
+Measured at 4× resolution, two runs each. All of them had 60 pictures a second.
+
+| Processor time per second | Prism Studio | Phantom Hourglass, village | Animal Crossing, in front of the house |
+| --- | --- | --- | --- |
+| Everything off | 0.44 and 0.47 s | 0.73 and 0.75 s | 0.64 and 0.65 s |
+| Soft shadows, Strong | 0.47 and 0.50 s | 0.78 and 0.79 s | 0.66 and 0.73 s |
+| Rim light, Strong | 0.49 and 0.52 s | 0.73 and 0.76 s | 0.63 and 0.70 s |
+| Sun shadows, Strong | 0.52 and 0.61 s | 0.83 and 0.86 s | 0.73 and 0.77 s |
+| All three | 0.50 and 0.52 s | 0.86 and 0.89 s | 0.76 and 0.79 s |
+| All three and Sharp textures | 0.51 and 0.64 s | 0.91 and 0.94 s | 0.78 and 0.83 s |
+
+The app itself needs 0.1 to 0.4 ms per picture to find the ground and the sun and to collect what throws a shadow. The rest is what OpenGL of the simulator needs to draw it. **The graphics chip of the PC draws the pictures here, so none of this predicts the Thor.**
+
+One thing showed up beside this. The native code of every build so far is compiled without optimization, as Android's tools do it for debug builds. A test build with it needed 24 to 38 percent less processor time in the same three places. It is not part of this build, because it changes the whole emulator and needs tests of its own.
+
+### Everything that worked before
+
+- The app builds for arm64-v8a, armeabi-v7a and x86_64 from 76d7065b. APK SHA-256 `292b41a55f0cc951c01f87597c0142778063c00e268fe92fc0965e8ece82c2b7`, same signer and same permissions as the newest release. Every test in this section ran on exactly this file.
+- All 80 JVM tests and all 21 instrumentation tests passed.
+- Sharper textures: 2649 of 2649 checks of `tools/textures/test_textures.py` and 41 of 41 of `tools/textures/scene_test.py`.
+- Every older check passed with the light and the textures off: 137 of `tools/menu/one_panel_test.py`, 19 of `tools/widescreen/scene_test.py`, 55 of `tools/menu/menu_test.py`, 94 of `tools/menu/library_test.py` and 140 of `tools/states/resume_test.py`, the last ones with the saves in the app's own folder and next to the games.
+- 15 views of the test scenes were compared with the newest release pixel by pixel, once with one panel and once with two. 14 are identical each time, and the last one, the panel test, only differs in its white dot, which always moves. One view with two panels had to be taken again, because the simulator had not shown the second panel of the older build yet. Then it was identical in three of three tries.
+
+### Not tested
+
+- Speed, heat and battery on the Thor. The shaders compile for its OpenGL ES version, but they have not run on its graphics chip.
+- Other commercial games than these two. A game with a night or a sun of its own can look wrong with sun shadows.
+- Input latency.
+
+### Thor verification
+
+Open. This is what only the Thor can show, together with [the list of part 1](#thor-verification-13):
+
+1. Open **L3 → Graphics** in a game and try **Soft shadows**, **Rim light** and **Sun shadows**, one after the other, with Soft and Strong. Does every change show at once?
+2. Switch all three to Strong and play for ten minutes with your usual 3D resolution. Does it stay as smooth as before? If not, which of the three makes the difference?
+3. Turn the camera and walk around with Sun shadows. Do the shadows stay on the ground, or do they jump, flicker or show stripes?
+4. Look for faults: black areas, shadows over menus or texts, light where nothing is. Please note the game and the place.
+5. Switch everything off again. Does the game look the same as before?
+6. Look at the end of **L3 → System**. Is there a new **Last problem** or **Last crash**? Then please send the text.
