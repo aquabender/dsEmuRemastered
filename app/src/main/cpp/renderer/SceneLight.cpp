@@ -65,7 +65,7 @@ vec3 FromSun(vec3 place)
 
 const char* Common = R"(
 uniform highp sampler2D Depth;
-uniform sampler2D Shadow;
+uniform highp sampler2D Shadow;
 // The size of the picture, how many of its pixels one pixel of the shadows stands for, and an axis for the second pass.
 uniform ivec4 uSize;
 // Half of the view at a distance of 1.

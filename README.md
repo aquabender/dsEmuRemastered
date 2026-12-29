@@ -2,9 +2,11 @@
 
 An Android 13 handheld fork of [melonDS Android 2.0.1](UPSTREAM.md). It keeps the upstream native core, JNI namespace, emulator clock, audio, library and storage picker. The Thor Dual preset adds independent physical display assignment, shared-frame rendering on two panels, configurable scaling and stylus handling. See [progress](docs/PROGRESS.md) and the [test report](docs/TESTS.md).
 
-## Milestone 7 · sharper textures
+## Milestone 7 · sharper textures and light
 
-This part is new and has no release yet. The [plan](docs/MILESTONE-7.md) shows what follows: soft shadows in corners, rim light and sun shadows.
+This milestone is new and has no release yet. The [plan](docs/MILESTONE-7.md) says how each part works.
+
+### Sharper textures
 
 ![A sign, a tree and an eye with Original, Smooth and Sharp textures](docs/avd/textures.jpg)
 
@@ -14,7 +16,22 @@ DS games put small pictures on their 3D surfaces, and a DS shows their pixels as
 - Every game keeps its own choice, and all of them start with Original. A change shows at once behind the menu.
 - The images of an HD pack come first. Only what a pack leaves out is drawn again.
 - 2D menus and texts do not change. Films keep their squares too, because they show something new all the time.
-- It needs OpenGL ES 3.1. How much speed it costs on a Thor is not known yet.
+
+### Light
+
+![An island and a shore, once as the DS shows them and once with all three kinds of light](docs/avd/light.jpg)
+
+On a DS, things throw no shadows on each other. Three more rows in **Graphics** add light to every game that shows a 3D world:
+
+- **Soft shadows** darkens corners and the ground under things, so that they stand on it.
+- **Rim light** draws a thin light along the edges of figures and objects.
+- **Sun shadows** puts a sun over the scene, and things throw a shadow on the ground.
+
+Each one is Off at first, and Soft and Strong show at once behind the menu. Every game keeps its own choice. Menus, texts and everything else that a game draws flat stay as they are.
+
+The sun may not fit every game. The app cannot know where a game has its own sun, so it also shines at night and in houses. If that looks wrong, switch only Sun shadows off.
+
+Sharper textures and light need OpenGL ES 3.1. How much speed they cost on a Thor is not known yet. If a game gets slower, use fewer of them or a lower 3D resolution.
 
 ## Milestone 6 · one menu with tabs
 
