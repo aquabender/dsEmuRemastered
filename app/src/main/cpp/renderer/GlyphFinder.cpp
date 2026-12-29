@@ -1,8 +1,11 @@
 #include "GlyphFinder.h"
 
 #include <algorithm>
+#include <cmath>
 #include <stdlib.h>
 #include <tuple>
+
+#include "TexturePack.h"
 
 namespace Twinleaf
 {
@@ -15,6 +18,8 @@ constexpr u32 NotInk = 0xFFFFFFFF;
 /// Columns of a row window left and right of the anchor.
 constexpr int Before = 31, After = 32;
 constexpr int MaxRun = 24, ShortRun = 8;
+/// The part of the window that every shape is compared with first: eight columns of the lines below the anchor.
+constexpr int NearLeft = 3, NearColumns = 8, NearLines = 4;
 
 u32 RunKey(int length, u32 below) { return u32(length) << 26 | below; }
 u32 ShortKey(int length, u32 below) { return u32(length) << (ShortRun + 2) | below; }
@@ -37,30 +42,56 @@ u32 Shown(u32 color, u32 control)
 }
 }
 
-GlyphFinder::GlyphFinder(const std::vector<PackFont>& fonts)
-    : Colors(Width * Height), Owners(Width * Height)
+LetterFont LetterFont::From(const PackFont& font)
+{
+    LetterFont look;
+    look.Cover = {0};
+    for (const auto& cell : font.Cells)
+    {
+        look.Cells.push_back({cell.Width, cell.Height});
+        for (int y = 0; y < cell.Height; y++)
+            for (int x = 0; x < cell.Width; x++)
+            {
+                const u8* source = &font.Source.Pixels[((cell.Y + y) * font.Source.Width + cell.X + x) * 4];
+                look.Pixels.push_back(source[3] < 128 ? 0 : source[0] >= 128 ? 1 : 2);
+            }
+    }
+    return look;
+}
+
+GlyphFinder::GlyphFinder(const std::vector<LetterFont>& fonts)
+    : Colors(size_t(Across) * (Height + 1 + Under), NotInk), Owners(Width * Height)
 {
     for (int font = 0; font < int(fonts.size()); font++)
     {
         FirstCells.push_back(int(CellWidths.size()));
+        Covers.push_back(fonts[font].Cover);
+        Ranks.push_back(fonts[font].Rank);
         int height = 0;
-        for (int cell = 0; cell < int(fonts[font].Cells.size()); cell++)
+        size_t pixel = 0;
+        for (int index = 0; index < int(fonts[font].Cells.size()); index++)
         {
-            CellWidths.push_back(fonts[font].Cells[cell].Width);
-            height = std::max(height, fonts[font].Cells[cell].Height);
-            Prepare(fonts[font], font, cell);
+            const auto& cell = fonts[font].Cells[index];
+            CellWidths.push_back(cell.Width);
+            height = std::max(height, cell.Height);
+            Prepare(fonts[font], pixel, font, index);
+            pixel += size_t(cell.Width) * cell.Height;
         }
         LineHeights.push_back(height);
     }
     ShortRuns.resize(size_t(ShortRun + 1) << (ShortRun + 2));
-    for (const auto& [key, shapes] : Runs)
+    for (auto& [key, bucket] : Runs)
+    {
+        // Nothing fits these.
+        while (bucket.Near.size() % Bucket::Lanes != 0) bucket.Near.push_back(1), bucket.Known.push_back(0);
         if (const int length = int(key >> 26); length <= ShortRun)
-            ShortRuns[ShortKey(length, key & 0x3FFFFFF)] = &shapes;
+            ShortRuns[ShortKey(length, key & 0x3FFFFFF)] = &bucket;
+    }
 }
 
-bool GlyphFinder::Prepare(const PackFont& font, int fontIndex, int cellIndex)
+bool GlyphFinder::Prepare(const LetterFont& font, size_t firstPixel, int fontIndex, int cellIndex)
 {
-    enum : u8 { Clear, Ink, Dark };
+    enum : u8 { Clear, Ink };
     const auto& cell = font.Cells[cellIndex];
     const int across = cell.Width + 2, down = cell.Height + 2;
 
@@ -70,11 +101,9 @@ bool GlyphFinder::Prepare(const PackFont& font, int fontIndex, int cellIndex)
     for (int y = 0; y < cell.Height; y++)
         for (int x = 0; x < cell.Width; x++)
         {
-            const u8* source = &font.Source.Pixels[((cell.Y + y) * font.Source.Width + cell.X + x) * 4];
-            if (source[3] < 128) continue;
-            const bool ink = source[0] >= 128;
-            pixels[(y + 1) * across + x + 1] = ink ? Ink : Dark;
-            if (ink && top < 0) left = x, top = y;
+            const u8 color = font.Pixels[firstPixel + y * cell.Width + x];
+            pixels[(y + 1) * across + x + 1] = color;
+            if (color == Ink && top < 0) left = x, top = y;
         }
     if (top < 0) return false;
 
@@ -96,6 +125,7 @@ bool GlyphFinder::Prepare(const PackFont& font, int fontIndex, int cellIndex)
     };
 
     int last = 0, right = 0, leftmost = 0;
+    std::vector<std::pair<u8, Offset>> others;
     for (int y = -top - 1; y <= cell.Height - top; y++)
         for (int x = -left - 1; x <= cell.Width - left; x++)
         {
@@ -107,11 +137,17 @@ bool GlyphFinder::Prepare(const PackFont& font, int fontIndex, int cellIndex)
                 leftmost = std::min(leftmost, x);
                 right = std::max(right, x);
             }
-            else if (at(x, y) == Dark) shape.ShadowPixels.push_back(offset);
+            else if (at(x, y) != Clear) others.push_back({at(x, y), offset});
             else if (touches(x, y, true)) shape.Around.push_back(offset);
         }
-    // Too wide for the row window. No DS font comes close.
-    if (leftmost <= -Before || right >= After) return false;
+    // Too large for the row window. No DS font comes close.
+    if (leftmost <= -Before || right >= After || cell.Width >= Side || cell.Height > Under - 2) return false;
+    std::stable_sort(others.begin(), others.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
+    for (const auto& [color, offset] : others)
+    {
+        shape.Colors.push_back(color);
+        shape.OtherPixels.push_back(offset);
+    }
 
     for (int y = -1; y <= last + 1; y++)
     {
@@ -125,13 +161,6 @@ bool GlyphFinder::Prepare(const PackFont& font, int fontIndex, int cellIndex)
         shape.Known.push_back(known);
     }
 
-    // Gradients usually run down the screen, so the best stand-in lies on the same line.
-    const auto cost = [](Offset from, Offset to) { return abs(from.X - to.X) + abs(from.Y - to.Y) * 6; };
-    for (const auto* list : {&shape.InkPixels, &shape.ShadowPixels})
-        for (const Offset pixel : *list)
-            shape.Background.push_back(*std::min_element(shape.Around.begin(), shape.Around.end(),
-                [&](Offset a, Offset b) { return cost(pixel, a) < cost(pixel, b); }));
-
     const bool block = int(shape.InkPixels.size()) == (right - leftmost + 1) * (last + 1);
     shape.Strong = !block && shape.InkPixels.size() >= 8;
     shape.Distinct = !block && shape.InkPixels.size() >= 12;
@@ -143,28 +172,37 @@ bool GlyphFinder::Prepare(const PackFont& font, int fontIndex, int cellIndex)
     for (int x = -1; x <= length; x++) below |= u32(at(x, 1) == Ink) << (x + 1);
 
     auto& bucket = Runs[RunKey(length, below)];
-    for (const int other : bucket)
+    for (const int other : bucket.Shapes)
     {
         // A look-alike such as O and 0. The same shape at another height in its cell is
         // kept, because the line it stands on tells a comma from an apostrophe.
         const Shape& known = Shapes[other];
         if (known.Font == fontIndex && known.AnchorX == shape.AnchorX && known.AnchorY == shape.AnchorY
-            && known.Ink == shape.Ink && known.ShadowPixels.size() == shape.ShadowPixels.size())
+            && known.Ink == shape.Ink && known.Colors == shape.Colors)
             return false;
     }
     LongestRun = std::max(LongestRun, length);
-    ReachLeft = std::max(ReachLeft, 1 - leftmost);
-    ReachRight = std::max(ReachRight, right + 1);
-    bucket.push_back(int(Shapes.size()));
+    shape.Left = leftmost - 1;
+    shape.Right = right + 1;
+    u32 near = 0, nearKnown = 0;
+    for (int line = 0; line < NearLines && line + 2 < int(shape.Ink.size()); line++)
+    {
+        const auto part = [&](u64 row) { return u32(row >> (Before - NearLeft) & ((1 << NearColumns) - 1)) << (line * NearColumns); };
+        near |= part(shape.Ink[line + 2]);
+        nearKnown |= part(shape.Known[line + 2]);
+    }
+    bucket.Near.push_back(near);
+    bucket.Known.push_back(nearKnown);
+    bucket.Shapes.push_back(int(Shapes.size()));
     Shapes.push_back(std::move(shape));
     return true;
 }
 
 void GlyphFinder::ReadColors(const u32* planes)
 {
-    u32* out = Colors.data();
     for (int y = 0; y < Height; y++, planes += Stride)
     {
+        u32* out = &Colors[(y + 1) * Across + Side];
         const u32 display = (planes[Width * 3] >> 16) & 3;
         for (int x = 0; x < Width; x++)
         {
@@ -177,13 +215,9 @@ void GlyphFinder::ReadColors(const u32* planes)
 void GlyphFinder::FindMatches()
 {
     Matches.clear();
-    // Lines above and below the screen hold no ink.
-    static const std::vector<u32> outside(Width, NotInk);
     for (int y = 0; y < Height; y++)
     {
-        const u32* row = &Colors[y * Width];
-        const u32* above = y ? row - Width : outside.data();
-        const u32* under = y + 1 < Height ? row + Width : outside.data();
+        const u32 *row = At(0, y), *above = At(0, y - 1), *under = At(0, y + 1);
         for (int x = 0, end; x < Width; x = end)
         {
             const u32 color = row[x];
@@ -192,7 +226,7 @@ void GlyphFinder::FindMatches()
             const int length = end - x;
             if (color == NotInk || length > LongestRun) continue;
 
-            const int from = std::max(x - 1, 0), to = std::min(end, Width - 1);
+            const int from = x - 1, to = end;
             bool top = true;
             for (int i = from; i <= to && top; i++) top = above[i] != color;
             if (!top) continue;
@@ -201,7 +235,7 @@ void GlyphFinder::FindMatches()
             for (int i = from; i <= to; i++) below |= u32(under[i] == color) << (i - x + 1);
             if (length <= ShortRun)
             {
-                if (const auto* shapes = ShortRuns[ShortKey(length, below)]) TryShapes(*shapes, x, y, color);
+                if (const auto* bucket = ShortRuns[ShortKey(length, below)]) TryShapes(*bucket, x, y, color);
             }
             else if (const auto found = Runs.find(RunKey(length, below)); found != Runs.end())
                 TryShapes(found->second, x, y, color);
@@ -209,48 +243,78 @@ void GlyphFinder::FindMatches()
     }
 }
 
-void GlyphFinder::TryShapes(const std::vector<int>& shapes, int x, int y, u32 color)
+void GlyphFinder::TryShapes(const Bucket& bucket, int x, int y, u32 color)
 {
-    // Which pixels around the anchor have its color, worked out one row at a time as needed.
-    u64 window[80];
-    int ready = 0;
-    const auto row = [&](int index) {
-        for (; ready <= index; ready++)
-        {
-            u64 bits = 0;
-            const int line = y + ready - 1;
-            if (line >= 0 && line < Height)
-            {
-                const u32* pixels = &Colors[line * Width];
-                for (int i = std::max(x - ReachLeft, 0); i <= std::min(x + ReachRight, Width - 1); i++)
-                    bits |= u64(pixels[i] == color) << (i - x + Before);
-            }
-            window[ready] = bits;
-        }
-        return window[index];
-    };
-
-    for (const int index : shapes)
+    u32 near = 0;
+    for (int line = 0; line < NearLines; line++)
     {
-        const Shape& shape = Shapes[index];
-        // The last pixel rules out most lookalikes, such as anything that starts like an i.
-        const int lastX = x + shape.InkPixels.back().X, lastY = y + shape.InkPixels.back().Y;
-        if (lastX < 0 || lastX >= Width || lastY >= Height || Colors[lastY * Width + lastX] != color) continue;
-        bool same = true;
-        for (int i = 0; i < int(shape.Ink.size()) && same; i++)
-            same = (row(i) & shape.Known[i]) == shape.Ink[i];
-        if (!same) continue;
-
-        u32 shadow = 0;
-        for (size_t i = 0; i < shape.ShadowPixels.size() && same; i++)
-        {
-            const int sx = x + shape.ShadowPixels[i].X, sy = y + shape.ShadowPixels[i].Y;
-            const u32 found = sx < 0 || sy < 0 || sx >= Width || sy >= Height ? NotInk : Colors[sy * Width + sx];
-            if (!i) shadow = found;
-            same = found == shadow && found != NotInk && found != color;
-        }
-        if (same) Matches.push_back({index, x, y, color, shadow});
+        const u32* pixels = At(x - NearLeft, y + 1 + line);
+        u32 bits = 0;
+        for (int i = 0; i < NearColumns; i++) bits |= u32(pixels[i] == color) << i;
+        near |= bits << (line * NearColumns);
     }
+
+    for (size_t first = 0; first < bucket.Near.size(); first += Bucket::Lanes)
+    {
+        // Written so that the compiler can compare a whole group at once.
+        u32 any = 0;
+        for (size_t i = first; i < first + Bucket::Lanes; i++) any |= u32((near & bucket.Known[i]) == bucket.Near[i]);
+        if (!any) continue;
+        for (size_t i = first; i < first + Bucket::Lanes; i++)
+            if ((near & bucket.Known[i]) == bucket.Near[i]) TryShape(bucket.Shapes[i], x, y, color);
+    }
+}
+
+void GlyphFinder::TryShape(int index, int x, int y, u32 color)
+{
+    const Shape& shape = Shapes[index];
+    // From below, because the lines close to the anchor have already been compared.
+    for (int line = int(shape.Ink.size()) - 1; line >= 0; line--)
+    {
+        // Which pixels around the anchor have its color.
+        const u32* pixels = At(x, y + line - 1);
+        u64 bits = 0;
+        for (int i = shape.Left; i <= shape.Right; i++) bits |= u64(pixels[i] == color) << (i + Before);
+        if ((bits & shape.Known[line]) != shape.Ink[line]) return;
+    }
+
+    // Every other color of the font has to be one color here too, and not that of the ink.
+    u32 others[256];
+    bool present[256] = {};
+    for (size_t i = 0; i < shape.OtherPixels.size(); i++)
+    {
+        const u32 found = *At(x + shape.OtherPixels[i].X, y + shape.OtherPixels[i].Y);
+        const u8 number = shape.Colors[i];
+        if (!present[number]) present[number] = true, others[number] = found;
+        if (found != others[number] || found == NotInk || found == color) return;
+    }
+    if (!Between(shape.Font, color, others, present)) return;
+    u32 shadow = 0;
+    const auto& covers = Covers[shape.Font];
+    for (size_t i = 0; i < covers.size(); i++)
+        if (present[i + 2] && covers[i] == 0) { shadow = others[i + 2]; break; }
+    Matches.push_back({index, x, y, color, shadow});
+}
+
+/// Whether the shades of a soft letter lie where they should, on the way from the ink to a color behind the letter.
+bool GlyphFinder::Between(int font, u32 ink, const u32* others, const bool* present) const
+{
+    const auto& covers = Covers[font];
+    int lightest = -1;
+    for (size_t i = 0; i < covers.size(); i++)
+        if (present[i + 2] && covers[i] > 0 && (lightest < 0 || covers[i] < covers[lightest])) lightest = int(i);
+    if (lightest < 0) return true;
+    for (size_t i = 0; i < covers.size(); i++)
+    {
+        if (!present[i + 2] || covers[i] == 0 || int(i) == lightest) continue;
+        const float part = (1 - covers[i]) / (1 - covers[lightest]);
+        for (int shift = 0; shift < 24; shift += 8)
+        {
+            const float from = float((ink >> shift) & 0x3F), to = float((others[lightest + 2] >> shift) & 0x3F);
+            if (std::abs(from + (to - from) * part - float((others[i + 2] >> shift) & 0x3F)) > 12) return false;
+        }
+    }
+    return true;
 }
 
 /// Decides which matches are letters. Larger glyphs come first, so the dot of an i is no period.
@@ -284,14 +348,14 @@ void GlyphFinder::Settle()
         const auto owner = [&](Offset pixel) -> int& { return Owners[(match.Y + pixel.Y) * Width + match.X + pixel.X]; };
         const int slot = owner(shape.InkPixels[0]);
         bool fits = slot < 0 || slotSizes[slot] == shape.Size();
-        for (const auto* list : {&shape.InkPixels, &shape.ShadowPixels})
+        for (const auto* list : {&shape.InkPixels, &shape.OtherPixels})
             for (const Offset pixel : *list) fits = fits && owner(pixel) == slot;
         if (!fits) continue;
         match.Slot = slot;
         if (slot >= 0) continue;
         match.Slot = int(slotSizes.size());
         slotSizes.push_back(shape.Size());
-        for (const auto* list : {&shape.InkPixels, &shape.ShadowPixels})
+        for (const auto* list : {&shape.InkPixels, &shape.OtherPixels})
             for (const Offset pixel : *list) owner(pixel) = match.Slot;
     }
 
@@ -331,10 +395,12 @@ void GlyphFinder::Settle()
     }
 
     // The match with the closest letters wins its slot.
+    const auto better = [this](const Match& a, const Match& b) {
+        return std::make_pair(Ranks[Shapes[a.Shape].Font], a.Support) < std::make_pair(Ranks[Shapes[b.Shape].Font], b.Support);
+    };
     std::vector<const Match*> best(slotSizes.size(), nullptr);
     for (const Match& match : Matches)
-        if (match.Slot >= 0 && match.Support >= 0
-            && (!best[match.Slot] || match.Support < best[match.Slot]->Support))
+        if (match.Slot >= 0 && match.Support >= 0 && (!best[match.Slot] || better(match, *best[match.Slot])))
             best[match.Slot] = &match;
     std::vector<Match> kept;
     for (const Match* match : best)
@@ -342,9 +408,10 @@ void GlyphFinder::Settle()
     Matches = std::move(kept);
 }
 
-void GlyphFinder::Search(u32* planes, std::vector<Letter>& letters)
+void GlyphFinder::Search(const u32* planes, std::vector<Letter>& letters)
 {
     letters.clear();
+    Matches.clear();
     if (Shapes.empty()) return;
     ReadColors(planes);
     FindMatches();
@@ -358,15 +425,24 @@ void GlyphFinder::Search(u32* planes, std::vector<Letter>& letters)
         letters.push_back({shape.Font, shape.Cell, match.X - shape.AnchorX, match.Y - shape.AnchorY,
             Shown(match.Ink, control), Shown(match.Shadow, control)});
     }
-    for (const Match& match : Matches) PaintOver(planes, match);
 }
 
-/// Replaces a letter with the background around it. Dithering repeats every two pixels, so a
-/// pixel an even distance along the line is best, as long as it looks like that background.
-void GlyphFinder::PaintOver(u32* planes, const Match& match)
+/// Dithering repeats every two pixels, so a pixel an even distance along the line is best to fill a gap with,
+/// as long as it looks like the background around the letter.
+void GlyphFinder::Erase(u32* planes, size_t letter)
 {
-    const Shape& shape = Shapes[match.Shape];
+    const Match& match = Matches[letter];
+    Shape& shape = Shapes[match.Shape];
     const auto inside = [](int x, int y) { return x >= 0 && y >= 0 && x < Width && y < Height; };
+    if (shape.Background.empty())
+    {
+        // Gradients usually run down the screen, so the best stand-in lies on the same line.
+        const auto cost = [](Offset from, Offset to) { return abs(from.X - to.X) + abs(from.Y - to.Y) * 6; };
+        for (const auto* list : {&shape.InkPixels, &shape.OtherPixels})
+            for (const Offset pixel : *list)
+                shape.Background.push_back(*std::min_element(shape.Around.begin(), shape.Around.end(),
+                    [&](Offset a, Offset b) { return cost(pixel, a) < cost(pixel, b); }));
+    }
 
     u32 nearby[8];
     int count = 0;
@@ -374,20 +450,20 @@ void GlyphFinder::PaintOver(u32* planes, const Match& match)
     {
         const int x = match.X + offset.X, y = match.Y + offset.Y;
         if (count == 8 || !inside(x, y) || Owners[y * Width + x] >= 0) continue;
-        const u32 color = Colors[y * Width + x];
+        const u32 color = *At(x, y);
         if (std::find(nearby, nearby + count, color) == nearby + count) nearby[count++] = color;
     }
 
     const size_t inks = shape.InkPixels.size();
     for (size_t i = 0; i < shape.Background.size(); i++)
     {
-        const Offset pixel = i < inks ? shape.InkPixels[i] : shape.ShadowPixels[i - inks];
+        const Offset pixel = i < inks ? shape.InkPixels[i] : shape.OtherPixels[i - inks];
         const int x = match.X + pixel.X, y = match.Y + pixel.Y;
         int fromX = match.X + shape.Background[i].X, fromY = match.Y + shape.Background[i].Y;
         for (const int step : {-2, 2, -4, 4, -6, 6})
         {
-            const int at = y * Width + x + step;
-            if (!inside(x + step, y) || Owners[at] >= 0 || std::find(nearby, nearby + count, Colors[at]) == nearby + count) continue;
+            if (!inside(x + step, y) || Owners[y * Width + x + step] >= 0
+                || std::find(nearby, nearby + count, *At(x + step, y)) == nearby + count) continue;
             fromX = x + step;
             fromY = y;
             break;

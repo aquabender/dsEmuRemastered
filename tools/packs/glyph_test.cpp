@@ -6,6 +6,7 @@
 #include <stdio.h>
 
 #include "GlyphFinder.h"
+#include "TexturePack.h"
 
 using namespace Twinleaf;
 using Letter = GlyphFinder::Letter;
@@ -115,6 +116,7 @@ std::vector<Letter> Find(GlyphFinder& finder, Screen& screen)
 {
     std::vector<Letter> letters;
     finder.Search(screen.Planes.data(), letters);
+    for (size_t i = 0; i < letters.size(); i++) finder.Erase(screen.Planes.data(), i);
     return letters;
 }
 
@@ -141,7 +143,7 @@ int main(int argc, char** argv)
 {
     if (argc != 2) return 2;
     const Font font = Load(argv[1]);
-    GlyphFinder finder({font.Pack});
+    GlyphFinder finder({LetterFont::From(font.Pack)});
     const u32 white = 0x3F3F3F;
 
     {
@@ -239,7 +241,7 @@ int main(int argc, char** argv)
                     if (original[at + 3] < 128 && original[at - width * 4 - 4 + 3] >= 128)
                         pixels[at] = pixels[at + 1] = pixels[at + 2] = 0, pixels[at + 3] = 255;
                 }
-        GlyphFinder both({font.Pack, shadowed});
+        GlyphFinder both({LetterFont::From(font.Pack), LetterFont::From(shadowed)});
         Screen page, blank;
         int x = 20, letters = 0;
         for (const char c : std::string("Shadow"))
@@ -283,7 +285,7 @@ int main(int argc, char** argv)
         const Screen* screen = entry.second;
         Screen copy;
         const double copying = Time(200, [&] { copy.Planes = screen->Planes; });
-        const double total = Time(200, [&] { copy.Planes = screen->Planes; finder.Search(copy.Planes.data(), letters); });
+        const double total = Time(200, [&] { copy.Planes = screen->Planes; letters = Find(finder, copy); });
         printf("%-16s %.3f ms, %zu letters\n", name, total - copying, letters.size());
     }
 

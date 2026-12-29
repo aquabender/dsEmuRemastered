@@ -1,0 +1,581 @@
+// Checks how the app reads the fonts of a game, sorts them out and draws them again. Run it with test_letters.py.
+#include <algorithm>
+#include <chrono>
+#include <cmath>
+#include <fstream>
+#include <iterator>
+#include <random>
+#include <set>
+#include <stdio.h>
+#include <string.h>
+#include <string>
+#include <sys/mman.h>
+#include <unistd.h>
+
+#include "GameFonts.h"
+#include "GameLetters.h"
+#include "GlyphFinder.h"
+#include "LetterPen.h"
+#include "SoftPen.h"
+
+using namespace Twinleaf;
+
+namespace
+{
+int failures = 0;
+
+#define CHECK(condition, ...) \
+    do { if (!(condition)) { failures++; printf("FAILED line %d: ", __LINE__); printf(__VA_ARGS__); printf("\n"); } } while (0)
+
+std::vector<u8> Load(const std::string& path)
+{
+    std::ifstream file(path, std::ios::binary);
+    return {std::istreambuf_iterator<char>(file), {}};
+}
+
+double Now()
+{
+    return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now().time_since_epoch()).count();
+}
+
+/// A copy of a file that ends where the memory of the process ends, so that reading one byte too far is a crash.
+class Fenced
+{
+public:
+    explicit Fenced(size_t most)
+    {
+        const size_t page = size_t(sysconf(_SC_PAGESIZE));
+        Room = (most + page - 1) / page * page;
+        Start = static_cast<u8*>(mmap(nullptr, Room + page, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0));
+        mprotect(Start + Room, page, PROT_NONE);
+    }
+    u8* Put(const u8* data, size_t size)
+    {
+        u8* at = Start + Room - size;
+        memcpy(at, data, size);
+        return at;
+    }
+
+private:
+    u8* Start;
+    size_t Room;
+};
+
+std::vector<GameFont> ReadAll(const u8* rom, size_t size, int slice = 1000000)
+{
+    FontReader reader(rom, size);
+    while (!reader.Continue(slice)) {}
+    return std::move(reader.Fonts);
+}
+
+/// The fonts that the script wrote down beside the game file.
+std::vector<GameFont> Expected(const std::vector<u8>& data)
+{
+    std::vector<GameFont> fonts;
+    size_t at = 0;
+    const auto number = [&] { u32 value; memcpy(&value, &data[at], 4); at += 4; return int(value); };
+    const int count = number();
+    for (int i = 0; i < count; i++)
+    {
+        GameFont font;
+        font.Width = number(), font.Height = number(), font.Count = number();
+        const size_t size = size_t(font.Width) * font.Height * font.Count;
+        font.Shades.assign(data.begin() + ptrdiff_t(at), data.begin() + ptrdiff_t(at + size));
+        at += size;
+        fonts.push_back(std::move(font));
+    }
+    return fonts;
+}
+
+bool Same(const GameFont& a, const GameFont& b)
+{
+    return a.Width == b.Width && a.Height == b.Height && a.Count == b.Count && a.Shades == b.Shades;
+}
+
+/// Draws a cell from digits, where a dot is clear.
+std::vector<u8> Draw(LetterPen& pen, int width, const std::string& cell, int scale, int top = 1)
+{
+    std::vector<u8> cover;
+    for (const char c : cell) cover.push_back(c == '.' ? 0 : u8((c - '0') * 255 / top));
+    return pen.Draw(cover.data(), width, int(cell.size()) / width, scale);
+}
+
+void ReadGoodFile(const std::vector<u8>& rom, const std::vector<GameFont>& expected)
+{
+    for (const int slice : {1000000, 1})
+    {
+        const auto fonts = ReadAll(rom.data(), rom.size(), slice);
+        CHECK(fonts.size() == expected.size(), "found %zu fonts instead of %zu", fonts.size(), expected.size());
+        for (size_t i = 0; i < expected.size(); i++)
+            CHECK(std::any_of(fonts.begin(), fonts.end(), [&](const GameFont& font) { return Same(font, expected[i]); }), "font %zu is missing or wrong", i);
+    }
+    CHECK(ReadAll(nullptr, 0).empty(), "found a font in nothing");
+}
+
+/// Every number in the file can be wrong. The reader must come to an end, inside the file and in a reasonable time.
+void ReadBrokenFiles(const std::vector<u8>& rom, const std::vector<GameFont>& expected)
+{
+    Fenced fenced(rom.size());
+    std::mt19937 random(5);
+    // Everything but the noise at the end of the file is worth breaking.
+    const size_t interesting = rom.size();
+    double longest = 0;
+    int found = 0;
+    const int rounds = 6000;
+    std::vector<u8> copy;
+    for (int round = 0; round < rounds; round++)
+    {
+        copy = rom;
+        const int changes = 1 + int(random() % 6);
+        for (int i = 0; i < changes; i++)
+        {
+            // Half of them in the header and the lists at the beginning.
+            const size_t at = random() % 2 ? random() % std::min<size_t>(interesting, 0x1400) : random() % interesting;
+            const u8 values[] = {0, 1, 0x7F, 0x80, 0xFF, u8(random())};
+            copy[at] = values[random() % 6];
+        }
+        // The places that decide the most, one after the other.
+        if (round % 4 == 0) copy[0x40 + round / 4 % 16] = u8(random());
+        const size_t size = round % 3 ? copy.size() : random() % (copy.size() + 1);
+        const double start = Now();
+        const auto fonts = ReadAll(fenced.Put(copy.data(), size), size);
+        longest = std::max(longest, Now() - start);
+        for (const GameFont& font : fonts)
+        {
+            CHECK(font.Width >= 3 && font.Width <= GameFont::MaxSide && font.Height >= 3 && font.Height <= GameFont::MaxSide
+                && font.Shades.size() == size_t(font.Width) * font.Height * font.Count, "a broken file gave a broken font");
+            found += std::any_of(expected.begin(), expected.end(), [&](const GameFont& other) { return Same(font, other); });
+        }
+        // What came out has to be good enough for the next steps.
+        if (round % 16 == 0) GameLetters letters(fonts);
+    }
+    printf("%d broken files read, the longest in %.1f ms, %d fonts still whole\n", rounds, longest, found);
+    CHECK(longest < 400, "a broken file took %.0f ms", longest);
+}
+
+void SortOut(const std::vector<GameFont>& expected)
+{
+    // The three kinds of fonts, in the order in which the script writes them.
+    const GameLetters thin({expected[0]}), soft({expected[1]}), shadowed({expected[2]});
+    CHECK(thin.GetFonts().size() == 1 && thin.GetFonts()[0].Cover.empty(), "the thin font has shades");
+    CHECK(soft.GetFonts().size() == 1 && soft.GetFonts()[0].Cover.size() == 2
+        && std::abs(soft.GetFonts()[0].Cover[0] - 1.f / 3) < 0.01f && std::abs(soft.GetFonts()[0].Cover[1] - 2.f / 3) < 0.01f, "the shades of the soft font are wrong");
+    CHECK(shadowed.GetFonts().size() == 1 && shadowed.GetFonts()[0].Cover == std::vector<float>{0}, "the shadow was not understood");
+
+    // Letters without ink are no letters, and cells are as wide as the ink.
+    for (const LetterFont& font : thin.GetFonts())
+    {
+        size_t at = 0;
+        for (const auto& cell : font.Cells)
+        {
+            CHECK(cell.Width > 0 && cell.Height == expected[0].Height, "a cell is %dx%d", cell.Width, cell.Height);
+            bool left = false, right = false;
+            for (int y = 0; y < cell.Height; y++) left |= font.Pixels[at + y * cell.Width] > 0, right |= font.Pixels[at + y * cell.Width + cell.Width - 1] > 0;
+            CHECK(left && right, "a cell has an empty side");
+            at += size_t(cell.Width) * cell.Height;
+        }
+        CHECK(at == font.Pixels.size(), "the cells do not fill the font");
+    }
+
+    // The same font once more, with one letter changed, is still one font. A different one is not.
+    GameFont twin = expected[0];
+    twin.Shades[0] ^= 1;
+    const GameLetters both({expected[0], twin}), three({expected[0], twin, expected[1], expected[2]});
+    CHECK(both.GetFonts().size() == 1 && both.Count() == thin.Count() + 1, "twins: %zu fonts, %d letters", both.GetFonts().size(), both.Count());
+    CHECK(three.GetFonts().size() == 3, "three kinds became %zu", three.GetFonts().size());
+
+    // Shades that say nothing clear. Here the most frequent one is neither the strongest nor the only other one.
+    GameFont odd = expected[1];
+    for (u8& shade : odd.Shades) shade = shade == 3 ? 1 : shade == 1 ? 3 : shade;
+    CHECK(GameLetters({odd}).GetFonts().empty(), "an unclear font was taken");
+    // Two colors without any order are neither a shadow nor an edge.
+    GameFont mixed = expected[0];
+    std::mt19937 random(3);
+    for (u8& shade : mixed.Shades) if (shade && random() % 3 == 0) shade = 2;
+    for (size_t i = 0; i < mixed.Shades.size(); i += 7) if (!mixed.Shades[i]) mixed.Shades[i] = 2;
+    CHECK(GameLetters({mixed}).GetFonts().empty(), "a font in two mixed colors was taken");
+    GameFont empty = expected[0];
+    std::fill(empty.Shades.begin(), empty.Shades.end(), 0);
+    CHECK(GameLetters({empty}).GetFonts().empty(), "an empty font was taken");
+}
+
+void DrawLetters(const std::vector<GameFont>& expected)
+{
+    LetterPen pen;
+    constexpr int M = LetterPen::Margin;
+    // A straight stroke and a frame stay exactly where they are.
+    for (int scale = 2; scale <= 8; scale++)
+    {
+        const auto line = Draw(pen, 3, ".1..1..1..1..1..1..1.", scale);
+        const int across = (3 + 2 * M) * scale;
+        for (int x = 0; x < across; x++)
+        {
+            const bool inside = x >= (M + 1) * scale && x < (M + 2) * scale;
+            const int value = line[size_t(4 * scale) * across + x];
+            CHECK(inside ? value > 250 : value < 5, "scale %d: a straight line has %d at %d", scale, value, x);
+        }
+    }
+    // Nothing gives nothing.
+    for (const u8 value : Draw(pen, 4, "................", 4)) CHECK(value == 0, "an empty cell has ink");
+    // A slanted line has the same width everywhere: no stairs are left.
+    {
+        const int scale = 8, side = 8, across = (side + 2 * M) * scale;
+        std::string cell(side * side, '.');
+        for (int i = 0; i < side; i++) cell[i * side + i] = '1';
+        const auto picture = Draw(pen, side, cell, scale);
+        int least = 1000, most = 0;
+        for (int y = (M + 2) * scale; y < (M + 6) * scale; y++)
+        {
+            int sum = 0;
+            for (int x = 0; x < across; x++) sum += picture[y * across + x];
+            least = std::min(least, sum / 255), most = std::max(most, sum / 255);
+        }
+        CHECK(most - least <= 1 && least >= 9 && most <= 13, "a slanted line is %d to %d wide", least, most);
+    }
+
+    // For all letters: the same ink in about the same place, whatever the scale, and mirrored letters look mirrored.
+    double worst = 0, sum = 0;
+    int count = 0, worstLetter = 0, worstFont = 0;
+    for (int f = 0; f < 2; f++)
+    {
+        const GameFont& font = expected[f];
+        const int top = *std::max_element(font.Shades.begin(), font.Shades.end());
+        for (int index = 0; index < font.Count; index++)
+        {
+            std::vector<u8> cover(size_t(font.Width) * font.Height), mirrored = cover;
+            for (int y = 0; y < font.Height; y++)
+                for (int x = 0; x < font.Width; x++)
+                {
+                    cover[y * font.Width + x] = u8(font.Cell(index)[y * font.Width + x] * 255 / top);
+                    mirrored[y * font.Width + font.Width - 1 - x] = cover[y * font.Width + x];
+                }
+            for (const int scale : {2, 3, 4, 8})
+            {
+                const auto picture = pen.Draw(cover.data(), font.Width, font.Height, scale);
+                const int across = (font.Width + 2 * M) * scale, lines = (font.Height + 2 * M) * scale;
+                CHECK(picture.size() == size_t(across) * lines, "wrong size");
+                double difference = 0, ink = 0;
+                for (int y = 0; y < font.Height + 2 * M; y++)
+                    for (int x = 0; x < font.Width + 2 * M; x++)
+                    {
+                        int all = 0;
+                        for (int i = 0; i < scale * scale; i++) all += picture[size_t(y * scale + i / scale) * across + x * scale + i % scale];
+                        const bool inside = x >= M && y >= M && x < font.Width + M && y < font.Height + M;
+                        const double was = inside ? cover[(y - M) * font.Width + x - M] / 255. : 0;
+                        difference += std::abs(double(all) / (255 * scale * scale) - was);
+                        ink += was;
+                    }
+                if (ink > 0) sum += difference / ink, count++;
+                if (ink > 0 && difference / ink > worst) worst = difference / ink, worstLetter = index, worstFont = f;
+                if (scale != 4) continue;
+                const auto other = pen.Draw(mirrored.data(), font.Width, font.Height, scale);
+                double apart = 0;
+                for (int y = 0; y < lines; y++)
+                    for (int x = 0; x < across; x++) apart += std::abs(picture[y * across + x] - other[y * across + across - 1 - x]) / 255.;
+                CHECK(apart / (scale * scale) <= std::max(1., ink * 0.05), "font %d letter %d: mirrored it differs by %.2f of %.1f pixels", f, index, apart / (scale * scale), ink);
+            }
+        }
+    }
+    printf("ink that moved: %.0f%% on average, %.0f%% at most, in letter %d of font %d\n", sum / count * 100, worst * 100, worstLetter, worstFont);
+    CHECK(sum / count < 0.35, "the letters changed their shape");
+
+    // The shadow is the letter once more, one DS pixel to the lower right and behind the ink.
+    GameLetters shadowed({expected[2]});
+    const LetterFont& font = shadowed.GetFonts()[0];
+    for (int index = 0; index < int(font.Cells.size()); index++)
+    {
+        const int scale = 4, across = (font.Cells[index].Width + 2 * M) * scale, lines = (font.Cells[index].Height + 2 * M) * scale;
+        const auto picture = shadowed.Draw(0, index, scale);
+        CHECK(picture.size() == size_t(across) * lines * 2, "wrong size with a shadow");
+        for (int y = scale; y < lines; y++)
+            for (int x = scale; x < across; x++)
+            {
+                const int ink = picture[(size_t(y) * across + x) * 2], shadow = picture[(size_t(y) * across + x) * 2 + 1];
+                const int from = picture[(size_t(y - scale) * across + x - scale) * 2];
+                if (std::abs(shadow - from * (255 - ink) / 255) > 1) { CHECK(false, "the shadow of letter %d is not where it belongs", index); y = lines; break; }
+            }
+    }
+}
+
+/// How much ink the drawn letter has on every DS pixel, with the margin around it.
+std::vector<double> Shrink(const std::vector<u8>& picture, int bytes, int width, int height, int scale)
+{
+    std::vector<double> small(size_t(width) * height);
+    for (int y = 0; y < height * scale; y++)
+        for (int x = 0; x < width * scale; x++) small[y / scale * width + x / scale] += picture[(size_t(y) * width * scale + x) * bytes] / 255. / (scale * scale);
+    return small;
+}
+
+void DrawSoftLetters(const std::vector<GameFont>& expected)
+{
+    constexpr int M = LetterPen::Margin;
+    // The shades of the letters come back when the new letters are made small again. A font with more shades says more.
+    for (const auto& [index, most] : {std::pair<int, double>{1, 0.24}, {3, 0.16}})
+    {
+        GameLetters letters({expected[index]});
+        CHECK(letters.GetFonts().size() == 1, "soft font %d was not understood", index);
+        if (letters.GetFonts().empty()) continue;
+        const LetterFont& font = letters.GetFonts()[0];
+        double sum = 0, worst = 0;
+        int worstCell = 0;
+        size_t start = 0;
+        for (int cell = 0; cell < int(font.Cells.size()); cell++)
+        {
+            const int width = font.Cells[cell].Width, height = font.Cells[cell].Height;
+            const auto small = Shrink(letters.Draw(0, cell, 4), 2, width + 2 * M, height + 2 * M, 4);
+            double apart = 0, ink = 0;
+            for (int y = 0; y < height + 2 * M; y++)
+                for (int x = 0; x < width + 2 * M; x++)
+                {
+                    const bool inside = x >= M && y >= M && x < width + M && y < height + M;
+                    const u8 pixel = inside ? font.Pixels[start + (y - M) * width + x - M] : 0;
+                    const double was = pixel == 0 ? 0 : pixel == 1 ? 1 : font.Cover[pixel - 2];
+                    apart += std::abs(small[y * (width + 2 * M) + x] - was), ink += was;
+                }
+            sum += apart / ink;
+            if (apart / ink > worst) worst = apart / ink, worstCell = cell;
+            start += size_t(width) * height;
+        }
+        printf("soft font %d: the shades are %.0f%% off on average, %.0f%% at most, in letter %d\n", index, sum / double(font.Cells.size()) * 100, worst * 100, worstCell);
+        CHECK(sum / double(font.Cells.size()) < most && worst < 0.6, "the soft letters changed their shape");
+    }
+
+    SoftPen pen;
+    // An upright stroke between two pixels: its edges are straight, and it is as wide as its shades say.
+    {
+        std::vector<u8> cover;
+        for (int y = 0; y < 12; y++) cover.insert(cover.end(), {0, 85, 255, 85, 0});
+        pen.Learn(cover.data(), 5, 12);
+        CHECK(std::abs(pen.Usual().Width - 1.667f) < 0.01f, "the pen is %.2f wide", pen.Usual().Width);
+        const int scale = 8, across = (5 + 2 * M) * scale;
+        const auto picture = pen.Draw(cover.data(), 5, 12, scale, pen.Usual(), 1 / 3.f);
+        CHECK(!picture.empty(), "a stroke was not drawn");
+        for (int y = (M + 3) * scale; y < (M + 9) * scale && !picture.empty(); y++)
+        {
+            double sum = 0, middle = 0;
+            for (int x = 0; x < across; x++) sum += picture[y * across + x] / 255. / scale, middle += picture[y * across + x] / 255. / scale * (x + 0.5) / scale;
+            CHECK(std::abs(sum - 1.667) < 0.1 && std::abs(middle / sum - 2.5 - M) < 0.03, "line %d of a stroke is %.2f wide at %.2f", y, sum, middle / sum);
+        }
+    }
+    // A round dot stays round. A filled sign is nothing for this pen.
+    {
+        const u8 dot[] = {0, 85, 85, 0, 85, 255, 255, 85, 85, 255, 255, 85, 0, 85, 85, 0};
+        const auto picture = pen.Draw(dot, 4, 4, 8, pen.Usual(), 1 / 3.f);
+        CHECK(!picture.empty(), "a dot was not drawn");
+        int least = 1000, most = 0;
+        for (int y = 0; y < 48 && !picture.empty(); y++)
+            for (int x = 0; x < 48; x++)
+            {
+                const int away = int(std::hypot(x - 23.5, y - 23.5) * 10);
+                if (picture[y * 48 + x] < 128) least = std::min(least, away);
+                else most = std::max(most, away);
+            }
+        CHECK(most - least < 12 && most > 60, "the dot reaches from %d to %d", least, most);
+        std::vector<u8> filled(12 * 12, 255);
+        for (int i = 0; i < 12; i++) filled[i * 12] = filled[i * 12 + 11] = 85;
+        CHECK(pen.Draw(filled.data(), 12, 12, 4, pen.Usual(), 1 / 3.f).empty(), "a filled sign was drawn with strokes");
+    }
+    // A button with a cut out letter: the letter stays clear, whatever is around it.
+    {
+        GameFont font;
+        font.Width = font.Height = 13;
+        font.Count = 1;
+        const char* rows[] = {"...#######...", "..#########..", ".####...####.", "####.###.####", "###.#####.###", "###.#####.###", "###.......###",
+            "###.#####.###", "###.#####.###", "###.#####.###", ".###########.", "..#########..", "...#######..."};
+        for (const char* row : rows) for (int x = 0; x < 13; x++) font.Shades.push_back(row[x] == '#');
+        GameLetters letters({font});
+        const auto small = Shrink(letters.Draw(0, 0, 4), 2, 13 + 2 * M, 13 + 2 * M, 4);
+        for (int y = 4; y < 9; y++) CHECK(small[(y + M) * (13 + 2 * M) + 3 + M] < 0.45 && small[(y + M) * (13 + 2 * M) + 9 + M] < 0.45, "the letter in the button is gone in line %d", y);
+        CHECK(small[(8 + M) * (13 + 2 * M) + 6 + M] > 0.9 && small[(4 + M) * (13 + 2 * M) + 6 + M] > 0.9, "the button has a hole");
+    }
+
+    // Any picture at all, however strange, comes to an end inside its memory. Both pens take the same.
+    std::mt19937 random(9);
+    LetterPen plain;
+    double longest = 0;
+    int drawn = 0;
+    for (int round = 0; round < 3000; round++)
+    {
+        const int width = 1 + int(random() % (round % 10 ? 16 : 40)), height = 1 + int(random() % (round % 10 ? 16 : 40));
+        const u32 clear = random() % 100, full = random() % 100;
+        std::vector<u8> cover(size_t(width) * height);
+        for (u8& shade : cover) shade = random() % 100 < clear ? 0 : random() % 100 < full ? 255 : u8(random());
+        // Some with long strokes.
+        for (int i = 0; i < round % 4; i++)
+        {
+            const int line = int(random() % (round % 2 ? width : height));
+            for (int j = 0; j < (round % 2 ? height : width); j++) cover[round % 2 ? j * width + line : line * width + j] = 255;
+        }
+        const int scale = 2 + int(random() % 7);
+        const size_t size = size_t(width + 2 * M) * (height + 2 * M) * scale * scale;
+        const SoftPen::Size usual = {0.2f + float(random() % 40) / 10, 0.2f + float(random() % 40) / 10};
+        const double start = Now();
+        const auto picture = pen.Draw(cover.data(), width, height, scale, usual, 1.f / float(1 + random() % 15));
+        longest = std::max(longest, Now() - start);
+        CHECK(picture.empty() || picture.size() == size, "wrong size");
+        CHECK(plain.Draw(cover.data(), width, height, scale).size() == size, "wrong size");
+        drawn += !picture.empty();
+    }
+    printf("3000 random pictures, %d of them drawn with strokes, the longest in %.1f ms\n", drawn, longest);
+}
+
+struct Screen
+{
+    std::vector<u32> Planes = std::vector<u32>(GlyphFinder::Stride * GlyphFinder::Height);
+
+    explicit Screen(u32 paper)
+    {
+        for (int y = 0; y < GlyphFinder::Height; y++)
+        {
+            for (int x = 0; x < GlyphFinder::Width; x++) Dot(x, y, paper);
+            Planes[y * GlyphFinder::Stride + GlyphFinder::Width * 3] = 1 << 16;
+        }
+    }
+    void Dot(int x, int y, u32 color)
+    {
+        if (x < 0 || y < 0 || x >= GlyphFinder::Width || y >= GlyphFinder::Height) return;
+        Planes[y * GlyphFinder::Stride + x] = 0x01000000 | color;
+        Planes[y * GlyphFinder::Stride + x + GlyphFinder::Width * 2] = 0x07000000;
+    }
+    /// Writes cells of a font side by side. The colors are for the shades from 1 on. Returns how many letters have ink.
+    int Write(const GameFont& font, int first, int count, int x, int y, const std::vector<u32>& colors)
+    {
+        int written = 0;
+        for (int index = first; index < std::min(first + count, font.Count); index++)
+        {
+            int width = 0;
+            for (int i = 0; i < font.Width * font.Height; i++)
+                if (const u8 shade = font.Cell(index)[i])
+                {
+                    Dot(x + i % font.Width, y + i / font.Width, colors[shade - 1]);
+                    width = std::max(width, i % font.Width + 1);
+                }
+            written += width > 0;
+            x += width + 2;
+        }
+        return written;
+    }
+};
+
+void FindOnScreens(const std::vector<GameFont>& expected)
+{
+    const GameLetters letters(expected);
+    GlyphFinder finder(letters.GetFonts());
+    std::vector<GlyphFinder::Letter> found;
+    const auto look = [&](Screen& screen) {
+        finder.Search(screen.Planes.data(), found);
+        for (size_t i = 0; i < found.size(); i++) finder.Erase(screen.Planes.data(), i);
+        return int(found.size());
+    };
+
+    // The colors of thin, soft and shadowed letters on light and on dark paper.
+    const u32 light = 0x3E3E3E, dark = 0x100804;
+    for (const bool night : {false, true})
+    {
+        const u32 paper = night ? dark : light, ink = night ? light : 0;
+        const auto between = [&](int third) {
+            u32 color = 0;
+            for (int shift = 0; shift < 24; shift += 8)
+            {
+                const int from = int(paper >> shift & 63), to = int(ink >> shift & 63);
+                color |= u32(from + (to - from) * third / 3) << shift;
+            }
+            return color;
+        };
+        const std::vector<u32> colors[] = {{ink}, {between(1), between(2), ink}, {ink, 0x202020}};
+        for (int f = 0; f < 3; f++)
+        {
+            Screen page(paper), blank(paper);
+            int written = 0, y = 4;
+            // The first line starts with letters, so that every sign has a neighbor to belong to.
+            for (int first = 0; first < expected[f].Count; first += 12, y += expected[f].Height + 3)
+            {
+                written += page.Write(expected[f], 0, 2, 4, y, colors[f]);
+                written += page.Write(expected[f], first, 12, 40, y, colors[f]);
+            }
+            const int seen = look(page);
+            CHECK(seen == written, "font %d on %s paper: %d of %d letters", f, night ? "dark" : "light", seen, written);
+            CHECK(page.Planes == blank.Planes, "font %d: something of the letters stayed", f);
+        }
+    }
+    {
+        // The middle shades must lie between ink and paper. Three colors that have nothing to do with each other are a picture.
+        Screen page(light);
+        page.Write(expected[1], 0, 10, 4, 20, {0x00003F, 0x3F0000, 0x000000});
+        CHECK(look(page) == 0, "a colorful letter was taken for a soft one");
+    }
+    {
+        // Two fonts fit the same pixels. The one with the lower rank wins, whatever comes first.
+        LetterFont first = GameLetters({expected[0]}).GetFonts()[0], second = first;
+        first.Rank = 1;
+        GlyphFinder ranked({first, second});
+        Screen page(light);
+        page.Write(expected[0], 0, 10, 4, 20, {0});
+        ranked.Search(page.Planes.data(), found);
+        CHECK(found.size() == 10, "%zu letters with two fonts", found.size());
+        for (const auto& letter : found) CHECK(letter.Font == 1, "the font with the higher rank won");
+    }
+}
+
+/// How long the parts take with a font as large as those of Japanese games.
+void Measure()
+{
+    std::mt19937 random(11);
+    GameFont font;
+    font.Width = font.Height = 12;
+    font.Count = 7000;
+    font.Shades.resize(size_t(font.Count) * 144);
+    // Random strokes: each letter has a few straight ones.
+    for (int index = 0; index < font.Count; index++)
+        for (int stroke = 0; stroke < 7; stroke++)
+        {
+            const bool upright = random() % 2;
+            const int at = int(random() % 11), from = int(random() % 6), to = from + 3 + int(random() % 6);
+            for (int i = from; i < std::min(to, 11); i++) font.Shades[size_t(index) * 144 + (upright ? i * 12 + at : at * 12 + i)] = 1;
+        }
+    double start = Now();
+    GameLetters letters({font});
+    const double sorting = Now() - start;
+    start = Now();
+    GlyphFinder finder(letters.GetFonts());
+    const double preparing = Now() - start;
+    printf("%d letters: sorted out in %.1f ms, finder ready in %.1f ms\n", letters.Count(), sorting, preparing);
+
+    Screen text(0x3E3E3E), noise(0);
+    for (int y = 2, first = 0; y < 180; y += 14, first += 18) text.Write(font, first, 18, 2, y, {0});
+    for (int y = 0; y < GlyphFinder::Height; y++) for (int x = 0; x < GlyphFinder::Width; x++) noise.Dot(x, y, 0x030303 * (random() % 8));
+    std::vector<GlyphFinder::Letter> found;
+    const std::pair<const char*, Screen*> screens[] = {{"a page of text", &text}, {"noise in 8 colors", &noise}};
+    for (const auto& [name, screen] : screens)
+    {
+        start = Now();
+        for (int i = 0; i < 50; i++) finder.Search(screen->Planes.data(), found);
+        printf("search in %s: %.2f ms, %zu letters\n", name, (Now() - start) / 50, found.size());
+    }
+    start = Now();
+    for (int i = 0; i < 200; i++) letters.Draw(0, i, 4);
+    printf("one letter drawn: %.3f ms at 4x", (Now() - start) / 200);
+    start = Now();
+    for (int i = 0; i < 200; i++) letters.Draw(0, i, 8);
+    printf(", %.3f ms at 8x\n", (Now() - start) / 200);
+}
+}
+
+int main(int argc, char** argv)
+{
+    if (argc != 2) return 2;
+    const std::string folder = argv[1];
+    const auto rom = Load(folder + "/letters.rom"), facts = Load(folder + "/letters.txt");
+    CHECK(rom.size() > 0x200 && !facts.empty(), "the files are missing");
+    if (failures) return 1;
+    const auto expected = Expected(facts);
+    ReadGoodFile(rom, expected);
+    ReadBrokenFiles(rom, expected);
+    SortOut(expected);
+    DrawLetters(expected);
+    DrawSoftLetters(expected);
+    FindOnScreens(expected);
+    Measure();
+    printf(failures ? "%d checks failed\n" : "all checks passed\n", failures);
+    return failures != 0;
+}

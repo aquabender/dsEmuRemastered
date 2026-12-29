@@ -1,0 +1,59 @@
+#include "SmoothLetters.h"
+
+#include "NDS.h"
+
+namespace Twinleaf
+{
+
+std::atomic<bool> SmoothLetters::Wanted = false;
+std::atomic<int> SmoothLetters::Known = -1;
+std::atomic<int> SmoothLetters::Drawn = 0;
+
+namespace
+{
+// Long enough to be done before a game shows its first text, and short enough for the frame.
+constexpr int SliceMicroseconds = 4000;
+
+/// The game that Reader and Letters belong to. A DSi game from the memory of the DS has no file here.
+const u8* Rom = nullptr;
+bool Started = false;
+std::unique_ptr<FontReader> Reader;
+std::shared_ptr<GameLetters> Letters;
+}
+
+void SmoothLetters::Reset()
+{
+    Started = false;
+    Reader = nullptr;
+    Letters = nullptr;
+    Wanted = false;
+    Known = -1;
+    Drawn = 0;
+}
+
+void SmoothLetters::OnVBlank(const melonDS::NDS& nds)
+{
+    const auto* cart = nds.NDSCartSlot.GetCart();
+    const u8* rom = cart ? cart->GetROM() : nullptr;
+    if (!Started || rom != Rom)
+    {
+        Started = true;
+        Rom = rom;
+        Letters = nullptr;
+        Known = rom ? -1 : 0;
+        Reader = rom ? std::make_unique<FontReader>(rom, cart->GetROMLength()) : nullptr;
+    }
+    if (!Reader || !Reader->Continue(SliceMicroseconds)) return;
+
+    Letters = std::make_shared<GameLetters>(Reader->Fonts);
+    Reader = nullptr;
+    if (Letters->GetFonts().empty()) Letters = nullptr;
+    Known = Letters ? Letters->Count() : 0;
+}
+
+std::shared_ptr<GameLetters> SmoothLetters::Current()
+{
+    return Wanted ? Letters : nullptr;
+}
+
+}

@@ -41,7 +41,7 @@ def patched(text, function):
 def shaders():
     core3d, core2d = strings(CORE / 'GPU3D_OpenGL_shaders.h'), strings(CORE / 'GPU_OpenGL_shaders.h')
     own, side = strings(OWN / 'PackCompositor.cpp'), strings(OWN / 'SideCompositor.cpp')
-    light = strings(OWN / 'SceneLight.cpp')
+    light, letters = strings(OWN / 'SceneLight.cpp'), strings(OWN / 'ScreenLetters.cpp')
     vertex, fragment = HEADER + core3d['kRenderVSCommon'], HEADER + core3d['kRenderFSCommon']
     for kind in ('Z', 'W'):
         yield f'render{kind}.vert', vertex + core3d['kRenderVS_' + kind]
@@ -53,8 +53,8 @@ def shaders():
     yield 'compositor.frag', core2d['kCompositorFS_Nearest'].replace('precision mediump float;', 'precision highp float;')
     yield 'images.vert', own['VertexShader']
     yield 'images.frag', own['FragmentShader']
-    yield 'letters.vert', own['LetterVertexShader']
-    yield 'letters.frag', own['LetterFragmentShader']
+    yield 'letters.vert', letters['VertexShader']
+    yield 'letters.frag', letters['FragmentShader']
     yield 'side.vert', side['VertexShader']
     yield 'side.exact.frag', side['FragmentShader']
     yield 'side.full.frag', '#define FULL_COLOR\n' + side['FragmentShader']

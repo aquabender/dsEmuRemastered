@@ -18,7 +18,7 @@
 
 // Twinleaf DS builds this copy of the pinned core's src/GPU_OpenGL.cpp in its place.
 // It adds redrawn letters, full color depth for packs, space beside the LCDs for a wide view and
-// support for OpenGL ES 3.1. Without a pack or a wide view it composites as the core does.
+// support for OpenGL ES 3.1. Without any of these it composites as the core does.
 
 #include "GPU_OpenGL.h"
 
@@ -33,6 +33,7 @@
 #include "GPU_OpenGL_shaders.h"
 #include "GlCompat.h"
 #include "PackCompositor.h"
+#include "ScreenLetters.h"
 #include "SideCompositor.h"
 #include "WideView.h"
 
@@ -139,6 +140,7 @@ GLCompositor::~GLCompositor()
 {
     assert(glDeleteFramebuffers != nullptr);
     Twinleaf::PackCompositor::Drop(this);
+    Twinleaf::ScreenLetters::Drop(this);
     Twinleaf::SideCompositor::Drop(this);
 
     glDeleteFramebuffers(CompScreenOutputFB.size(), &CompScreenOutputFB[0]);
@@ -258,8 +260,9 @@ void GLCompositor::RenderFrame(const GPU& gpu, Renderer3D& renderer) noexcept
 {
     int backbuf = gpu.FrontBuffer ^ 1;
     const u32* screens[2] = {gpu.Framebuffer[backbuf][0].get(), gpu.Framebuffer[backbuf][1].get()};
-    auto* pack = Twinleaf::PackCompositor::For(this);
-    if (pack && screens[0] && screens[1]) pack->FindLetters(screens, Scale);
+    const auto* pack = Twinleaf::PackCompositor::For(this);
+    auto* letters = screens[0] && screens[1] ? Twinleaf::ScreenLetters::For(this) : nullptr;
+    if (letters) letters->Find(screens, Scale);
     auto* sides = screens[0] && screens[1] ? Twinleaf::SideCompositor::For(this) : nullptr;
     const int side = sides ? Twinleaf::WideGeometry::Side * Scale : 0;
 
@@ -301,7 +304,7 @@ void GLCompositor::RenderFrame(const GPU& gpu, Renderer3D& renderer) noexcept
     glDrawArrays(GL_TRIANGLES, 0, 4*3);
 
     if (sides) sides->Finish(CompScreenOutputFB[backbuf], Scale);
-    if (pack) pack->DrawLetters(Scale, side);
+    if (letters) letters->Draw(Scale, side);
 }
 
 void GLCompositor::SetOutputTexture(int buf, GLuint texture)

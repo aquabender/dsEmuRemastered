@@ -19,8 +19,14 @@ target_sources(core PRIVATE
         ${RENDERER}/GPU3D_OpenGL.cpp
         ${RENDERER}/GPU_OpenGL.cpp
         ${RENDERER}/GlCompat.cpp
+        ${RENDERER}/GameFonts.cpp
+        ${RENDERER}/GameLetters.cpp
         ${RENDERER}/GlyphFinder.cpp
+        ${RENDERER}/LetterPen.cpp
         ${RENDERER}/PackCompositor.cpp
+        ${RENDERER}/ScreenLetters.cpp
+        ${RENDERER}/SmoothLetters.cpp
+        ${RENDERER}/SoftPen.cpp
         ${RENDERER}/SideCompositor.cpp
         ${RENDERER}/SideLines.cpp
         ${RENDERER}/SceneLight.cpp
@@ -38,8 +44,8 @@ target_sources(core PRIVATE
 )
 target_include_directories(core PRIVATE ${CORE-LIB}/src)
 # These work on every pixel of a texture or on every polygon, so they get more optimization than the rest.
-set_source_files_properties(${RENDERER}/TextureFilter.cpp TARGET_DIRECTORY core PROPERTIES COMPILE_OPTIONS "-O3;-ffast-math")
-set_source_files_properties(${RENDERER}/SurfaceBorders.cpp ${RENDERER}/TextureReplacer.cpp ${RENDERER}/SunView.cpp ${RENDERER}/ViewDepth.cpp ${RENDERER}/ViewSamples.cpp TARGET_DIRECTORY core PROPERTIES COMPILE_OPTIONS "-O3")
+set_source_files_properties(${RENDERER}/LetterPen.cpp ${RENDERER}/SoftPen.cpp ${RENDERER}/TextureFilter.cpp TARGET_DIRECTORY core PROPERTIES COMPILE_OPTIONS "-O3;-ffast-math")
+set_source_files_properties(${RENDERER}/GlyphFinder.cpp ${RENDERER}/SurfaceBorders.cpp ${RENDERER}/TextureReplacer.cpp ${RENDERER}/SunView.cpp ${RENDERER}/ViewDepth.cpp ${RENDERER}/ViewSamples.cpp TARGET_DIRECTORY core PROPERTIES COMPILE_OPTIONS "-O3")
 
 # Widescreen has to see every polygon, vblank and finished frame. A wide view also moves the cut at
 # the border and has to know where a window of the DS hides the 3D layer. The sun needs what the DS
@@ -63,7 +69,7 @@ function(use_extended_copy target folder file code)
     get_filename_component(name ${file} NAME)
     set(copy ${CMAKE_CURRENT_BINARY_DIR}/extended/${name})
     file(CONFIGURE OUTPUT ${copy} CONTENT
-            "#include \"${RENDERER}/SunView.h\"\n#include \"${RENDERER}/Widescreen.h\"\n#include \"${RENDERER}/WideView.h\"\n${code}" @ONLY)
+            "#include \"${RENDERER}/SmoothLetters.h\"\n#include \"${RENDERER}/SunView.h\"\n#include \"${RENDERER}/Widescreen.h\"\n#include \"${RENDERER}/WideView.h\"\n${code}" @ONLY)
     target_sources(${target} PRIVATE ${copy})
     get_filename_component(original ${CORE-LIB}/${folder}/${file} ABSOLUTE)
     get_filename_component(headers ${original} DIRECTORY)
@@ -84,7 +90,8 @@ add_line_after(geometry "    Polygon* poly = &CurPolygonRAM[NumPolygons++];"
         VertexSlotsFree = 0b11110;
     }")
 add_line_after(geometry "void GPU3D::VBlank() noexcept\n{"
-        "    Twinleaf::Widescreen::OnVBlank(NDS, GeometryEnabled && FlushRequest);
+        "    Twinleaf::SmoothLetters::OnVBlank(NDS);
+    Twinleaf::Widescreen::OnVBlank(NDS, GeometryEnabled && FlushRequest);
     Twinleaf::WideView::OnVBlank(*this, GeometryEnabled && FlushRequest);
     if (GeometryEnabled && FlushRequest) Twinleaf::SunView::OnFrame();")
 add_line_after(geometry "    // the normalization part is a wild guess"
