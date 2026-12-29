@@ -1383,15 +1383,16 @@ That is 2.7 to 3.6 times as many, more than on the PC. A game needs 60, so Phant
 
 The power is what comes in through USB, without what goes into the battery. The Thor measures both itself. How exact it is, nobody has checked, but it is the same measurement for both builds. The test app was emptied after each run, so the copies of the games are gone from the Thor.
 
+**The owner's report from normal play, 2026-12-29.** The second line of **Speed** in their own app says for the last 60 seconds: 11.6 ms processor time per picture, 2.5 W, battery 27 °C. They did not say which game it was. The app shows the power only without the charger, so this comes from the battery. In the test app, the same number was 10 to 12 ms with this build and 14 to 17 ms the old way, which is the processor time per second in the first table divided by 59.7 pictures.
+
 ### Not tested
 
-- What the second line of **Speed** in the menu says on the Thor without the cable.
 - How long the battery lasts, and how warm the outside of the Thor feels.
 - Other commercial games than Phantom Hourglass and Animal Crossing.
 
 ### Thor verification
 
-The build was published on 2026-12-29, and the release notes have this list with the same numbers. The comparison in 1 to 3 was made in the test app instead, see [above](#on-the-thor-in-the-test-app). The published build was then installed in the owner's own app over the cable, as a normal update, and not started there. 4 to 7 are open. The first two are for the installed Milestone 7, **before** the update:
+The build was published on 2026-12-29, and the release notes have this list with the same numbers. The comparison in 1 to 3 was made in the test app instead, see [above](#on-the-thor-in-the-test-app). The published build was then installed in the owner's own app over the cable, as a normal update, and not started there. The owner answered 5 on the same day, see their report above. 4, 6 and 7 are open. The first two are for the installed Milestone 7, **before** the update:
 
 1. In the build that you have now, open **L3 → Controls → Buttons**, then **Key mapping**. Choose **Fast Forward (Toggle)** and press a button that your game does not use, for example L2. In **L3 → System**, set **Fast forward** to **Max** and **Speed display** to a corner.
 2. Go to a place in a game and save a state there. Press L2 and watch the number in the corner for ten seconds. It jumps, so note the usual one. Press L2 again to play on normally.

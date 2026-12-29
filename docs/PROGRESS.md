@@ -401,7 +401,7 @@ On 2026-12-26 the owner asked for the look and the features of a [video](https:/
 - **Measured on the Thor,** with the test app, after the owner had said that it was free: the processor has 28 to 37 percent less to do, the whole device uses 22 to 33 percent less power in the two games, and fast forward is 2.7 to 3.6 times as fast. After 8 minutes in Phantom Hourglass with everything on, the processor is at 50 °C instead of 64 °C. The numbers are in the [test report](TESTS.md#on-the-thor-in-the-test-app).
 - The Thor tells what comes in through USB and what goes into its battery, so power can be compared over the cable. The script reads that now, with the temperatures and the load of the graphics chip.
 - The published build was then installed in the owner's own app over the cable, as a normal update, and not started there.
-- **Still open:** the owner's report from normal play.
+- **The owner's report from normal play:** 11.6 ms processor time per picture, 2.5 W and battery 27 °C over the last 60 seconds. That fits what the test app showed with this build, 10 to 12 ms, and the old way needed 14 to 17 ms. The rest of the [list of checks](TESTS.md#thor-verification-15) is open, for example how long the battery lasts.
 
 ## Milestone 8 · Part 1, smooth letters
 

@@ -31,7 +31,7 @@ All 86 JVM tests, all 21 instrumentation tests and every older test in the simul
 ## 4. Known bugs and open points
 
 - **Sharper textures and light cost about 0.7 W on the Thor** when all of them are on Strong at 4×, measured in one place of each of the two games. The graphics chip is then busy for 33 to 40 percent of the time. Heavier places and the battery in daily use are open.
-- What the second line of Speed says on the Thor without the cable is not known. The row leaves out what is missing.
+- The second line of Speed works on the Thor on battery: the owner read 11.6 ms per picture, 2.5 W and 27 °C there. How long the battery lasts is not known.
 - **Sun shadows cannot fit every game.** The sun also shines at night, in caves and in houses. What a game does not send throws no shadow, and the round shadows that games draw themselves stay. See the [list](docs/MILESTONE-7.md#sun-shadows).
 - With 3D on both screens, every second picture of a screen comes from the memory of the DS, in the small size of the DS. That was always so. The light is in both kinds of picture.
 - **Sharper textures:** films, textures above 512 pixels and flat pictures in their own size keep their squares on purpose. Where a game puts two ground pieces with different pictures side by side, the break of the DS stays and can stand out more.
@@ -62,7 +62,7 @@ All 86 JVM tests, all 21 instrumentation tests and every older test in the simul
 
 ## 5. Exact next step
 
-1. **Wait for the owner's report** on the update in normal play. The published build is in their own app since 2026-12-29. Tests on their Thor need their word each time that it is free, being plugged in is not enough. [DEVICE-TESTS.md](docs/DEVICE-TESTS.md) has their five answers, the rules and the commands. Speed and heat are measured.
+1. **The owner's report** on the update in normal play is partly in: the numbers in the menu are as expected. How long the battery lasts and whether **System** shows a new crash or problem is open. The published build is in their own app since 2026-12-29. Tests on their Thor need their word each time that it is free, being plugged in is not enough. [DEVICE-TESTS.md](docs/DEVICE-TESTS.md) has their five answers, the rules and the commands. Speed and heat are measured.
 2. **Go on with [Milestone 8](docs/MILESTONE-8.md), part 1, smooth letters.** The owner answered the five questions on 2026-12-29 and gave the go-ahead with them. The textures tab comes after it, as its own release. Publishing needs a yes for each build.
 3. If the owner reports from the Thor on the [list of checks](docs/TESTS.md#thor-verification-15), act on that first. For the library, start with `ui/romlist/LibraryPanels.kt` (panels, pad, which game is chosen) and `LibraryMenu.kt` (content of the tabs). For the menu in a game, start with `ui/menu/TabbedMenu.kt` and `EmulatorMenu.kt`. For the screens on one panel, start with `impl/layout/OnePanel.kt` and `EmulatorActivity.arrange`. For a panel that stays black, a picture that stands still or a crash while the panels change, start with `EmulatorSurfaceView.kt` and `FrameRenderCoordinator.kt`. For the sides, start with `SideLines.cpp`. For things that the game leaves out, start with `wide3d.txt` and `Widescreen.kt`. For wrong shadows, start with `SunView.cpp` (where the sun stands, what throws a shadow) and `SceneLight.cpp` (what the picture gets). For going on after a game was left, start with `EmulatorViewModel.kt` and `FileSystemSaveStatesRepository.kt`.
 
