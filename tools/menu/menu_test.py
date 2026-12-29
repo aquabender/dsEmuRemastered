@@ -204,10 +204,12 @@ def settings():
     check('Display: Wide 3D is in the profile', profile().get('widescreen') == 3)
     press(R1, DOWN, RIGHT, RIGHT, RIGHT, RIGHT, wait=.5)
     check('Graphics: 4x is in the profile', profile().get('scale3d') == 4)
+    press(DOWN, RIGHT, wait=.5)
+    check('Graphics: Smooth textures are in the profile', profile().get('textures') == 1)
     press(DOWN, RIGHT, DOWN, RIGHT, RIGHT, wait=.5)
     values = profile()
     check('Graphics: each screen has its own filter', (values.get('topFilter'), values.get('touchFilter')) == (1, 2))
-    press(UP, UP, UP, LEFT, wait=.5)
+    press(UP, UP, UP, UP, LEFT, wait=.5)
     on = Screen().on
     check('Graphics: Original is on and never saved', profile() == values and 'Picture: Original' in on, profile(), on)
     press(RIGHT)

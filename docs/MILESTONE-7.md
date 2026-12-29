@@ -43,6 +43,8 @@ A texture is the picture on a 3D surface. DS textures are small, mostly 16 to 12
 
 **Edges of a texture.** Ground and walls often repeat one small picture. The filter looks across its edge to where the picture goes on, so that no seam appears. If the opposite edges do not belong together, as with a tree whose trunk ends at the lower edge, it stays on its own side.
 
+**Several pictures on one texture.** Games often keep them side by side, and a filter would mix them where they meet. So the app compares all surfaces of a frame. Where another one with the same texture goes on, the picture goes on too. Where none does, the surface ends together with its picture. Near such an end it only shows colors that its own part of the texture has, so no thin line of the next picture appears.
+
 **While you play.** The app already finds every texture in the video memory by its content, for HD packs. Now it also gives the new ones to other threads, and the game goes on with the original until the new picture is there. That should take a few frames. A picture that was made once stays in memory as long as there is room.
 
 **What keeps its squares**
@@ -50,6 +52,8 @@ A texture is the picture on a 3D surface. DS textures are small, mostly 16 to 12
 - Textures that show something new all the time, such as a film. They would never be ready in time. A picture that comes back again and again gets its new version after a moment.
 - Textures wider or higher than 512 pixels. From 256 on, the new picture only has twice the size.
 - Flat pictures in their own size, see the rules above.
+
+**What does not get better.** Where a game puts two ground pieces with different pictures side by side, the DS shows a break. It stays, and it can stand out more, because the squares around it are gone.
 
 It needs OpenGL ES 3.1, like a higher 3D resolution. If the software renderer is set for all games, the choice also switches this game to OpenGL with 4×, as HD packs do.
 

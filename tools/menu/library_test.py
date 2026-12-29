@@ -2,7 +2,7 @@
 
 Usage: python -B tools/menu/library_test.py <adb serial of a simulator> [cards] [pad] [sorting] [many] [names] [tabs]
        [places] [once] [states] [packs] [profiles] [panels] [touch]
-Needs ANDROID_HOME, the debug app and one display of 1920x1080 (adb shell wm size 1920x1080). The seven scenes that
+Needs ANDROID_HOME, the debug app and one display of 1920x1080 (adb shell wm size 1920x1080). The eight scenes that
 tools/panel-test/build.py builds must be in Download/DS, and that must be the only folder of games in the app.
 It replaces the profiles, places, states and save files of the scenes, some settings and the panel pairing, so it refuses
 to run on a real device. A part takes one or two minutes.
@@ -28,8 +28,8 @@ from menu_test import (A, APP, B, DIGEST, DOWN, FOLDER, L1, L3, LEFT, PAIR, R1, 
 from resume_test import HOME, close, palette, place, running, shows, stop
 
 LIBRARY = f'{APP}/me.magnum.melonds.ui.romlist.RomListActivity'
-GAMES = ['Off Test', 'Panel Test', 'Prism Gallery', 'Prism Horizon', 'Prism Isle', 'Prism Ridge', 'Prism Road']
-FILES = ['Off.nds', 'Twinleaf.nds', 'Gallery.nds', 'Horizon.nds', 'Isle.nds', 'Prism.nds', 'Road.nds']
+GAMES = ['Off Test', 'Panel Test', 'Prism Gallery', 'Prism Horizon', 'Prism Isle', 'Prism Ridge', 'Prism Road', 'Prism Studio']
+FILES = ['Off.nds', 'Twinleaf.nds', 'Gallery.nds', 'Horizon.nds', 'Isle.nds', 'Prism.nds', 'Road.nds', 'Studio.nds']
 TABS = ['Game', 'States', 'Display', 'Graphics', 'Sound', 'Controls', 'Cheats', 'Packs', 'System']
 BACK, QUICK = 4, f'{SAVES}/Gallery.ml0'
 
@@ -57,7 +57,7 @@ def library(panels='', profiles='', dark=False, keep=False):
     write('game_profiles', profiles)
     shell(f'am start -W -n {LIBRARY}')
     if not until(lambda: Screen().has(*GAMES)):
-        sys.exit(f'The library does not show the seven scenes. Is {FOLDER} its folder?')
+        sys.exit(f'The library does not show the eight scenes. Is {FOLDER} its folder?')
 
 
 def values(**values):
@@ -129,7 +129,7 @@ def cards():
     check('after a finger, the pad starts on the chosen card and takes the choice along', quiet and first in there.focused
           and chosen(there) == first == GAMES[0] and chosen() == GAMES[1], quiet, first, there.focused, chosen())
     press(DOWN)
-    check('it goes down to the next row', chosen() == GAMES[6], chosen())
+    check('it goes down to the next row', chosen() == GAMES[7], chosen())
 
     to('Prism Isle')
     press(A, wait=.1)
@@ -219,14 +219,14 @@ def sorting():
 def many():
     """A held cross goes through a long library faster than the cards can follow."""
     rom, folder = (ROOT / 'tools/panel-test/Isle.nds').read_bytes(), f'{FOLDER}/library-test'
-    last = GAMES[-1]  # 61 copies come first, so this one is in the twelfth row, in the second of six columns
+    last = GAMES[-1]  # 60 copies come first, so this one is in the twelfth row, in the second of six columns
 
     def hold(way, model):
         gamepad((3, 17, way), 1.8, (3, 17, 0), .6, model=model)
         return chosen()
     try:
         with tempfile.TemporaryDirectory() as copies:
-            for number in range(61):
+            for number in range(60):
                 name = f'Many {number:05}'.encode('utf-16-le')
                 Path(copies, f'{number}.nds').write_bytes(rom.replace('Prism Isle'.encode('utf-16-le'), name))
             adb('push', copies, folder)
@@ -303,7 +303,7 @@ def names():
 
 def tabs():
     states.fresh()
-    library(profiles=values(widescreen=3, scale3d=4, layout=1))
+    library(profiles=values(widescreen=3, scale3d=4, textures=1, layout=1))
     to('Prism Isle')
     press(A, wait=.1)
     wanted = settled()
@@ -323,7 +323,9 @@ def tabs():
     check('Display: Wide 3D is in the profile', profile().get('widescreen') == 3, profile())
     press(R1, RIGHT, RIGHT, RIGHT, RIGHT, wait=.6)
     check('Graphics: 4x is in the profile, and there is no Original to compare with', profile().get('scale3d') == 4
-          and not Screen().has('Original'), profile())
+          and not Screen().has('Picture'), profile())
+    press(DOWN, RIGHT, wait=.6)
+    check('Graphics: Smooth textures are in the profile', profile().get('textures') == 1, profile())
     press(B, wait=1)
     press(A, wait=.1)
     check('the game starts with all of it', settled() == wanted)

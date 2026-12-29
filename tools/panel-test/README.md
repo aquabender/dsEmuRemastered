@@ -140,6 +140,7 @@ The upper LCD is a room with small, coarse pictures, like the textures of many D
 | Film | It can show something new in every frame |
 | Tree | Cut out, with thin branches. The trunk ends at the lower edge, and the picture is set to repeat, so nothing of the trunk may show up above the crown |
 | Crate | Each side shows one quarter of a sheet, right up to its edge |
+| Two plates right of the crate | Each one takes its color from the corner of a single texel. Its neighbors are holes for one and red for the other |
 | Floor and carpet | Repeated and mirrored without seams |
 | Glass, lamp and its glow | Transparency, and colors that change |
 | The label "Flat 1:1" | Drawn with the 3D hardware, but flat and in its own size, like the numbers of a score. It must keep its pixels. The large one below is the same picture enlarged |

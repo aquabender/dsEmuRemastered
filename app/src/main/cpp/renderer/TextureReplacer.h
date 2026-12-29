@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "PlatformOGL.h"
+#include "SurfaceBorders.h"
 #include "TextureFilter.h"
 #include "TexturePack.h"
 
@@ -37,16 +38,20 @@ public:
     /// Returns false when nothing can be replaced this frame.
     bool BeginFrame(melonDS::GPU& gpu);
 
-    /// What to bind for a polygon, or 0 to draw the original art.
-    u32 Resolve(const melonDS::Polygon& polygon);
+    /// What to bind for a polygon, or 0 to draw the original art. The number is its place in the list of the renderer.
+    u32 Resolve(const melonDS::Polygon& polygon, int number);
+
+    /// Which part of its texture a polygon may show. Only after Resolve has seen all of them, and in the same order.
+    TextureLimits Limits(int number) { return Borders.Find(number); }
 
     /// Binds a value from Resolve. Zero leaves the last image bound.
     void Bind(u32 binding);
 
     void EndFrame();
 
-    /// Adds replacement to a core fragment shader. Empty if the shader is not the expected one.
-    static std::string PatchShader(const std::string& fragment);
+    /// Adds replacement to the shaders of the core. Empty if one is not the expected one.
+    static std::string PatchFragmentShader(const std::string& fragment);
+    static std::string PatchVertexShader(const std::string& vertex);
 
 private:
     struct Texels
@@ -158,6 +163,7 @@ private:
     size_t PackBytes = 0, PictureBytes = 0;
     u32 Bound = 0;
     int Seen = 0, Replaced = 0;
+    SurfaceBorders Borders;
     /// Texels that were prepared for the filter in this frame, and pictures that are still missing.
     size_t Decoded = 0;
     int Missing = 0;

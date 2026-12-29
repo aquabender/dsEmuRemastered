@@ -23,6 +23,7 @@ target_sources(core PRIVATE
         ${RENDERER}/PackCompositor.cpp
         ${RENDERER}/SideCompositor.cpp
         ${RENDERER}/SideLines.cpp
+        ${RENDERER}/SurfaceBorders.cpp
         ${RENDERER}/TextureFilter.cpp
         ${RENDERER}/TexturePack.cpp
         ${RENDERER}/TextureReplacer.cpp
@@ -32,9 +33,9 @@ target_sources(core PRIVATE
         ${RENDERER}/Widescreen.cpp
 )
 target_include_directories(core PRIVATE ${CORE-LIB}/src)
-# These two work on every pixel of a texture. A debug build would take ten times as long for that.
+# These work on every pixel of a texture or on every polygon. A debug build would take ten times as long for that.
 set_source_files_properties(${RENDERER}/TextureFilter.cpp TARGET_DIRECTORY core PROPERTIES COMPILE_OPTIONS "-O3;-ffast-math")
-set_source_files_properties(${RENDERER}/TextureReplacer.cpp TARGET_DIRECTORY core PROPERTIES COMPILE_OPTIONS "-O3")
+set_source_files_properties(${RENDERER}/SurfaceBorders.cpp ${RENDERER}/TextureReplacer.cpp TARGET_DIRECTORY core PROPERTIES COMPILE_OPTIONS "-O3")
 
 # Widescreen has to see every polygon, vblank and finished frame. A wide view also moves the cut at
 # the border and has to know where a window of the DS hides the 3D layer. These core files are built

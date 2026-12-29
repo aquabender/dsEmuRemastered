@@ -1,14 +1,16 @@
 """Plays Prism Studio in the simulator and checks what sharper textures change, and what they must not touch.
 
 Usage: python -B tools/textures/scene_test.py <adb serial of a simulator> [part ...]
-Parts: styles, motion, packs. All of them without a choice. Every part takes less than a minute.
+Parts: styles, motion, menu, packs. All of them without a choice. Every part takes about a minute.
 Needs ANDROID_HOME, NumPy, the debug app and one display of 1920x1080 (adb shell wm size 1920x1080).
-The part about packs also needs Pillow. It replaces the game profiles and the arrangement of the screens
-in the app, so it refuses to run on a real device.
+The part about packs also needs Pillow. It replaces the game profiles, the arrangement of the screens and
+the renderer for all games in the app, so it refuses to run on a real device.
 """
 import hashlib
+import html
 import json
 import os
+import re
 import struct
 import subprocess
 import sys
@@ -26,10 +28,13 @@ APP = 'io.github.aquabender.twinleaf.dev'
 FOLDER = '/storage/emulated/0/Download/DS'
 PLACE = f'/storage/emulated/0/Android/data/{APP}/files/saves'
 FILM, BLINK, VIEW, RESET, MOVE = 100, 96, 99, 97, 109  # Android key codes for DS X, B, Y, A and Select
+MENU, NEXT_TAB, UP, DOWN, LEFT, RIGHT, BACK = 106, 103, 19, 20, 21, 22, 97
 ORIGINAL, SMOOTH, SHARP = 0, 1, 2
+# The simulator shows the lower panel at half its size in the upper left corner.
+PAIR = '<string name="upper">Built-in Screen|true|2280x1080</string><string name="lower">Overlay #1|false|1240x1080</string>'
 # The upper LCD fills the display in whole steps, and the 3D world has the same size. So one pixel of it
 # is one pixel of the display.
-SCALE, LEFT, TOP = 5, 320, 60
+SCALE, ACROSS, BELOW = 5, 320, 60
 VIEWS = ['ROOM', 'EYE', 'SIGN', 'DOTS', 'SKY', 'FILM', 'TREE', 'SHEET', 'FLOOR', 'GLASS', 'LAMP']
 passed = failed = 0
 
@@ -48,6 +53,13 @@ def press(key, times=1, wait=.3):
         time.sleep(wait)
 
 
+def step(*keys):
+    """Short presses, for the menu."""
+    for key in keys:
+        shell(f'input keyevent {key}')
+        time.sleep(.2)
+
+
 def capture():
     """The upper LCD, 960 rows of 1280 pixels."""
     raw = adb('exec-out', 'screencap')
@@ -55,7 +67,7 @@ def capture():
     if (width, height) != (1920, 1080):
         sys.exit(f'The display has {width}x{height} pixels, not 1920x1080.')
     pixels = np.frombuffer(raw[len(raw) - width * height * 4:], np.uint8).reshape(height, width, 4)
-    return pixels[TOP:TOP + 192 * SCALE, LEFT:LEFT + 256 * SCALE, :3].astype(int)
+    return pixels[BELOW:BELOW + 192 * SCALE, ACROSS:ACROSS + 256 * SCALE, :3].astype(int)
 
 
 def check(name, good, more=''):
@@ -69,7 +81,7 @@ def part(picture, x, y, w, h):
     return picture[y * SCALE:(y + h) * SCALE, x * SCALE:(x + w) * SCALE]
 
 
-def start(rom, values, pack=None, wait=3):
+def start(rom, values, pack=None, wait=3, two=False):
     data = (SCENES / f'{rom}.nds').read_bytes()
     digest, code = hashlib.sha256(data).hexdigest(), data[12:16].decode()
     game = {'code': code, 'region': code[3], 'revision': data[0x1e], 'sha256': digest}
@@ -80,10 +92,10 @@ def start(rom, values, pack=None, wait=3):
         adb('push', str(SCENES / f'{rom}.nds'), f'{FOLDER}/{rom}.nds')
     # Without the place where the scene was left, it starts from the beginning.
     shell(f'am force-stop {APP}; rm -f {PLACE}/{rom}.ml9')
-    write('game_profiles', f'<string name="{digest}">{json.dumps(profile).replace(chr(34), "&quot;")}</string>')
-    # Only the upper LCD, in whole steps.
-    write('thor_dual', '<boolean name="enabled" value="true" /><boolean name="single" value="true" /><int name="oneKind" value="0" />'
-                       '<int name="oneSmall" value="0" /><boolean name="integer" value="true" />')
+    write('game_profiles', f'<string name="{digest}">{html.escape(json.dumps(profile))}</string>')
+    # The upper LCD has the display for itself, in whole steps.
+    write('thor_dual', '<boolean name="enabled" value="true" /><boolean name="integer" value="true" />' + (PAIR if two else
+          '<boolean name="single" value="true" /><int name="oneKind" value="0" /><int name="oneSmall" value="0" />'))
     shell(f'am start -W -a {APP}.LAUNCH_ROM -n {APP}/me.magnum.melonds.ui.emulator.EmulatorActivity --es PATH {FOLDER}/{rom}.nds')
     time.sleep(wait)
     return digest
@@ -135,6 +147,15 @@ def styles():
         check(f'{name}: the 2D layer keeps its pixels', all((a == b).all() for a, b in zip(*names)) and sum(map(np.sum, names[0])) > 20000)
         # Walls, ball and column have no texture. At the left border of the eye's view, one sees only wall.
         check(f'{name}: surfaces without a texture stay the same', (part(old[1], 0, 0, 44, 190) == part(new[1], 0, 0, 44, 190)).all())
+        # One side of the crate shows a red picture up to the floor. Below it, the texture goes on with a white one.
+        side, clearer = part(old[7], 160, 162, 44, 30), part(new[7], 160, 162, 44, 30)
+        red = (side[..., 0] > 180) & (side[..., 1] < 80) & (side[..., 2] < 80)
+        change = np.abs(side[red] - clearer[red]).max(1)
+        check(f'{name}: nothing of the next picture shows where a surface ends', red.sum() > 5000 and change.max() <= 2, (red.sum(), change.max()))
+        # Two plates in front of the sky, which has no texture.
+        plates = [(part(old[7], 232, y, 9, 9), part(new[7], 232, y, 9, 9)) for y in (24, 56)]
+        check(f'{name}: a surface that shows a single texel keeps its color', all(len(np.unique(a.reshape(-1, 3), axis=0)) == 1 and (a == b).all()
+              and (a[0, 0] != part(old[7], 250, 24, 1, 1)[0, 0]).any() for a, b in plates), [(a[0, 0].tolist(), b[0, 0].tolist()) for a, b in plates])
     # The tree is set to repeat. Its trunk is brown, and above the crown there must be nothing of it.
     trunk = lambda area: ((area[..., 0] > area[..., 2] + 40) & (area[..., 0] < 130) & (area[..., 1] < 80)).sum()
     check('nothing of the trunk shows above the crown', trunk(part(pictures[SHARP][6], 60, 20, 130, 8)) <= trunk(part(old[6], 60, 20, 130, 8)))
@@ -181,6 +202,70 @@ def motion():
     check('and it changes', len({frame.tobytes() for frame in lamp}) > 2)
 
 
+def menu():
+    """The menu lies on the lower panel, and the game stands still above it."""
+    def choice():
+        stored = re.search(rf'name="{digest}">([^<]*)<', shell(f'run-as {APP} cat shared_prefs/game_profiles.xml'))
+        profile = json.loads(html.unescape(stored[1]))
+        return {**profile['values'], **profile.get('overrides', {})}.get('textures', ORIGINAL)
+
+    def look():
+        time.sleep(2)
+        return part(capture(), 125, 16, 83, 158)  # the half of the eye that the lower panel leaves free
+
+    shell('settings put global overlay_display_devices 1240x1080/320')
+    time.sleep(2)
+    try:
+        digest = start('Studio', {}, two=True)
+        press(VIEW)
+        step(MENU)
+        time.sleep(1)
+        step(NEXT_TAB, NEXT_TAB, NEXT_TAB, DOWN, DOWN)  # Graphics: 3D resolution, Textures
+        old = look()
+        step(RIGHT, RIGHT)
+        new = look()
+        check('two steps to the right are Sharp, for this game', choice() == SHARP, choice())
+        check('the picture behind the menu changes at once', coarse(old) and clean(new), (slanted(old), slanted(new)))
+        step(UP, UP, LEFT)
+        plain = look()
+        check('Original is one press away and forgets nothing', coarse(plain) and choice() == SHARP, (slanted(plain), choice()))
+        step(RIGHT)
+        check('and so is the way back', (look() == new).all())
+        step(DOWN, DOWN, LEFT)
+        smooth = look()
+        check('Smooth looks different', clean(smooth) and (smooth != new).any() and choice() == SMOOTH, (slanted(smooth), choice()))
+        step(LEFT)
+        check('without a filter, the picture is the old one', (look() == old).all() and choice() == ORIGINAL)
+        step(RIGHT, RIGHT, BACK)
+        check('it stays when the game goes on', (look() == new).all())
+        shell(f'am force-stop {APP}')
+        time.sleep(1)
+        shell(f'am start -W -a {APP}.LAUNCH_ROM -n {APP}/me.magnum.melonds.ui.emulator.EmulatorActivity --es PATH {FOLDER}/Studio.nds')
+        time.sleep(3)
+        press(VIEW, wait=.6)
+        check('and after a restart', (look() == new).all())
+
+        # The software renderer cannot do this. Without a 3D resolution of its own, the game gets OpenGL for it.
+        shell(f'am force-stop {APP}')
+        settings = shell(f'run-as {APP} cat shared_prefs/{APP}_preferences.xml')
+        software = re.sub(r'<string name="video_renderer">.*?</string>', '', settings)
+        shell(f"run-as {APP} sh -c 'cat > shared_prefs/{APP}_preferences.xml'", input=software)
+        start('Studio', {'scale3d': 0}, two=True)
+        press(VIEW)
+        step(MENU)
+        time.sleep(1)
+        step(NEXT_TAB, NEXT_TAB, NEXT_TAB, DOWN, DOWN)
+        old = look()
+        step(RIGHT, RIGHT)
+        new = look()
+        check('the choice also works for a game with the software renderer', coarse(old) and clean(new), (slanted(old), slanted(new)))
+        step(LEFT, LEFT)
+        check('and the way back leads there again', (look() == old).all())
+    finally:
+        shell('settings delete global overlay_display_devices')
+        time.sleep(1)
+
+
 def packs():
     """The images of a pack come first. The filter only gets what the pack leaves out."""
     digest = hashlib.sha256((SCENES / 'Gallery.nds').read_bytes()).hexdigest()
@@ -209,7 +294,7 @@ def packs():
 def main():
     if shell('getprop ro.kernel.qemu') != '1' and shell('getprop ro.boot.qemu') != '1':
         sys.exit('This is not a simulator.')
-    parts = {'styles': styles, 'motion': motion, 'packs': packs}
+    parts = {'styles': styles, 'motion': motion, 'menu': menu, 'packs': packs}
     for name in sys.argv[2:] or parts:
         parts[name]()
     shell(f'am force-stop {APP}')

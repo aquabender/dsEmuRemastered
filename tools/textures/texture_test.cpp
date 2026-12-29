@@ -12,6 +12,8 @@
 #include <thread>
 #include <vector>
 
+#include "GPU3D.h"
+#include "SurfaceBorders.h"
 #include "TextureFilter.h"
 
 using namespace Twinleaf;
@@ -660,6 +662,334 @@ void borders()
     }
 }
 
+/// A flat surface on the screen, made of polygons that show parts of a texture.
+struct Surface
+{
+    struct Corner { int X, Y, U, V; };
+
+    /// Texture coordinates in sixteenths of a texel, places in pixels, moved right and down by sixteenths of a pixel.
+    void add(const std::vector<Corner>& corners, u32 param = 0, int moved = 0, int down = 0)
+    {
+        auto& part = Parts.emplace_back(std::make_unique<Part>());
+        for (size_t i = 0; i < corners.size(); i++)
+        {
+            melonDS::Vertex& vertex = part->Corners[i];
+            vertex.HiresPosition[0] = corners[i].X * 16 + moved;
+            vertex.HiresPosition[1] = corners[i].Y * 16 + down;
+            vertex.TexCoords[0] = s16(corners[i].U);
+            vertex.TexCoords[1] = s16(corners[i].V);
+            part->Polygon.Vertices[i] = &vertex;
+        }
+        part->Polygon.NumVertices = u32(corners.size());
+        part->Polygon.TexParam = param ? param : register_(Repeat, Repeat);
+    }
+
+    /// The same as two triangles, as most games draw it.
+    void halves(int x, int y, int w, int h, int u, int v, int uw, int vh)
+    {
+        const Corner a {x, y, u * 16, v * 16}, b {x + w, y, (u + uw) * 16, v * 16}, c {x + w, y + h, (u + uw) * 16, (v + vh) * 16}, d {x, y + h, u * 16, (v + vh) * 16};
+        add({a, b, c});
+        add({c, d, a});
+    }
+
+    /// The edge of the screen made these corners of the last polygon.
+    void cut(std::initializer_list<int> corners)
+    {
+        for (const int corner : corners) Parts.back()->Corners[corner].Clipped = true;
+    }
+
+    /// The last polygon gets other colors.
+    void recolor() { Parts.back()->Polygon.TexPalette = 16; }
+
+    /// The DS draws the last polygon as a line.
+    void line() { Parts.back()->Polygon.Type = 1; }
+
+    /// An upright rectangle with an upright part of the texture. All numbers are texels and pixels.
+    void quad(int x, int y, int w, int h, int u, int v, int uw, int vh, u32 param = 0)
+    {
+        add({{x, y, u * 16, v * 16}, {x + w, y, (u + uw) * 16, v * 16}, {x + w, y + h, (u + uw) * 16, (v + vh) * 16}, {x, y + h, u * 16, (v + vh) * 16}}, param);
+    }
+
+    /// A texture of 64x64 texels.
+    static u32 register_(u8 across, u8 down)
+    {
+        return u32(across ? 1 : 0) << 16 | u32(down ? 1 : 0) << 17 | u32(across == Mirror) << 18 | u32(down == Mirror) << 19 | 3 << 20 | 3 << 23 | 4 << 26;
+    }
+
+    /// One frame.
+    std::vector<TextureLimits> limits(SurfaceBorders& borders)
+    {
+        std::vector<TextureLimits> found;
+        borders.Clear();
+        for (size_t i = 0; i < Parts.size(); i++) borders.Add(int(i * 2 + 1), Parts[i]->Polygon);
+        for (size_t i = 0; i < Parts.size(); i++) found.push_back(borders.Find(int(i * 2 + 1)));
+        return found;
+    }
+
+    std::vector<TextureLimits> limits()
+    {
+        SurfaceBorders borders;
+        return limits(borders);
+    }
+
+private:
+    struct Part { melonDS::Vertex Corners[10] {}; melonDS::Polygon Polygon {}; };
+    std::vector<std::unique_ptr<Part>> Parts;
+};
+
+/// Where a surface ends together with its picture, nothing of the next picture on the same texture may show.
+void surfaces()
+{
+    const auto texels = [](double left, double top, double right, double bottom) {
+        const auto number = [](double texel) { return s16(std::clamp(texel * 16, -32768., 32767.)); };
+        return TextureLimits {number(left), number(top), number(right), number(bottom)};
+    };
+    constexpr double Far = 1e6;
+    const TextureLimits all = SurfaceBorders::Everything;
+    CHECK(all == texels(-Far, -Far, Far, Far));
+    CHECK(SurfaceBorders().Find(0) == all);
+    {
+        Surface one;  // a picture of 16x16 texels in the middle of a sheet, upside down on the screen
+        one.add({{0, 160, 256, 256}, {160, 160, 512, 256}, {160, 0, 512, 512}, {0, 0, 256, 512}});
+        CHECK(one.limits()[0] == texels(16.5, 16.5, 31.5, 31.5));
+    }
+    {
+        Surface wall;  // four parts of one picture, and a copy of the first one on top of it
+        wall.quad(0, 0, 80, 80, 16, 16, 8, 8);
+        wall.quad(80, 0, 80, 80, 24, 16, 8, 8);
+        wall.quad(0, 80, 80, 80, 16, 24, 8, 8);
+        wall.quad(80, 80, 80, 80, 24, 24, 8, 8);
+        wall.quad(0, 0, 80, 80, 16, 16, 8, 8);
+        const auto found = wall.limits();
+        CHECK(found[0] == texels(16.5, 16.5, Far, Far) && found[4] == found[0]);
+        CHECK(found[1] == texels(-Far, 16.5, 31.5, Far));
+        CHECK(found[2] == texels(16.5, -Far, Far, 31.5));
+        CHECK(found[3] == texels(-Far, -Far, 31.5, 31.5));
+    }
+    {
+        Surface face;  // both halves show the same half of a face
+        face.quad(0, 0, 80, 80, 16, 16, 8, 16);
+        face.add({{160, 0, 256, 256}, {80, 0, 384, 256}, {80, 80, 384, 512}, {160, 80, 256, 512}});
+        for (const TextureLimits& half : face.limits()) CHECK(half == texels(16.5, 16.5, 23.5, 31.5));
+    }
+    {
+        // A frame knows nothing of the one before it.
+        Surface both, half;
+        both.quad(0, 0, 80, 80, 16, 16, 8, 16);
+        both.quad(80, 0, 80, 80, 24, 16, 8, 16);
+        half.quad(0, 0, 80, 80, 16, 16, 8, 16);
+        SurfaceBorders borders;
+        for (int frame = 0; frame < 3; frame++)
+        {
+            CHECK(half.limits(borders)[0] == texels(16.5, 16.5, 23.5, 31.5));
+            CHECK(both.limits(borders)[0] == texels(16.5, 16.5, Far, 31.5));
+        }
+    }
+    {
+        Surface ground;  // the texture ends at the joint, and goes on because it repeats
+        ground.quad(0, 0, 80, 80, 0, 0, 64, 64);
+        ground.quad(80, 0, 80, 80, 0, 0, 64, 64);
+        ground.quad(160, 0, 80, 80, -128, 64, 64, 64);
+        const auto found = ground.limits();
+        CHECK(found[0][2] == all[2] && found[1][0] == all[0] && found[1][2] == all[2] && found[2][0] == all[0]);
+        CHECK(found[0][0] == 8 && found[2][2] == -64 * 16 - 8);
+    }
+    for (const u8 wrap : {Clamp, Mirror})
+    {
+        Surface own;  // the border of the texture itself, with nothing else behind it
+        own.quad(0, 0, 80, 80, 0, 0, 64, 64, Surface::register_(wrap, wrap));
+        own.quad(100, 0, 80, 80, 0, 0, 32, 64, Surface::register_(wrap, wrap));
+        const auto found = own.limits();
+        CHECK(found[0] == all);
+        CHECK(found[1] == texels(-Far, -Far, 31.5, Far));
+    }
+    {
+        Surface other;  // two textures that only share their coordinates
+        other.quad(0, 0, 80, 80, 0, 16, 16, 16);
+        other.quad(80, 0, 80, 80, 16, 16, 16, 16, Surface::register_(Repeat, Repeat) | 64);
+        const auto found = other.limits();
+        CHECK(found[0] == texels(.5, 16.5, 15.5, 31.5) && found[1] == texels(16.5, 16.5, 31.5, 31.5));
+        int wrong = 0;
+        for (u32 texture = 1; texture <= 400; texture++)
+        {
+            Surface pair;
+            pair.quad(0, 0, 80, 80, 0, 16, 16, 16, Surface::register_(Repeat, Repeat) | texture);
+            pair.quad(80, 0, 80, 80, 16, 16, 16, 16, Surface::register_(Repeat, Repeat) | (texture + 500));
+            wrong += pair.limits()[0][2] != 15 * 16 + 8;
+        }
+        CHECK(wrong == 0);
+    }
+    {
+        Surface mirrored;  // 96 lies in the reversed copy of the texture, 160 again in one like the first
+        mirrored.quad(0, 0, 80, 80, 16, 16, 16, 16, Surface::register_(Mirror, Mirror));
+        mirrored.quad(80, 0, 80, 80, 96, 16, 16, 16, Surface::register_(Mirror, Mirror));
+        CHECK(mirrored.limits()[0] == texels(16.5, 16.5, 31.5, 31.5));
+        mirrored.quad(80, 0, 80, 80, 160, 16, 16, 16, Surface::register_(Mirror, Mirror));
+        CHECK(mirrored.limits()[0] == texels(16.5, 16.5, Far, 31.5));
+    }
+    {
+        Surface lines;  // what the DS draws as a line neither ends nor goes on
+        lines.quad(0, 0, 80, 80, 0, 16, 16, 16);
+        lines.quad(80, 0, 80, 80, 16, 16, 16, 16);
+        lines.line();
+        const auto found = lines.limits();
+        CHECK(found[0] == texels(.5, 16.5, 15.5, 31.5) && found[1] == all);
+    }
+    {
+        // Some games end a texture a bit before its border, and more so the more often it repeats.
+        for (const auto& [end, next] : {std::pair {383, 384}, {382, 384}, {384, 380}, {379, 384 + 1024}, {382, 386}, {390, 390}, {376, 392}})
+        {
+            Surface careful;
+            careful.add({{0, 0, 256, 256}, {80, 0, end, 256}, {80, 80, end, 510}, {0, 80, 256, 510}});
+            careful.add({{80, 0, next, 256}, {160, 0, next + 126, 256}, {160, 80, next + 126, 510}, {80, 80, next, 510}}, 0, next & 2 ? 3 : -3);
+            const auto found = careful.limits();
+            CHECK(found[0][0] == 264 && found[0][2] == all[2] && found[1][0] == all[0]);
+            CHECK(found[0][1] == 264 && found[0][3] == 504 && found[1][3] == 504);
+
+            Surface below;  // the same from top to bottom
+            below.add({{0, 0, 256, 256}, {80, 0, 510, 256}, {80, 80, 510, end}, {0, 80, 256, end}});
+            below.add({{0, 80, 256, next}, {80, 80, 510, next}, {80, 160, 510, next + 126}, {0, 160, 256, next + 126}}, 0, 0, next & 2 ? 3 : -3);
+            const auto rows = below.limits();
+            CHECK(rows[0][1] == 264 && rows[0][3] == all[3] && rows[1][1] == all[1]);
+        }
+        Surface apart;  // another part of the texture, another place, and the same half once more
+        apart.add({{0, 0, 256, 256}, {80, 0, 382, 256}, {80, 80, 382, 510}, {0, 80, 256, 510}});
+        apart.add({{80, 0, 402, 256}, {160, 0, 510, 256}, {160, 80, 510, 510}, {80, 80, 402, 510}});
+        apart.add({{80, 0, 384, 256}, {160, 0, 510, 256}, {160, 80, 510, 510}, {80, 80, 384, 510}}, 0, 9);
+        apart.add({{80, 0, 384, 0}, {160, 0, 510, 0}, {160, 80, 510, 254}, {80, 80, 384, 254}});
+        apart.add({{80, 0, 382, 256}, {160, 0, 256, 256}, {160, 80, 256, 510}, {80, 80, 382, 510}});
+        const auto found = apart.limits();
+        CHECK(found[0] == texels(16.5, 16.5, 23.5, 31.5) && found[4] == found[0]);
+        CHECK(found[1][0] == 408 && found[2][0] == 392 && found[3][0] == 392);
+    }
+    {
+        // How far inside the last texel an edge lies.
+        for (int inside = -3; inside <= 12; inside++)
+        {
+            Surface cut;
+            cut.add({{0, 0, 256 + inside, 256 + inside}, {80, 0, 512 - inside, 256 + inside}, {80, 80, 512 - inside, 512 - inside}, {0, 80, 256 + inside, 512 - inside}});
+            CHECK(cut.limits()[0] == (inside >= -1 && inside < 8 ? texels(16.5, 16.5, 31.5, 31.5) : all));
+        }
+        Surface thin;  // not even one texel: only around a border, inside of one, and exactly one
+        for (const auto& [from, to] : {std::pair {255, 257}, {256, 257}, {258, 263}, {256, 272}})
+        {
+            thin.add({{0, 0, from, 256}, {80, 0, to, 256}, {80, 80, to, 512}, {0, 80, from, 512}});
+        }
+        const auto found = thin.limits();
+        CHECK(found[0] == texels(-Far, 16.5, Far, 31.5) && found[1] == found[0]);
+        CHECK(found[2] == texels(16.5, 16.5, Far, 31.5));
+        CHECK(found[3] == texels(16.5, 16.5, 16.5, 31.5));
+        Surface far;  // the highest coordinates of all
+        far.add({{0, 0, 32000, -32768}, {80, 0, 32767, -32768}, {80, 80, 32767, -32000}, {0, 80, 32000, -32000}});
+        CHECK(far.limits()[0] == (TextureLimits {32008, -32760, 32760, -32008}));
+    }
+    {
+        // Many models take their colors from single texels, mostly from the border between two of them.
+        for (const auto& [at, texel] : {std::pair {256, 16}, {255, 15}, {264, 16}, {271, 16}, {0, 0}, {-1, -1}, {-16, -1}, {32767, 2047}, {-32768, -2048}})
+        {
+            Surface plain;
+            plain.add({{0, 0, at, 256}, {80, 0, at, 384}, {80, 80, at, 300}});  // one column
+            plain.add({{80, 0, 384, at}, {160, 0, 256, at}, {80, 80, 300, at}});  // one row
+            plain.add({{0, 80, at, at}, {80, 80, at, at}, {80, 160, at, at}, {0, 160, at, at}});  // one color
+            plain.quad(80, 80, 80, 80, 8, 8, 16, 16);  // it goes on beyond them
+            const s16 middle = s16(texel * 16 + 8);
+            const auto found = plain.limits();
+            CHECK(found[0] == (TextureLimits {middle, 264, middle, 376}));
+            CHECK(found[1] == (TextureLimits {264, middle, 376, middle}));
+            CHECK(found[2] == (TextureLimits {middle, middle, middle, middle}));
+        }
+    }
+    {
+        Surface colors;  // the same picture in other colors is another one
+        colors.quad(0, 0, 80, 80, 16, 16, 8, 8);
+        colors.quad(80, 0, 80, 80, 24, 16, 8, 8);
+        CHECK(colors.limits()[0] == texels(16.5, 16.5, Far, 23.5));
+        colors.recolor();
+        CHECK(colors.limits()[0] == texels(16.5, 16.5, 23.5, 23.5));
+    }
+    {
+        // A roof seen from above: two sides that go on around the ridge, although both lie below it on the screen.
+        Surface roof;
+        roof.quad(0, 0, 80, 80, 16, 16, 8, 8);
+        roof.add({{0, 0, 256, 256}, {80, 0, 384, 256}, {80, 40, 384, 128}, {0, 40, 256, 128}});
+        const auto found = roof.limits();
+        CHECK(found[0] == texels(16.5, -Far, 23.5, 23.5) && found[1] == texels(16.5, 8.5, 23.5, Far));
+    }
+    {
+        Surface door;  // each half has only two of the four edges, and touches the others with a corner
+        door.halves(0, 0, 80, 160, 16, 16, 8, 16);
+        for (const TextureLimits& half : door.limits()) CHECK(half == texels(16.5, 16.5, 23.5, 31.5));
+
+        Surface ground;  // four by four pieces of one picture
+        for (int i = 0; i < 16; i++) ground.halves(i % 4 * 40, i / 4 * 40, 40, 40, 16 + i % 4 * 4, 16 + i / 4 * 4, 4, 4);
+        const auto found = ground.limits();
+        int wrong = 0;
+        for (int i = 0; i < 32; i++)
+        {
+            const int x = i / 2 % 4, y = i / 8;
+            wrong += found[i] != texels(x ? -Far : 16.5, y ? -Far : 16.5, x < 3 ? Far : 31.5, y < 3 ? Far : 31.5);
+        }
+        CHECK(wrong == 0);
+
+        Surface chess;  // two pieces that only meet at a corner
+        chess.quad(0, 0, 80, 80, 16, 16, 8, 8);
+        chess.quad(80, 80, 80, 80, 24, 24, 8, 8);
+        const auto pieces = chess.limits();
+        CHECK(pieces[0] == texels(16.5, 16.5, 23.5, 23.5) && pieces[1] == texels(24.5, 24.5, 31.5, 31.5));
+    }
+    {
+        // Nobody sees how a surface goes on outside of the screen, which has 256x192 pixels.
+        Surface screen;
+        screen.quad(100, 100, 156, 92, 16, 16, 8, 8);
+        screen.cut({1, 2, 3});
+        screen.quad(0, 0, 100, 100, 16, 16, 8, 8, Surface::register_(Repeat, Repeat) | 64);
+        screen.cut({0, 1, 3});
+        screen.quad(0, 100, 256, 92, 16, 16, 8, 8, Surface::register_(Repeat, Repeat) | 128);  // the upper edge goes from side to side
+        screen.cut({0, 1, 2, 3});
+        screen.quad(0, 0, 256, 192, 16, 16, 8, 8, Surface::register_(Repeat, Repeat) | 192);  // just as large as the screen
+        screen.add({{100, 100, 384, 256}, {50, 192, 256, 510}, {150, 192, 380, 500}}, Surface::register_(Repeat, Repeat) | 256);
+        screen.cut({1, 2});
+        const auto found = screen.limits();
+        CHECK(found[0] == texels(16.5, 16.5, Far, Far));
+        CHECK(found[1] == texels(-Far, -Far, 23.5, 23.5));
+        CHECK(found[2] == texels(-Far, 16.5, Far, Far));
+        CHECK(found[3] == texels(16.5, 16.5, 23.5, 23.5));
+        CHECK(found[4] == texels(-Far, 16.5, 23.5, Far));
+    }
+    {
+        Surface heap;  // the most polygons of a frame, all in one place, must not take forever
+        for (int i = 0; i < 2048; i++) heap.quad(0, 0, 80, 80, 16, 16, 8, 8);
+        CHECK(heap.limits().size() == 2048);
+        Surface few;
+        for (int i = 0; i < 16; i++) few.quad(0, 0, 80, 80, 16, 16, 8, 8);
+        for (const TextureLimits& each : few.limits()) CHECK(each == texels(16.5, 16.5, 23.5, 23.5));
+    }
+    {
+        Surface rest;
+        rest.add({{0, 0, 256, 256}, {80, 0, 512, 300}, {80, 80, 500, 512}, {0, 80, 260, 512 - 40}});  // askew
+        rest.quad(100, 0, 80, 80, 16, 16, 0, 16);                                                      // one line of texels
+        rest.add({{200, 0, 264, 264}, {280, 0, 504, 264}, {280, 80, 504, 504}, {200, 80, 264, 504}});  // half a texel away
+        rest.add({{300, 0, 256, 256}, {380, 0, 512, 256}, {300, 80, 256, 512}});                       // a triangle
+        const auto found = rest.limits();
+        CHECK(found[0] == texels(16.5, 16.5, 31.5, 31.5));
+        CHECK(found[1] == texels(16.5, 16.5, 16.5, 31.5));
+        CHECK(found[2] == all);
+        CHECK(found[3] == found[0]);
+    }
+    {
+        Surface many;  // more edges than a frame of the DS can have
+        for (int i = 0; i < 3000; i++) many.quad(i % 50 * 8, i / 50 * 8, 8, 8, i % 50, i / 50, 1, 1);
+        const auto found = many.limits();
+        int wrong = 0;
+        for (int i = 0; i < 3000; i++)
+        {
+            const int x = i % 50, y = i / 50;
+            wrong += found[i] != texels(x ? -Far : .5, y ? -Far : .5, x < 49 ? Far : 49.5, y < 59 ? Far : 59.5);
+        }
+        CHECK(wrong == 0);
+    }
+}
+
 /// The threads give back what was asked for, forget what is not needed any more, and end at once.
 void threads()
 {
@@ -735,6 +1065,7 @@ int main()
     patterns();
     gradients();
     borders();
+    surfaces();
     threads();
     printf("%d of %d checks passed\n", checks - failures, checks);
     return failures != 0;

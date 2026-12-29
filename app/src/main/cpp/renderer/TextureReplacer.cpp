@@ -185,6 +185,7 @@ bool TextureReplacer::BeginFrame(melonDS::GPU& gpu)
     Gpu = &gpu;
     Frame++;
     Seen = Replaced = 0;
+    Borders.Clear();
     Decoded = 0;
     Missing = 0;
 
@@ -289,14 +290,17 @@ bool TextureReplacer::MakeRoom(size_t bytes, bool forPack)
     return true;
 }
 
-u32 TextureReplacer::Resolve(const melonDS::Polygon& polygon)
+u32 TextureReplacer::Resolve(const melonDS::Polygon& polygon, int number)
 {
     if (!Format(polygon.TexParam)) return 0;
 
     // While a pack image is on its way, the original stays. So there is only one change to see.
     bool waiting = false;
-    const u32 image = PackImages ? ResolvePack(polygon.TexParam, polygon.TexPalette, waiting) : 0;
-    return image || waiting || !Filter ? image : ResolvePicture(polygon);
+    if (const u32 image = PackImages ? ResolvePack(polygon.TexParam, polygon.TexPalette, waiting) : 0) return image;
+    if (waiting || !Filter) return 0;
+    const u32 picture = ResolvePicture(polygon);
+    if (picture) Borders.Add(number, polygon);
+    return picture;
 }
 
 u32 TextureReplacer::ResolvePack(u32 textureParam, u32 texturePalette, bool& waiting)
@@ -575,10 +579,38 @@ void TextureReplacer::EndFrame()
     glActiveTexture(GL_TEXTURE1);
 }
 
-std::string TextureReplacer::PatchShader(const std::string& fragment)
+namespace
 {
-    static const std::pair<const char*, const char*> Edits[] = {
+std::string Patch(const std::string& shader, std::initializer_list<std::pair<const char*, const char*>> edits)
+{
+    std::string result = shader;
+    for (const auto& [from, to] : edits)
+    {
+        const size_t at = result.find(from);
+        if (at == std::string::npos || result.find(from, at + 1) != std::string::npos) return "";
+        result.replace(at, strlen(from), to);
+    }
+    return result;
+}
+}
+
+std::string TextureReplacer::PatchVertexShader(const std::string& vertex)
+{
+    return Patch(vertex, {
+        {"flat out ivec3 fPolygonAttr;", R"(flat out ivec3 fPolygonAttr;
+
+in ivec4 vLimits;
+flat out vec4 fLimits;)"},
+        {"fTexcoord = vec2(vTexcoord) / 16.0;", R"(fTexcoord = vec2(vTexcoord) / 16.0;
+    fLimits = vec4(vLimits) / 16.0;)"},
+    });
+}
+
+std::string TextureReplacer::PatchFragmentShader(const std::string& fragment)
+{
+    return Patch(fragment, {
         {"vec4 FinalColor()", R"(uniform mediump sampler2D PackTex;
+flat in vec4 fLimits;
 
 vec2 PackSize()
 {
@@ -592,24 +624,54 @@ vec4 PackColor(vec4 image, bool softEdges)
     return vec4(image.rgb / image.a, softEdges ? image.a : 1.0);
 }
 
+// The last texel of a picture also gets colors of the one next to it. Near an end, this takes the mix of the texels of
+// the surface itself that comes closest.
+vec4 OwnColor(vec4 image)
+{
+    vec2 place = clamp(fTexcoord, fLimits.xy, fLimits.zw);
+    vec2 inside = min(place - fLimits.xy, fLimits.zw - place);
+    float share = 1.5 - min(inside.x, inside.y);
+    if (share <= 0.0) return image;
+
+    vec2 corner = floor(place - 0.5);
+    vec2 right = place - 0.5 - corner;
+    vec4 texels[4];
+    vec4 own = vec4(0.0);
+    for (int i = 0; i < 4; i++)
+    {
+        vec2 next = vec2(i & 1, i >> 1);
+        vec4 texel = TextureLookup_Nearest(clamp(corner + next, floor(fLimits.xy), floor(fLimits.zw)));
+        texels[i] = vec4(texel.rgb * texel.a, texel.a);
+        vec2 part = mix(1.0 - right, right, next);
+        own += texels[i] * part.x * part.y;
+    }
+    for (int step = 0; step < 2; step++)
+    {
+        vec4 way = vec4(0.0);
+        float gain = 0.0;
+        for (int i = 0; i < 4; i++)
+        {
+            vec4 other = texels[i] - own;
+            float along = dot(image - own, other);
+            float size = dot(other, other);
+            if (along <= 0.0 || along * along <= gain * size) continue;
+            gain = along * along / size;
+            way = other * min(along / size, 1.0);
+        }
+        own += way;
+    }
+    return mix(image, own, min(share, 1.0));
+}
+
 vec4 FinalColor())"},
         // Sampled here because mipmaps need the same path through the shader in all pixels.
         {"vec4 vcol = fColor;", R"(vec4 vcol = fColor;
-    vec4 packTexel = texture(PackTex, fTexcoord / PackSize());)"},
+    vec4 packTexel = texture(PackTex, clamp(fTexcoord, fLimits.xy, fLimits.zw) / PackSize());)"},
         // Decals mix by alpha themselves, so they never need a hard edge.
         {"vec4 tcol = TextureLookup_Nearest(fTexcoord);", R"(vec4 tcol = (fPolygonAttr.x & 1) != 0
-            ? PackColor(packTexel, ((fPolygonAttr.x & 2) != 0) || ((blendmode & 1) != 0))
+            ? PackColor(OwnColor(packTexel), ((fPolygonAttr.x & 2) != 0) || ((blendmode & 1) != 0))
             : TextureLookup_Nearest(fTexcoord);)"},
-    };
-
-    std::string result = fragment;
-    for (const auto& [from, to] : Edits)
-    {
-        const size_t at = result.find(from);
-        if (at == std::string::npos || result.find(from, at + 1) != std::string::npos) return "";
-        result.replace(at, strlen(from), to);
-    }
-    return result;
+    });
 }
 
 }

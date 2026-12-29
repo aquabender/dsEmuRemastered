@@ -86,6 +86,13 @@ static void picture(int x, int y, int z, int w, int h, int s, int t) {
     point(x+w,y-h,z, ST(s),ST(t)); point(x+w,y+h,z, ST(s),0);
 }
 
+// All of it shows one single spot of the texture.
+static void plate(int x, int y, int z, int s, int t) {
+    const int half = FX(.1);
+    point(x-half,y+half,z, ST(s),ST(t)); point(x-half,y-half,z, ST(s),ST(t));
+    point(x+half,y-half,z, ST(s),ST(t)); point(x+half,y+half,z, ST(s),ST(t));
+}
+
 // ---- the room ----
 
 #define LEFT  FX(-3.6)
@@ -205,6 +212,12 @@ static void studio(int cx, int cy, int cz, unsigned step, int alive, int labels)
     shade(30);
     bind(TREE, REPEAT);
     picture(FX(-1.9),FLOOR+FX(.95),FX(-4.3), FX(.95),FX(.95), 64,64);
+    // Figures in games often take plain colors from the corner of a texel. Around this green one there is nothing
+    // but holes, and left of the blue one the sheet is red.
+    shade(31);
+    plate(FX(3.15),FX(-.1),FX(-4.4), 39,3);
+    bind(SHEET, 0);
+    plate(FX(3.15),FX(-.5),FX(-4.4), 32,8);
 
     quads(1,31);
     shade(31);

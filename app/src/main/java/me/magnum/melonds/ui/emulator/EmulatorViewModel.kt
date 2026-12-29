@@ -983,7 +983,7 @@ class EmulatorViewModel @Inject constructor(
         // Final filters use the presentation shader only. Native settings are applied
         // by the emulator thread on the next frame when the 3D choice changes.
         val otherRenderer = old.scale != choice.scale || old.original != choice.original ||
-            old.packReady != choice.packReady || old.wideWorld != choice.wideWorld
+            old.packReady != choice.packReady || old.wideWorld != choice.wideWorld || (old.textures > 0) != (choice.textures > 0)
         if (otherRenderer || otherView || otherTextures) sessionCoroutineScope.launch {
             if (otherRenderer) emulatorManager.updateRomEmulatorConfiguration(rom, graphics.value)
             // The game needs a few frames until it uses the numbers of another view.

@@ -52,6 +52,9 @@ struct PackState
     // Whether this frame can use better textures, and what each polygon in PolygonList binds.
     bool Active = false;
     u32 Bindings[2048] {};
+    // What each vertex adds to those of the core: the part of the texture that its polygon may show.
+    GLuint LimitBuffer = 0;
+    Twinleaf::TextureLimits Limits[10240];
 };
 
 // Never destroyed, so an exiting process makes no OpenGL calls.
@@ -61,13 +64,14 @@ PackState* Packs = nullptr;
 
 GLuint BuildPackShader(const char* vs, const char* fs)
 {
-    const std::string common = TextureReplacer::PatchShader(std::string(kShaderHeader) + kRenderFSCommon);
+    const std::string vertex = TextureReplacer::PatchVertexShader(std::string(kShaderHeader) + kRenderVSCommon + vs);
+    const std::string common = TextureReplacer::PatchFragmentShader(std::string(kShaderHeader) + kRenderFSCommon);
     GLuint prog = 0;
-    if (common.empty() || !OpenGL::CompileVertexFragmentProgram(prog,
-            Gl::Source(std::string(kShaderHeader) + kRenderVSCommon + vs),
+    if (vertex.empty() || common.empty() || !OpenGL::CompileVertexFragmentProgram(prog,
+            Gl::Source(vertex),
             Gl::Source(common + fs),
             "PackShader",
-            {{"vPosition", 0}, {"vColor", 1}, {"vTexcoord", 2}, {"vPolygonAttr", 3}},
+            {{"vPosition", 0}, {"vColor", 1}, {"vTexcoord", 2}, {"vPolygonAttr", 3}, {"vLimits", 4}},
             {{"oColor", 0}, {"oAttr", 1}}))
         return 0;
 
@@ -369,6 +373,7 @@ GLRenderer::~GLRenderer()
     {
         for (GLuint shader : state->second->Shader)
             glDeleteProgram(shader);
+        glDeleteBuffers(1, &state->second->LimitBuffer);
         if (Packs == state->second.get()) Packs = nullptr;
         PackStates.erase(state);
     }
@@ -581,6 +586,8 @@ void GLRenderer::BuildPolygons(GLRenderer::RendererPolygon* polygons, int npolys
             if (poly->Translucent) vtxattr |= TextureReplacer::SmoothAlphaBit;
         }
 
+        const Twinleaf::TextureLimits limits = Packs->Bindings[i] ? Packs->Textures.Limits(i) : Twinleaf::SurfaceBorders::Everything;
+
         // assemble vertices
         if (poly->Type == 1) // line
         {
@@ -756,6 +763,8 @@ void GLRenderer::BuildPolygons(GLRenderer::RendererPolygon* polygons, int npolys
                 rp->NumIndices += 3;
             }
         }
+
+        if (Packs->Active) std::fill(Packs->Limits + vidx_first, Packs->Limits + vidx, limits);
 
         rp->EdgeIndicesOffset = eidx;
         rp->NumEdgeIndices = 0;
@@ -1227,6 +1236,13 @@ void GLRenderer::RenderFrame(GPU& gpu)
             (Packs->Shader[RenderFlag_Trans | RenderFlag_WBuffer] = BuildPackShader(kRenderVS_W, kRenderFS_WT));
         if (!Packs->ShadersReady)
             Platform::Log(Platform::LogLevel::Error, "Better textures are off because their shaders failed to build\n");
+
+        glGenBuffers(1, &Packs->LimitBuffer);
+        glBindBuffer(GL_ARRAY_BUFFER, Packs->LimitBuffer);
+        glBufferData(GL_ARRAY_BUFFER, sizeof(Packs->Limits), nullptr, GL_DYNAMIC_DRAW);
+        glBindVertexArray(VertexArrayID);
+        glEnableVertexAttribArray(4);
+        glVertexAttribIPointer(4, 4, GL_SHORT, 0, nullptr);
     }
     Packs->Active = Packs->Active && Packs->ShadersReady;
 
@@ -1395,7 +1411,7 @@ void GLRenderer::RenderFrame(GPU& gpu)
 
             SetupPolygon(&PolygonList[npolys], gpu.GPU3D.RenderPolygonRAM[i]);
             Packs->Bindings[npolys] = Packs->Active && (gpu.GPU3D.RenderDispCnt & (1<<0))
-                ? Packs->Textures.Resolve(*gpu.GPU3D.RenderPolygonRAM[i])
+                ? Packs->Textures.Resolve(*gpu.GPU3D.RenderPolygonRAM[i], npolys)
                 : 0;
             if (firsttrans < 0 && gpu.GPU3D.RenderPolygonRAM[i]->Translucent)
                 firsttrans = npolys;
@@ -1408,6 +1424,11 @@ void GLRenderer::RenderFrame(GPU& gpu)
         BuildPolygons(&PolygonList[0], npolys);
         glBindBuffer(GL_ARRAY_BUFFER, VertexBufferID);
         glBufferSubData(GL_ARRAY_BUFFER, 0, NumVertices*7*4, VertexBuffer);
+        if (Packs->Active)
+        {
+            glBindBuffer(GL_ARRAY_BUFFER, Packs->LimitBuffer);
+            glBufferSubData(GL_ARRAY_BUFFER, 0, NumVertices * sizeof(Packs->Limits[0]), Packs->Limits);
+        }
 
         // bind to access the index buffer
         glBindVertexArray(VertexArrayID);
