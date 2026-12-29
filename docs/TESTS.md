@@ -974,12 +974,12 @@ Failed at check 8. On 2026-12-28 the owner wrote: "trying to swap back to both p
 
 ## Milestone 6, part 4, update 1 · from one panel back to both
 
-App code [f560f808](https://github.com/aquabender/dsEmuRemastered/commit/f560f808). APK SHA-256 `1820351089f4eef300f142d05f3646af7f5843738c4e8526fe87a89b8e923430`, same signer as before. Both files in the [published pre-release](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m6-part-4-update-1-debug) were read back from the public links, and their hashes match. Everything in this section comes from the simulator. There is no report from a Thor yet.
+App code [f560f808](https://github.com/aquabender/dsEmuRemastered/commit/f560f808). APK SHA-256 `1820351089f4eef300f142d05f3646af7f5843738c4e8526fe87a89b8e923430`, same signer as before. Both files in the [published pre-release](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m6-part-4-update-1-debug) were read back from the public links, and their hashes match. The checks in this section come from the simulator. The report from the Thor is [at its end](#thor-verification-11).
 
 ### What the owner reported
 
-- **The crash never happened in the simulator, so its cause on the Thor is not proven.** It was tried with a finger and with the pad, in every arrangement of the screens, many times quickly in a row, with a second display that has its own home screen, with panels that the app finds by their names as on a Thor, and in Phantom Hourglass the way the owner described it.
-- **Two faults at exactly this place are proven.** The published build has both, and both are fixed. They are the first two rows of the table.
+- **By itself, the crash never happened in the simulator.** It was tried with a finger and with the pad, in every arrangement of the screens, many times quickly in a row, with a second display that has its own home screen, with panels that the app finds by their names as on a Thor, and in Phantom Hourglass the way the owner described it. Only the text from the Thor showed [the cause](#the-cause).
+- **Two faults at exactly this place were found without that text.** Part 4 has both, and both are fixed. They are the first two rows of the table. The second one ended the app on the Thor.
 - **The touch is intended, and it stays.** The top screen of a DS cannot feel a touch. So a finger on its small picture reaches the touch screen below it.
 
 | Fault of the published build | How it shows | With the fix |
@@ -988,6 +988,31 @@ App code [f560f808](https://github.com/aquabender/dsEmuRemastered/commit/f560f80
 | Whoever switched the panels waited for the thread that draws, without a limit | With a debugger that held this thread, Android ended the game after a few seconds, in both directions | The game goes on, and all panels get new pictures afterwards |
 | Any error while drawing on a panel ended the whole app | Found by reading the code | The app tries that panel again, and the game goes on. **System → Last problem** says what went wrong |
 | The Display tab read the note about Wide 3D before the paused game had drawn again | After a change to one large screen it said that Wide 3D needs the large screen, although it was there | The note follows a moment later |
+
+### The cause
+
+On 2026-12-29 the owner sent what **System → Last crash** says about the end of part 4 on 2026-12-28 at 20:44. The app did not answer any more, so Android ended it.
+
+- **The main thread** was about to add the second panel (`FrameRenderCoordinator.addSurface`) and waited for a lock. The thread that draws held it.
+- **The thread that draws** was waiting for the next picture of the game (`FrameQueue::getPresentFrame`). Android names a time limit for that with every picture, and the app passes it on (`ChoreographerVSyncFrameRenderer.kt`). Normally it is a few milliseconds away. This one must have been seconds away at least: only the main thread asks for pictures, at most one request is waiting, and the main thread had stood still for more than five seconds.
+- **The menu had paused the game,** so no new picture ended the wait.
+
+**The crash can be repeated now.** While the menu is open, a debugger sets one of these limits to the largest number, and then a finger chooses **Both**. Part 4 hangs, and Android ended it 7.5 seconds after the tap. The main thread stands in the same 13 lines of this project's code as on the Thor, with the same line numbers, and the thread that draws waits in the same function. Update 1 goes on, with about 60 pictures a second on both panels.
+
+Where the Thor's Android takes such a limit from is not known. The simulator never names one by itself. [A public Android 13 for Qualcomm chips](https://github.com/AOSPA/android_frameworks_base/blob/topaz/core/java/android/view/Choreographer.java) does it in two places (`scheduleFrameLocked`): for a picture that it draws right after a touch, and when its scroll optimizer does not wait for the display.
+
+**Update 1 does not rule out the wait itself.** This is what such a limit does there while the menu pauses the game:
+
+| Situation | Normally | With such a limit |
+| --- | --- | --- |
+| Pictures per second behind the menu | 62 | None until the game goes on |
+| Another arrangement of the screens | Shows at once | Shows when the game goes on |
+| From one panel to both | 0.1 seconds | 0.1 seconds |
+| From both panels to one | 0.1 seconds | 2.1 seconds, and **Last problem** has a note |
+| **Games → Stop** | Works | Works, because saving the place draws one more picture |
+| **Games → Stop** with **Continue where you left off** switched off | Works | **The app hangs and then crashes.** The thread wakes up in an emulator that is gone (`pthread_mutex_lock called on a destroyed mutex`) |
+
+By the code, the last row also holds in hardcore mode and in DSi mode, because no place is saved there either. A limit that is too far away should count as none. That is not done yet.
 
 ### Automated checks
 
@@ -1005,6 +1030,7 @@ These checks are new:
 | --- | ---: | --- | --- |
 | `one_panel_test.py`, switch | 30 | From both panels to one and back in four arrangements, by finger and with the pad, five times in a row. Both pictures have to be as before, both panels have to get new ones, a finger has to reach the game, and Android's log has to be clean | Fails 9 |
 | `one_panel_test.py`, stuck | 5 | The same while a debugger holds the thread that draws. **System → Last problem** has to say later where the thread was | Fails in both directions |
+| `one_panel_test.py`, endless | 2 | The crash from the Thor, as described above. Added after the release, because it needed the text from there | Android ends the app |
 | `one_panel_test.py`, wide | 2 more | The note about Wide 3D follows the choice of the large screen | Fails one of the two |
 | `menu_test.py`, crash | 7 | Ends the app by an exception, by a crash in native code and by a signal, and reads **System → Last crash** after each | Has no such row |
 | `EmulatorSurfaceViewTest` | 5 | A window that goes away, one that is gone already, one that Android refuses at first, and an error while drawing, with the note about it | Not run |
@@ -1025,12 +1051,12 @@ These checks are new:
 
 ### Not tested
 
-- Anything of this on a real device. If the crash on the Thor has another cause, it can still happen. Then **Last crash** or **Last problem** should say what it was.
+- **Stop** in hardcore mode and in DSi mode while the thread that draws waits, see [the cause](#the-cause).
 - Whether the drivers of the Thor's graphics chip mind a window that is gone. The simulator's do not.
 
 ### Thor verification
 
-Open. The build was published on 2026-12-29. The owner has this list, and the release notes have it with the same numbers:
+**The crash is gone.** The owner installed update 1 on their Thor and wrote on 2026-12-29: "this was the last crash, its good now though". With that they sent the text about the end of part 4, see [the cause](#the-cause). They did not go through the points one by one. This was the list, and the release notes have it with the same numbers:
 
 1. Start a game with both panels and open **L3 → System**. Is there a row **Last crash** at the end? Please send what it shows. If the device was not restarted since part 4 crashed, it may say why that happened.
 2. Switch **Display → Panels** to **One** and back to **Both**. Does the game go on, on both panels? If not, please send **Last problem** or **Last crash** too.

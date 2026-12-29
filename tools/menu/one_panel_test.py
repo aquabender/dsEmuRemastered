@@ -1,11 +1,11 @@
 """Checks how both screens share one panel, and the menu beside the game, in the simulator.
 
 Usage: python -B tools/menu/one_panel_test.py <adb serial of a simulator> [places] [corners] [touch] [edges] [cross] [swap] [sticks]
-       [menu] [look] [speed] [away] [wide] [upright] [both] [switch] [stuck] [library]
+       [menu] [look] [speed] [away] [wide] [upright] [both] [switch] [stuck] [endless] [library]
 Needs ANDROID_HOME, the debug app and one display of 1920x1080 with 260 dpi
 (adb shell "wm size 1920x1080; wm density 260"). It plays the panel test and replaces the game profiles
 and the panel settings in the app, so it refuses to run on a real device. Each part takes about a minute.
-The part "stuck" needs JAVA_HOME too, for the debugger of the JDK.
+The parts "stuck" and "endless" need JAVA_HOME too, for the debugger of the JDK.
 """
 import hashlib
 import html
@@ -16,6 +16,7 @@ import subprocess
 import sys
 import threading
 import time
+from contextlib import contextmanager
 from pathlib import Path
 
 import menu_test as m
@@ -568,7 +569,6 @@ def switch():
     alike = lambda one, other: sum(a == b for a, b in zip(one, other)) > len(one) * .99
     # The scene draws in white below the pen. The simulator shows the lower panel at half its size.
     white = lambda: max(min(pixel) for pixel in m.Capture().area(range(290, 332, 2), range(250, 292, 2)))
-    app = lambda: shell(f'pidof {m.APP} || true').strip()
     log = lambda: re.findall(f'.*(?:{HELD}).*', shell('logcat -d'))
     try:
         for name, choice in (('one large', {'kind': LARGE, 'large': 1}), ('stacked', {'kind': STACKED, 'gap': 16}),
@@ -610,9 +610,43 @@ def switch():
         shell('settings delete global overlay_display_devices')
 
 
+def app():
+    return shell(f'pidof {m.APP} || true').strip()
+
+
+@contextmanager
+def debugger(running):
+    """Gives commands to the debugger of the JDK. What it says is in the list when it is gone."""
+    adb('forward', 'tcp:8702', f'jdwp:{running}')
+    jdb = subprocess.Popen([str(Path(os.environ['JAVA_HOME'], 'bin/jdb')), '-connect',
+                            'com.sun.jdi.SocketAttach:hostname=127.0.0.1,port=8702'],
+                           stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    said = []
+
+    def say(*lines):
+        jdb.stdin.write('\n'.join(lines) + '\n')
+        jdb.stdin.flush()
+
+    try:
+        time.sleep(2)
+        yield say, said
+    finally:
+        jdb.kill()
+        said.append(jdb.stdout.read())
+        adb('forward', '--remove', 'tcp:8702')
+
+
+def answers(running):
+    """Android waits five seconds for an answer to a key, and then it ends the app. The menu ignores this one."""
+    keys = [subprocess.Popen([m.ADB, '-s', sys.argv[1], 'shell', f'input keyevent {m.VIEW}']) for _ in range(2)]
+    alive = not until(lambda: app() != running, 9)
+    for key in keys:
+        key.wait()
+    return alive
+
+
 def stuck():
     """A debugger holds the thread that draws while the panels are switched. Nothing else may wait for it, or Android ends the game."""
-    app = lambda: shell(f'pidof {m.APP} || true').strip()
     place = 'me.magnum.melonds.ui.emulator.EmulatorSurfaceView.doFrame'
     shell(f'am clear-exit-info --user all {m.APP}; run-as {m.APP} rm -f files/last_problem.txt')
     shell('settings put global hide_error_dialogs 1; settings put global overlay_display_devices 1240x1080/320')
@@ -624,34 +658,18 @@ def stuck():
             press(L3, wait=1)
             press(R1, R1, *([] if single else [DOWN] * 3), wait=.8)
             box = Screen().place('Panels: Both') if single else None
-            adb('forward', 'tcp:8702', f'jdwp:{running}')
-            debugger = subprocess.Popen([str(Path(os.environ['JAVA_HOME'], 'bin/jdb')), '-connect',
-                                         'com.sun.jdi.SocketAttach:hostname=127.0.0.1,port=8702'],
-                                        stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
-            try:
-                def say(*lines):
-                    debugger.stdin.write('\n'.join(lines) + '\n')
-                    debugger.stdin.flush()
-
-                time.sleep(2)
+            with debugger(running) as (say, said):
                 say(f'stop thread in {place}')
                 time.sleep(2)
                 if single:
                     shell(f'input tap {(box[0] + box[2]) // 2} {(box[1] + box[3]) // 2}')
                 else:
                     press(RIGHT, wait=.2)
-                # Android waits five seconds for an answer to a key. The menu ignores this one.
-                keys = [subprocess.Popen([m.ADB, '-s', sys.argv[1], 'shell', f'input keyevent {m.VIEW}']) for _ in range(2)]
-                alive = not until(lambda: app() != running, 9)
+                alive = answers(running)
                 if alive:
                     say(f'clear {place}', 'resume')
                     time.sleep(1.5)
-                for key in keys:
-                    key.wait()
-            finally:
-                debugger.kill()
-                held = 'FrameRenderThread' in debugger.stdout.read()
-                adb('forward', '--remove', 'tcp:8702')
+            held = 'FrameRenderThread' in said[0]
             check(f'stuck: {name}: the game waits for nothing', held and alive, held, alive)
             if not alive:
                 continue
@@ -663,6 +681,37 @@ def stuck():
         said = m.report(Screen())
         check('stuck: the System tab says later what the thread was busy with', 'Last problem' in said and 'still busy with a panel' in said
               and f'\tat {place}' in said, said[:400])
+    finally:
+        shell('settings delete global overlay_display_devices; settings delete global hide_error_dialogs')
+
+
+def endless():
+    """Android can name a time for the next picture that never comes. While the game is paused, no picture ends that wait either.
+    On a Thor, this ended part 4 when the owner went back to both panels."""
+    place = 'me.magnum.melonds.ui.emulator.render.FrameRenderCoordinator$FrameRenderThread.renderFrame'
+    shell('settings put global hide_error_dialogs 1; settings put global overlay_display_devices 1240x1080/320')
+    time.sleep(2)
+    try:
+        play(more=m.PAIR + '<boolean name="single" value="true" />', kind=LARGE, large=1)
+        running = app()
+        press(L3, wait=1)
+        press(R1, R1, wait=.8)
+        box = Screen().place('Panels: Both')
+        with debugger(running) as (say, said):
+            # Only when everything stops, the debugger knows the variables of the thread.
+            say(f'stop in {place}')
+            time.sleep(1.5)
+            say('set frameDeadlineNanos = java.lang.Long.MAX_VALUE')
+            time.sleep(1)
+            say(f'clear {place}', 'resume')
+            time.sleep(1)
+        shell(f'input tap {(box[0] + box[2]) // 2} {(box[1] + box[3]) // 2}')
+        check('endless: a finger brings the second panel back', 'MAX_VALUE = 9223372036854775807' in said[0] and answers(running) and until(m.on_lower),
+              said[0][-300:], app() == running)
+        if app() == running:
+            press(B, wait=1)
+            pictures = drawn()
+            check('endless: and the game goes on on both', len(pictures) == 2 and min(pictures) > 20, pictures)
     finally:
         shell('settings delete global overlay_display_devices; settings delete global hide_error_dialogs')
 
@@ -691,7 +740,7 @@ def main():
     for game in (PANELS, ISLE):
         m.adb('push', str(game.file), f'{m.FOLDER}/{game.name}.nds')
     parts = {'places': places, 'corners': corners, 'touch': touch, 'edges': edges, 'cross': cross, 'swap': swap, 'sticks': sticks, 'menu': menu, 'look': look, 'speed': speed, 'away': away,
-             'wide': wide, 'upright': upright, 'both': both, 'switch': switch, 'stuck': stuck, 'library': library}
+             'wide': wide, 'upright': upright, 'both': both, 'switch': switch, 'stuck': stuck, 'endless': endless, 'library': library}
     read_colors()
     for name in sys.argv[2:] or parts:
         parts[name]()

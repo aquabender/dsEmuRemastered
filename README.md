@@ -28,7 +28,7 @@ The owner of this project has confirmed this part on a Thor.
 
 ### One panel
 
-This part is for playing with one panel: **Display → Panels → One**, or the other panel is off. On a Thor, its first build could crash when you go back to Both. The newest pre-release has [a fix](docs/MILESTONE-6.md#back-to-both-panels). It has only been tested in the simulator and is not confirmed on a Thor yet.
+This part is for playing with one panel: **Display → Panels → One**, or the other panel is off. On a Thor, its first build could crash when you go back to Both. The newest pre-release has [a fix](docs/MILESTONE-6.md#back-to-both-panels), and the owner of this project has confirmed it on a Thor.
 
 ![Four ways to show both screens on one panel, and the menu beside the game](docs/avd/one-panel.jpg)
 
