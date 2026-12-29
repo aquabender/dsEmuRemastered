@@ -1529,17 +1529,18 @@ u32* GLRenderer::GetLine(int line)
         glUnmapBuffer(GL_PIXEL_PACK_BUFFER);
     }
 
-    u64* ptr = (u64*)&Framebuffer[stride * line];
-    for (int i = 0; i < stride; i+=2)
+    // Not two pixels at once as a u64, because the buffer is only aligned for one.
+    u32* ptr = &Framebuffer[stride * line];
+    for (int i = 0; i < stride; i++)
     {
         // Data is in BGRA format but we need to convert it to RGBA
-        u64 redBits = (*ptr & 0x000000FC000000FC) << 16;
-        u64 blueBits = (*ptr & 0x00FC000000FC0000) >> 16;
+        u32 redBits = (ptr[i] & 0x000000FC) << 16;
+        u32 blueBits = (ptr[i] & 0x00FC0000) >> 16;
 
-        u64 rgb = (*ptr & 0x0000FC000000FC00) | redBits | blueBits;
-        u64 a = *ptr & 0xF8000000F8000000;
+        u32 rgb = (ptr[i] & 0x0000FC00) | redBits | blueBits;
+        u32 a = ptr[i] & 0xF8000000;
 
-        *ptr++ = (rgb >> 2) | (a >> 3);
+        ptr[i] = (rgb >> 2) | (a >> 3);
     }
 
     return &Framebuffer[stride * line];
