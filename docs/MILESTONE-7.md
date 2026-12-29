@@ -82,12 +82,12 @@ What cannot be found out for a game stays off there. This section gets its own d
 
 | Check | State |
 | --- | --- |
-| With everything off, all older test scenes look the same as before, pixel by pixel | Open |
-| Every texture format of the DS works, with repeated, mirrored and cut-out pictures | Open |
-| Letters, dots and gradients stay what they are, and repeated ground has no seams | Open |
-| 2D layers and flat pictures in their own size do not change | Open |
-| The images of an HD pack come first | Open |
-| A change shows at once in a paused game, and it is still there after a restart | Open |
-| The game keeps its speed in the simulator while new textures arrive | Open |
-| Both games of the owner run with it in the simulator without a fault in the picture | Open |
+| With everything off, all older test scenes look the same as before, pixel by pixel | Done in the simulator, against the newest release |
+| Every texture format of the DS works, with repeated, mirrored and cut-out pictures | Done in the simulator, with the native test |
+| Letters, dots and gradients stay what they are, and repeated ground has no seams | Done in the simulator, with the native test |
+| 2D layers and flat pictures in their own size do not change | Done in the simulator, with Prism Studio |
+| The images of an HD pack come first | Done in the simulator, with Prism Gallery |
+| A change shows at once in a paused game, and it is still there after a restart | Done in the simulator |
+| The game keeps its speed in the simulator while new textures arrive | Done in the simulator: 60 pictures a second with every choice |
+| Both games of the owner run with it in the simulator without a fault in the picture | Done, in 12 saved places |
 | The owner tries it on the Thor | Open |

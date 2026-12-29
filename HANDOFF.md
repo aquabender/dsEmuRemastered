@@ -1,34 +1,36 @@
-# Twinleaf DS · Milestone 6, part 4, update 2
+# Twinleaf DS · Milestone 7, part 1
 
 ## 1. What changed and why
 
-On 2026-12-29 the owner confirmed on their Thor that update 1 fixes the crash from one panel back to both: "this was the last crash, its good now though". The text from **System → Last crash** that they sent with it showed [the cause](docs/TESTS.md#the-cause). The thread that draws was waiting for the next picture of a game that the menu had paused, with a time limit from Android that practically never came. Since update 1 the main thread waits for that thread for two seconds at most, so the app no longer hangs. But the wait itself was still possible. Asked whether that should be fixed too, the owner answered "Fix it".
+The owner gave the go-ahead for [Milestone 7](docs/MILESTONE-7.md) on 2026-12-29: sharper textures, soft shadows in corners, rim light and sun shadows, each with its own switch in Graphics. Part 1, sharper textures, is built. It has no release yet, because every release needs its own yes from the owner.
 
-- **The wait has an end.** The thread that draws waits for two pictures of a DS at most, about 0.03 seconds, whatever Android says. The limits that Android names normally stay as they are.
-- **The emulator is only freed when nobody draws its picture.** Before, **Stop** could free it while that thread was still waiting inside it, and then the app crashed. A lock rules that out, and a second one gives Stop its turn after one picture.
-- **The test `endless` covers all of it.** It has six checks now, and update 1 fails four of them.
+- **A filter draws coarse textures again with clean edges,** beside the game on up to three threads. **Graphics → Textures** has Original, Smooth and Sharp for each game. The images of an HD pack come first.
+- **Pictures on one texture stay apart.** The renderer compares all surfaces of a frame. Where one ends together with its picture, nothing of the next picture shows. A surface that takes its color from one single spot keeps exactly this color.
+- **Everything is off at first,** and then the picture is the same as before.
 
-[Milestone 6](docs/MILESTONE-6.md#back-to-both-panels) says how it works, and the [test report](docs/TESTS.md#milestone-6-part-4-update-2--the-wait-behind-the-crash) has the results. The owner approved this build for a release on 2026-12-29: "publish it once the tests pass". They have passed, and it was published the same day as [twinleaf-m6-part-4-update-2-debug](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m6-part-4-update-2-debug), the newest release. **The owner confirmed it on their Thor the same day:** "They all passed", about a [list of five checks](docs/TESTS.md#thor-verification-12).
+The [method](docs/MILESTONE-7.md#sharper-textures) says how it works, and `docs/PROGRESS.md` and `docs/TESTS.md` have what is tested.
 
 ## 2. Files
 
-The app code is at 5d0aad85 on `thor-dual-screen`. Later commits only change documents. Changed since the published update 1, which is built from f560f808:
+Changed since the newest release (twinleaf-m6-part-4-update-2-debug, app code 5d0aad85):
 
-- **Kotlin:** `app/src/main/java/me/magnum/melonds/ui/emulator/render/FrameRenderCoordinator.kt` (`limitWait`).
-- **C/C++ and JNI:** `app/src/main/cpp/MelonDSAndroidJNI.cpp` (`presentMutex` and `presentGate`, in `setupEmulator`, `presentFrame` and `stopEmulation`).
-- **Gradle, CMake, resources, assets and the core:** no change.
-- **Tests and tools:** `app/src/test/java/me/magnum/melonds/LimitWaitTest.kt` (new), `tools/menu/one_panel_test.py` (part `endless`).
+- **C/C++:** new in `app/src/main/cpp/renderer/`: `TextureFilter.h/.cpp` (the filter and its threads), `SurfaceBorders.h/.cpp` (where a surface ends together with its picture). Changed: `TextureReplacer.h/.cpp` (asks the filter, patches the shaders), `GPU3D_OpenGL.cpp` (one more vertex attribute with the limits of each surface).
+- **JNI:** `app/src/main/cpp/MelonDSAndroidJNI.cpp` (`setTextures`, `getMissingTextures`).
+- **Kotlin:** `MelonEmulator.kt`, `profiles/GraphicsChoice.kt`, `profiles/GameProfile.kt` (`Field.textures`), `ui/emulator/EmulatorViewModel.kt` (`applyGraphics`), `ui/menu/GameMenu.kt` (the row Textures).
+- **CMake:** `app/CMakeLists.txt` (two new files, and `-O3` for what works on pixels and polygons). Gradle did not change.
+- **Tests and tools:** `tools/textures/` (new), `tools/check_shaders.py` (new), `tools/panel-test/studio.c` and `studio_art.py` (new scene Prism Studio), `tools/menu/menu_test.py`, `tools/menu/library_test.py`.
+- The core did not change.
 
 ## 3. Build status
 
-Passing for arm64-v8a, armeabi-v7a and x86_64. APK SHA-256 `f4c6b73d6f2cfe1865130bb812b5e9f92c1533663305938acd05382ced74e6f7`, same signer as before, versionCode 40, built from 5d0aad85. The local package is `../Milestone-6-part-4-update-2/`. The files of the release were read back from the public links, and their hashes match.
+Passing for x86_64 at 6ff7fe07, which is what the tests used. The build for all processor types is still to be made from the same code. Nothing of Milestone 7 is released.
 
-Everything passes on this build: 79 JVM tests, 21 instrumentation tests, 137 checks of `one_panel_test.py`, 92 of `library_test.py`, 53 of `menu_test.py`, 19 of `scene_test.py` and 70 of `resume_test.py`, the last ones both with the states in the app's own folder and beside the games. 15 views of the test scenes are identical to update 1 with one and with two panels, pixel by pixel, except for a dot that moves.
-
-Only `classes18.dex` and this project's own native library differ from the APK of update 1.
+Passing on this build: 80 JVM tests, 2649 checks of `tools/textures/test_textures.py`, 41 of `tools/textures/scene_test.py` and all 42 shaders of `tools/check_shaders.py`. 15 views of the older scenes with Textures on Original are identical to the newest release, pixel by pixel, except for a dot that moves. The older tests run last, and the newest section of `docs/TESTS.md` has their results as soon as they are through.
 
 ## 4. Known bugs and open points
 
+- **The speed of sharper textures on the Thor is not known.** The simulator draws with the graphics chip of the PC. The app's native code is built without optimization in every debug build (no `-O` option, except for the files with their own), and that may matter more than the filter. Nobody has measured it on the Thor.
+- **Sharper textures:** films, textures above 512 pixels and flat pictures in their own size keep their squares on purpose. Where a game puts two ground pieces with different pictures side by side, the break of the DS stays and can stand out more.
 - Which part of the Thor's Android names a time limit that never comes is not known, and nobody has measured how often it does. The simulator never does it by itself, so a debugger has to do it there. **Stop** in hardcore mode and in DSi mode was not tried in that moment. It takes the same way as with **Continue where you left off** switched off, and that is tested.
 - The owner did not go through the checks of part 4 and of its update 1 one by one, and there is no report about the patches of Milestone 4. Which of two weak points led to the message "could not continue" on the Thor cannot be told. A place that an older build has cut off stays damaged, so the message can come up one more time.
 - **One panel:** a small 3D screen in the corner has no wide sides, and the menu says so. Side by side with a turn of 90° or 270° is small on a wide panel. A device that never had a second display keeps the layout editor of melonDS and only gets the menu beside the game. The menu beside the game does not look for a cutout of the display on the side of the picture.
@@ -56,8 +58,9 @@ Only `classes18.dex` and this project's own native library differ from the APK o
 
 ## 5. Exact next step
 
-1. **Build Milestone 7.** The owner gave the go-ahead on 2026-12-29: "Milestone 7". The [plan](docs/MILESTONE-7.md) has four parts and says which step is next. The latest entry in `docs/PROGRESS.md` says what is done. Sharper textures come first and can be released alone, because only the Thor can tell what they cost there. Ask before every release. A yes counts for one build only.
-2. If the owner reports from the Thor, act on that first. For the library, start with `ui/romlist/LibraryPanels.kt` (panels, pad, which game is chosen) and `LibraryMenu.kt` (content of the tabs). For the menu in a game, start with `ui/menu/TabbedMenu.kt` and `EmulatorMenu.kt`. For the screens on one panel, start with `impl/layout/OnePanel.kt` and `EmulatorActivity.arrange`. For a panel that stays black, a picture that stands still or a crash while the panels change, start with `EmulatorSurfaceView.kt` and `FrameRenderCoordinator.kt`. For the sides, start with `SideLines.cpp`. For things that the game leaves out, start with `wide3d.txt` and `Widescreen.kt`. For going on after a game was left, start with `EmulatorViewModel.kt` and `FileSystemSaveStatesRepository.kt`.
+1. **Finish part 1 of Milestone 7.** If `docs/TESTS.md` has no section about it yet, run the older tests below on 6ff7fe07 and write it. Then build the APK for all processor types and ask the owner whether to publish it. Only their Thor can tell what sharper textures cost there. A yes counts for one build only.
+2. **Then part 2, soft shadows in corners.** A sketch on the PC with recorded surfaces of the owner's two games worked at once. Both games let the DS sort by distance (`RenderPolygon.WBuffer`), so the depth of the picture is the distance itself. For the other games, `1/w` is a straight line over `z`, and the corners of the polygons (`FinalW`, `FinalZ`) give that line. The sketch works out the direction of each surface from the distances of its neighbors. Then it looks at 12 places around a pixel, within about 14 pixels of the DS, and smooths the result without crossing an edge. In `GPU3D_OpenGL.cpp` it belongs between the opaque surfaces and the see-through ones in `RenderSceneChunk`. What a game draws flat with the 3D hardware must neither get a shadow nor throw one.
+3. If the owner reports from the Thor, act on that first. For the library, start with `ui/romlist/LibraryPanels.kt` (panels, pad, which game is chosen) and `LibraryMenu.kt` (content of the tabs). For the menu in a game, start with `ui/menu/TabbedMenu.kt` and `EmulatorMenu.kt`. For the screens on one panel, start with `impl/layout/OnePanel.kt` and `EmulatorActivity.arrange`. For a panel that stays black, a picture that stands still or a crash while the panels change, start with `EmulatorSurfaceView.kt` and `FrameRenderCoordinator.kt`. For the sides, start with `SideLines.cpp`. For things that the game leaves out, start with `wide3d.txt` and `Widescreen.kt`. For going on after a game was left, start with `EmulatorViewModel.kt` and `FileSystemSaveStatesRepository.kt`.
 
 For reports on the sides of a game:
 - **Still wrong somewhere:** ask for the place, a photo and, if possible, a copy of the save file. The owner's copies of Phantom Hourglass and Animal Crossing are in `../my-games/`. They are for the simulator only and must never go into Git, a release or any service.
@@ -73,8 +76,11 @@ $env:JAVA_HOME = (Get-Item ../jdk-21*).FullName
 $env:ANDROID_HOME = (Get-Item ../sdk).FullName
 $env:GRADLE_USER_HOME = (Resolve-Path ../gradle-cache).Path
 .\gradlew.bat --max-workers=4 :app:assembleGitHubProdDebug :app:testGitHubProdDebugUnitTest :app:assembleGitHubProdDebugAndroidTest
+python -B tools/check_shaders.py
+python -B tools/textures/test_textures.py emulator-5584
 python -B tools/widescreen/test_widescreen.py
 python -B tools/states/test_states.py
+python -B tools/textures/scene_test.py emulator-5584
 python -B tools/widescreen/scene_test.py emulator-5584
 python -B tools/menu/menu_test.py emulator-5584
 python -B tools/menu/one_panel_test.py emulator-5584
@@ -83,7 +89,7 @@ python -B tools/states/resume_test.py emulator-5584
 python -B tools/states/resume_test.py emulator-5584 --beside
 ```
 
-The Python lines need the simulator. The last six also need the installed app and `adb shell "wm size 1920x1080; wm density 260"`, and they refuse to run on a real device. Run them one after the other, because they share the one display. `library_test.py` takes about 15 minutes. It also runs in parts, for example `cards pad`. The parts `stuck` and `endless` of `one_panel_test.py` use the debugger from `JAVA_HOME`.
+The Python lines need the simulator, except for `check_shaders.py`. The last seven also need the installed app and `adb shell "wm size 1920x1080; wm density 260"`, and they refuse to run on a real device. Run them one after the other, because they share the one display. `library_test.py` needs the eight scenes from `tools/panel-test/build.py` in Download/DS and nothing else there, and takes about 15 minutes. It also runs in parts, for example `cards pad`. The parts `stuck` and `endless` of `one_panel_test.py` use the debugger from `JAVA_HOME`.
 
 ## Notes
 
