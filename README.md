@@ -33,6 +33,22 @@ The sun may not fit every game. The app cannot know where a game has its own sun
 
 Sharper textures and light need OpenGL ES 3.1. On the owner's Thor, games stayed as smooth as before with all of it switched on. If a game gets slower, use fewer of them or a lower 3D resolution.
 
+### What a game costs
+
+At the end of **Graphics**, **Speed** says how the game runs and how much work that is. The numbers here are only an example:
+
+```
+OpenGL 4×  ·  60 frames per second  ·  95% drawn within 0.6 ms
+Last 60 s: 8.3 ms processor time per picture  ·  4.5 W  ·  battery 34 °C
+```
+
+- **Processor time per picture** is the work of all processor cores together for one picture of the game. Less is better for the battery.
+- **W** is the power that the whole device takes from its battery, with both displays. Nobody can tell it while the charger is connected.
+- Play for a minute and then open the menu, because the numbers come from the time since the menu was closed. Pauses and fast forward do not count.
+- What a device does not report is left out.
+
+Since [update 1](docs/MILESTONE-7.md#update-1--a-faster-emulator), the emulator inside the app is compiled like a finished app. Before that it was compiled without any optimization and needed more processor time for the same picture.
+
 ## Milestone 6 · one menu with tabs
 
 Press **L3** in a game. One menu with nine tabs opens on the lower panel, and the game stays visible on the upper one. Every change counts at once. The [plan](docs/MILESTONE-6.md) shows what comes next. The owner of this project has confirmed it on a Thor.

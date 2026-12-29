@@ -143,3 +143,30 @@ A sun stands over the scene, and things throw a shadow on the ground and on each
 | The game keeps its speed in the simulator, also while new textures arrive | Done in the simulator: 60 pictures a second with every choice and with everything at once |
 | Both games of the owner run with it in the simulator without a fault in the picture | Done, in 12 saved places |
 | The owner tries it on the Thor | [Passed](TESTS.md#thor-verification-14), all six checks |
+
+## Update 1 · a faster emulator
+
+The owner chose this on 2026-12-29, after Milestone 7 had passed on their Thor. The emulator inside the app is written in C++. Android's tools compile that part of a debug app without any optimization, and every build so far was made that way. Now it is compiled as for a finished app.
+
+A game then needs less work of the processor for the same picture. Nothing else is meant to change: same pictures, same settings, same states and profiles.
+
+The owner answered five questions before the work began:
+
+| Question | Their choice |
+| --- | --- |
+| What is it for? | A cooler device and a longer battery. All settings stay as they are |
+| How much of the app? | Only the emulator, with the optimization that finished apps normally use. Menus and library stay a debug build |
+| Should the menu show what a game costs? | Yes, in **Graphics → Speed**: processor time per picture, power and the temperature of the battery |
+| For which processors? | All three kinds in one file, as before |
+| How to compare it on the Thor? | With fast forward on Max, once before the update and once after it |
+
+**What could go wrong.** An optimizing compiler relies on code that follows the rules of the language. Code that breaks them can work for years without optimization and then fail with it. The core does not have to be checked for that, because the finished app of melonDS is compiled like this. The files of this project had to be:
+
+1. Every value that two threads share is guarded, or made for that. Seven switches of the emulation thread were not, for example the one for fast forward. Now they are.
+2. The compiler looks for faults by itself, with all its warnings and with its slower analysis.
+3. Two builds for the simulator end the app as soon as code of this project does something that the language does not define. They ran the tests of the pictures and played in the owner's two games. One place showed up. It came from the core, does no harm on the processor of the Thor and is corrected.
+4. Then every other test runs with the real build.
+
+**How the numbers in the menu are made.** The app looks once a second at the processor time that Android has counted for it, at the pictures since then and at the battery. A second with a pause or with fast forward in it does not count, and the menu shows the last minute at most. Android gives the current of the battery in microamperes. Some devices give it in milliamperes or with the other sign, and the app understands these too.
+
+**How to compare two builds.** Fast forward on **Max** runs the game as fast as the device can. The speed display then shows how many pictures it makes in a second. A faster emulator makes more of them in the same place of the same game, with the same settings.
