@@ -53,6 +53,13 @@ android {
         }
         getByName("debug") {
             applicationIdSuffix = ".dev"
+            // Android's tools build the emulator of a debug app without any optimization, which makes it a lot slower.
+            // This is what they use for a finished app.
+            externalNativeBuild {
+                cmake {
+                    arguments("-DCMAKE_BUILD_TYPE=RelWithDebInfo")
+                }
+            }
         }
     }
 

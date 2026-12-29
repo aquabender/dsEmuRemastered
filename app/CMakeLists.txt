@@ -37,7 +37,7 @@ target_sources(core PRIVATE
         ${RENDERER}/Widescreen.cpp
 )
 target_include_directories(core PRIVATE ${CORE-LIB}/src)
-# These work on every pixel of a texture or on every polygon. A debug build would take ten times as long for that.
+# These work on every pixel of a texture or on every polygon, so they get more optimization than the rest.
 set_source_files_properties(${RENDERER}/TextureFilter.cpp TARGET_DIRECTORY core PROPERTIES COMPILE_OPTIONS "-O3;-ffast-math")
 set_source_files_properties(${RENDERER}/SurfaceBorders.cpp ${RENDERER}/TextureReplacer.cpp ${RENDERER}/SunView.cpp ${RENDERER}/ViewDepth.cpp ${RENDERER}/ViewSamples.cpp TARGET_DIRECTORY core PROPERTIES COMPILE_OPTIONS "-O3")
 

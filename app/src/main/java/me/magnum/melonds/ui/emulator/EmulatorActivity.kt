@@ -42,9 +42,12 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.window.layout.FoldingFeature
 import androidx.window.layout.WindowInfoTracker
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import me.magnum.melonds.MelonEmulator
 import me.magnum.melonds.profiles.Field
 import me.magnum.melonds.profiles.GameIdentity
@@ -96,6 +99,7 @@ import me.magnum.melonds.ui.emulator.render.ChoreographerFrameRenderer
 import me.magnum.melonds.ui.emulator.render.ChoreographerFrameRendererFactory
 import me.magnum.melonds.ui.emulator.render.ExternalPresentation
 import me.magnum.melonds.ui.emulator.render.FrameRenderCoordinator
+import me.magnum.melonds.ui.emulator.render.PlayCost
 import me.magnum.melonds.ui.emulator.rewind.EdgeSpacingDecorator
 import me.magnum.melonds.ui.emulator.rewind.RewindSaveStateAdapter
 import me.magnum.melonds.ui.emulator.rewind.model.RewindWindow
@@ -110,6 +114,7 @@ import me.magnum.melonds.ui.theme.MelonTheme
 import java.text.DateFormat
 import java.util.Date
 import javax.inject.Inject
+import kotlin.time.Duration.Companion.seconds
 
 @AndroidEntryPoint
 class EmulatorActivity : AppCompatActivity() {
@@ -194,6 +199,7 @@ class EmulatorActivity : AppCompatActivity() {
     private lateinit var emulatorLaunchValidatorDelegate: EmulatorLaunchValidatorDelegate
     private lateinit var emulatorRumbleManager: EmulatorRumbleManager
     private lateinit var frameRenderCoordinator: FrameRenderCoordinator
+    private val playCost = PlayCost()
     private lateinit var choreographerFrameRenderer: ChoreographerFrameRenderer
     private lateinit var mainScreenRenderer: DSRenderer
     private lateinit var melonTouchHandler: MelonTouchHandler
@@ -475,6 +481,14 @@ class EmulatorActivity : AppCompatActivity() {
                     } else {
                         binding.textFps.text = getString(R.string.info_fps, it)
                     }
+                }
+            }
+        }
+        lifecycleScope.launch {
+            lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                while (true) {
+                    playCost.add(withContext(Dispatchers.IO) { PlayCost.read(applicationContext) })
+                    delay(1.seconds)
                 }
             }
         }
@@ -903,6 +917,7 @@ class EmulatorActivity : AppCompatActivity() {
         super.onResume()
         viewModel.isOnScreen = true
         frameRenderCoordinator.frameSamples.reset()
+        playCost.reset()
         updateDisplays()
         choreographerFrameRenderer.startRendering()
 
@@ -1069,6 +1084,7 @@ class EmulatorActivity : AppCompatActivity() {
     /** Closes the menu and then does [next], for example go on with the game. */
     internal fun closeMenu(next: () -> Unit) {
         frameRenderCoordinator.frameSamples.reset()
+        playCost.reset()
         menu?.close()
         menu = null
         activeOverlays.removeActiveOverlay(EmulatorOverlay.PAUSE_MENU)
@@ -1086,15 +1102,16 @@ class EmulatorActivity : AppCompatActivity() {
     internal fun graphicsSummary(): String {
         val current = viewModel.runtimeRendererConfiguration.value ?: return "Waiting for the renderer"
         val sample = frameRenderCoordinator.frameSamples.snapshot()
-        return listOfNotNull(
+        val picture = listOfNotNull(
             "${if (current.usesGl) "OpenGL" else "Software"} ${current.resolutionScaling}×",
             viewModel.currentFps.value?.let { "$it frames per second" },
             if (sample == null || sample.count < 30) null else "95%% drawn within %.1f ms".format(sample.p95Millis),
-            viewModel.packCounts?.takeIf { !viewModel.showingOriginal }?.let {
-                "\n${viewModel.packName}: ${it.textures} of ${it.seen} textures replaced" +
-                    if (it.letters > 0) ", ${it.letters} letters" else ""
-            },
         ).joinToString("  ·  ")
+        val pack = viewModel.packCounts?.takeIf { !viewModel.showingOriginal }?.let {
+            "${viewModel.packName}: ${it.textures} of ${it.seen} textures replaced" +
+                if (it.letters > 0) ", ${it.letters} letters" else ""
+        }
+        return listOfNotNull(picture, playCost.summary(), pack).joinToString("\n")
     }
 
     private fun disableScreenTimeOut() {

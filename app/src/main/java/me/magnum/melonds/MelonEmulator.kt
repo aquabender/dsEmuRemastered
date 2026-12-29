@@ -122,6 +122,9 @@ object MelonEmulator {
 
 	external fun getFPS(): Float
 
+    /** The frames of normal play so far. The upper half counts what came in between, pauses and fast forward. */
+    external fun getPlayed(): Long
+
 	external fun pauseEmulation()
 
 	external fun resumeEmulation()

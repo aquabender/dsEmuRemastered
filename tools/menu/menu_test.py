@@ -1,6 +1,6 @@
 """Drives the menu of a running game in the simulator and checks what each control really does.
 
-Usage: python -B tools/menu/menu_test.py <adb serial of a simulator> [games] [settings] [pad] [panels] [touch] [crash]
+Usage: python -B tools/menu/menu_test.py <adb serial of a simulator> [games] [settings] [speed] [pad] [panels] [touch] [crash]
 Needs ANDROID_HOME, the debug app and one display of 1920x1080 with 260 dpi (adb shell "wm size 1920x1080; wm density 260").
 It plays Prism Isle and replaces the game profiles, some settings and the panel pairing in the app,
 so it refuses to run on a real device. It takes about four minutes.
@@ -258,6 +258,44 @@ PAIR = '<string name="upper">Built-in Screen|true|2280x1080</string><string name
 LOWER = range(20, 600, 5), range(20, 520, 5)
 
 
+def speed():
+    """What a game costs, in the Speed row of the Graphics tab. The battery of the simulator says what the test wants."""
+    def row():
+        shell('input swipe 250 950 250 250 200; input swipe 250 950 250 250 200')
+        time.sleep(.8)
+        return next((name for name, _, _ in Screen().nodes if name and 'frames per second' in name), '')
+
+    def said():
+        press(L3, wait=1.1)
+        Screen().tap('Graphics')
+        return row()
+
+    def numbers(text):
+        found = re.search(r'Last (\d+) s: (\d+\.\d) ms processor time per picture', text)
+        return (int(found[1]), float(found[2])) if found else (0, 0)
+
+    try:
+        shell('dumpsys battery unplug; dumpsys battery set temp 342; dumpsys battery set voltage 4000')
+        play('')
+        text = said()
+        check('Speed: right after the start, the numbers want a few seconds of play', 'play for a few seconds first' in text, text)
+        press(B, wait=8)
+        text = said()
+        count, cost = numbers(text)
+        check('Speed: then they say what a picture costs', 5 <= count <= 9 and .2 < cost < 100, text)
+        check('Speed: and what the battery says', 'battery 34 °C' in text and re.search(r'  ·  \d+\.\d W  ·  ', text), text)
+        time.sleep(6)
+        press(R1, L1, wait=.5)
+        later = row()
+        check('Speed: a pause does not count', numbers(later) == (count, cost), text, later)
+        shell('dumpsys battery set ac 1')
+        press(B, wait=8)
+        text = said()
+        check('Speed: nobody can tell the power while it charges', numbers(text)[0] >= 5 and 'power only without the charger' in text, text)
+    finally:
+        shell('dumpsys battery reset')
+
+
 def on_lower():
     """Whether the menu covers the lower panel. It is much lighter than the scene."""
     pixels = Capture().area(*LOWER)
@@ -475,7 +513,7 @@ def main():
     forget_played()
     # Rewind adds a row to the States tab.
     shell(f"run-as {APP} sed -i 's/name=\"enable_rewind\" value=\"true\"/name=\"enable_rewind\" value=\"false\"/' shared_prefs/{APP}_preferences.xml")
-    parts = {'games': games_and_states, 'settings': settings, 'pad': real_pad, 'panels': two_panels, 'touch': touch, 'crash': last_crash}
+    parts = {'games': games_and_states, 'settings': settings, 'speed': speed, 'pad': real_pad, 'panels': two_panels, 'touch': touch, 'crash': last_crash}
     for name in sys.argv[2:] or parts:
         parts[name]()
     shell(f'am force-stop {APP}')

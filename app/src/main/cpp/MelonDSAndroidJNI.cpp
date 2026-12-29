@@ -67,18 +67,21 @@ pthread_t emuThread;
 pthread_mutex_t emuThreadMutex = PTHREAD_MUTEX_INITIALIZER;
 pthread_cond_t emuThreadCond = PTHREAD_COND_INITIALIZER;
 
-bool started = false;
-bool stop;
+// The app sets these while the emulation thread runs.
+std::atomic_bool started = false;
+std::atomic_bool stop = false;
 std::atomic_bool paused = false;
 std::atomic_bool isThreadReallyPaused = false;
 // Frames that a paused game still draws. Guarded by emuThreadMutex.
 int framesWhilePaused = 0;
 int observedFrames = 0;
-float fps = 0;
-int targetFps;
-float fastForwardSpeedMultiplier;
-bool limitFps = true;
-bool isFastForwardEnabled = false;
+std::atomic<float> fps = 0;
+std::atomic<int> targetFps = 60;
+std::atomic<float> fastForwardSpeedMultiplier = 0;
+std::atomic_bool limitFps = true;
+std::atomic_bool isFastForwardEnabled = false;
+// Frames of normal play, and how often something else came in between: a pause or a frame of fast forward.
+std::atomic<u32> playedFrames = 0, playBreaks = 0;
 
 jobject globalCameraManager;
 MelonDSAndroidCameraHandler* androidCameraHandler;
@@ -550,6 +553,12 @@ Java_me_magnum_melonds_MelonEmulator_getFPS(JNIEnv* env, jobject thiz)
     return fps;
 }
 
+JNIEXPORT jlong JNICALL
+Java_me_magnum_melonds_MelonEmulator_getPlayed(JNIEnv* env, jobject thiz)
+{
+    return jlong(uint64_t(playBreaks) << 32 | playedFrames);
+}
+
 JNIEXPORT void JNICALL
 Java_me_magnum_melonds_MelonEmulator_pauseEmulation(JNIEnv* env, jobject thiz)
 {
@@ -812,7 +821,7 @@ Java_me_magnum_melonds_MelonEmulator_setFastForwardEnabled(JNIEnv* env, jobject 
     isFastForwardEnabled = enabled;
     if (enabled) {
         limitFps = fastForwardSpeedMultiplier > 0;
-        targetFps = 60 * fastForwardSpeedMultiplier;
+        targetFps = int(60 * fastForwardSpeedMultiplier);
     } else {
         limitFps = true;
         targetFps = 60;
@@ -852,7 +861,7 @@ Java_me_magnum_melonds_MelonEmulator_updateEmulatorConfiguration(JNIEnv* env, jo
 
     if (isFastForwardEnabled) {
         limitFps = fastForwardSpeedMultiplier > 0;
-        targetFps = 60 * fastForwardSpeedMultiplier;
+        targetFps = int(60 * fastForwardSpeedMultiplier);
 
         if (performanceHintSession != nullptr) {
             if (fastForwardSpeedMultiplier > 0) {
@@ -925,6 +934,7 @@ void* emulate(void* argument)
         if (!paused) {
             framesWhilePaused = 0;
         } else if (framesWhilePaused == 0) {
+            playBreaks++;
             isThreadReallyPaused = true;
             while (paused && !stop && framesWhilePaused == 0)
                 pthread_cond_wait(&emuThreadCond, &emuThreadMutex);
@@ -932,6 +942,7 @@ void* emulate(void* argument)
             frameLimitError = 0;
             lastTick = getCurrentMillis();
             isThreadReallyPaused = false;
+            playBreaks++;
         }
         if (framesWhilePaused > 0) framesWhilePaused--;
 
@@ -989,6 +1000,9 @@ void* emulate(void* argument)
             frameLimitError = 0;
             lastTick = getCurrentMillis();
         }
+
+        if (paused || isFastForwardEnabled) playBreaks++;
+        else playedFrames++;
 
         observedFrames++;
         if (observedFrames >= 30) {
