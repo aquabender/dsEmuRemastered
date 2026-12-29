@@ -164,6 +164,10 @@ std::mutex lifeMutex;
 /// the emulator, so nobody may free or replace the emulator in between.
 std::mutex presentMutex;
 
+/// Whoever frees or replaces the emulator takes this first, and the drawing thread passes it before every picture.
+/// Otherwise that thread could take presentMutex again and again before the other one wakes up.
+std::mutex presentGate;
+
 /// How a game starts. The emulator thread gets this and loads the state before the first frame.
 struct Start {
     std::string state;
@@ -253,6 +257,7 @@ Java_me_magnum_melonds_MelonEmulator_setupEmulator(JNIEnv* env, jobject thiz, jo
     queueConfiguration(nullptr);
     MelonDSAndroid::setConfiguration(std::move(finalEmulatorConfiguration));
     {
+        std::lock_guard<std::mutex> turn(presentGate);
         std::lock_guard<std::mutex> lock(presentMutex);
         MelonDSAndroid::setup(androidCameraHandler, std::move(androidEventMessenger), screenshotBufferPointer, 0);
     }
@@ -463,6 +468,9 @@ Java_me_magnum_melonds_MelonEmulator_presentFrame(JNIEnv* env, jobject thiz, jlo
         deadlineTime = std::nullopt;
     }
 
+    {
+        std::lock_guard<std::mutex> turn(presentGate);
+    }
     std::lock_guard<std::mutex> present(presentMutex);
     Frame* presentationFrame = MelonDSAndroid::getPresentationFrame(deadlineTime);
     EGLDisplay currentDisplay = eglGetCurrentDisplay();
@@ -707,7 +715,9 @@ Java_me_magnum_melonds_MelonEmulator_stopEmulation(JNIEnv* env, jobject thiz)
 
     {
         // A state may still be on the way to its file, and a picture on the way to the panels.
-        std::scoped_lock lock(frameMutex, presentMutex);
+        std::lock_guard<std::mutex> lock(frameMutex);
+        std::lock_guard<std::mutex> turn(presentGate);
+        std::lock_guard<std::mutex> picture(presentMutex);
         MelonDSAndroid::cleanup();
     }
 
