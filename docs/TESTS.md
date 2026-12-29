@@ -901,7 +901,7 @@ Passed. On 2026-12-28 the owner wrote from their Thor: "the fixes are fine and t
 
 ## Milestone 6, part 4 · one panel
 
-App code [870f45bd](https://github.com/aquabender/dsEmuRemastered/commit/870f45bd), step 6 of [Milestone 6](MILESTONE-6.md#one-panel). APK SHA-256 `ecd3da81b19344ed50a8fd054f548e965b811e7516a46c703b0f528d11f55087`, same signer as before. Both files in the [published pre-release](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m6-part-4-debug) were read back from the public links, and their hashes match. Everything in this section comes from the simulator. There is no report from a Thor yet.
+App code [870f45bd](https://github.com/aquabender/dsEmuRemastered/commit/870f45bd), step 6 of [Milestone 6](MILESTONE-6.md#one-panel). APK SHA-256 `ecd3da81b19344ed50a8fd054f548e965b811e7516a46c703b0f528d11f55087`, same signer as before. Both files in the [published pre-release](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m6-part-4-debug) were read back from the public links, and their hashes match. Everything in this section comes from the simulator. On their Thor, the owner found a crash, see [the end of this section](#thor-verification-10).
 
 ### Automated checks
 
@@ -961,7 +961,7 @@ One is older, and the builds before this one have it. **Average fingers** in the
 
 ### Thor verification
 
-Open. The build was published on 2026-12-28. The owner has this list, and the release notes have it with the same numbers:
+Failed at check 8. On 2026-12-28 the owner wrote: "trying to swap back to both panels after selecting one crashes the game, when touching the small screen on one large, it focuses the big screen and moves my character, i dont know if this is intended." [Update 1](#milestone-6-part-4-update-1--from-one-panel-back-to-both) is about both. They wrote nothing about the other checks, so those are open. These were the checks:
 
 1. Install the update. With both panels, is everything as it was?
 2. In a game, open **L3 → Display → Panels → One**. Both screens are on one panel, and the menu takes half of it. If a panel is too small for that, the menu covers the game as before. Is the text large enough?
@@ -971,3 +971,68 @@ Open. The build was published on 2026-12-28. The owner has this list, and the re
 6. Set **Turn** to 270° with **Stacked**. The cross and the pen should follow the turned pictures. If you have a game that is held like a book, try it with that.
 7. Turn on **Wide 3D** with **One large** and with **Side by side**.
 8. Set **Panels** back to **Both**. Is everything as before?
+
+## Milestone 6, part 4, update 1 · from one panel back to both
+
+App code [f560f808](https://github.com/aquabender/dsEmuRemastered/commit/f560f808). APK SHA-256 `1820351089f4eef300f142d05f3646af7f5843738c4e8526fe87a89b8e923430`, same signer as before. **It is not published yet.** Everything in this section comes from the simulator. There is no report from a Thor yet.
+
+### What the owner reported
+
+- **The crash never happened in the simulator, so its cause on the Thor is not proven.** It was tried with a finger and with the pad, in every arrangement of the screens, many times quickly in a row, with a second display that has its own home screen, with panels that the app finds by their names as on a Thor, and in Phantom Hourglass the way the owner described it.
+- **Two faults at exactly this place are proven.** The published build has both, and both are fixed. They are the first two rows of the table.
+- **The touch is intended, and it stays.** The top screen of a DS cannot feel a touch. So a finger on its small picture reaches the touch screen below it.
+
+| Fault of the published build | How it shows | With the fix |
+| --- | --- | --- |
+| The thread that draws kept the window of the second panel after Android had taken it away | After every change from both panels to one, Android logs that buffers were freed while in use, and an unknown buffer. What a graphics driver does then is up to the driver | The thread leaves the window first. The log has none of these lines |
+| Whoever switched the panels waited for the thread that draws, without a limit | With a debugger that held this thread, Android ended the game after a few seconds, in both directions | The game goes on, and all panels get new pictures afterwards |
+| Any error while drawing on a panel ended the whole app | Found by reading the code | The app tries that panel again, and the game goes on. **System → Last problem** says what went wrong |
+| The Display tab read the note about Wide 3D before the paused game had drawn again | After a change to one large screen it said that Wide 3D needs the large screen, although it was there | The note follows a moment later |
+
+### Automated checks
+
+- The app builds for arm64-v8a, armeabi-v7a and x86_64. All 77 JVM tests and all 21 instrumentation tests passed. The native libraries and the assets are byte-identical to part 4, and the permissions are the same.
+- Every older check passed on this build: 94 of `tools/menu/one_panel_test.py`, 19 of `tools/widescreen/scene_test.py`, 46 of `tools/menu/menu_test.py`, 92 of `tools/menu/library_test.py` and 70 of `tools/states/resume_test.py`, the last ones with the saves in the app's own folder and next to the games.
+- Five of them failed at first. Each time the test was wrong and not the app. The tests are corrected, and their parts passed after that:
+  - Three wait for the end of a game. They read the window in front from a list of Android that, for two hours after an app has hung, also has the state from that moment, and the app had been made to hang on purpose shortly before. Android's event log shows that each game had ended within a third of a second. The tests now read only the current state, and they passed with such an old state still in the list.
+  - One compares pictures of the lower panel. In the simulator the upper panel shines through there, with its clock, so the check failed when the minute changed.
+  - One presses Home as soon as the sound starts. That is about 0.1 seconds before the game begins, and a game that has not begun has no place to save. Part 4 does the same. In 24 tries with each build, nothing was saved before that moment, and the place was saved every time after it.
+- 15 views of the test scenes were compared with part 4 pixel by pixel, once with one panel and once with two. 14 are identical in both cases. The last one is the panel test, and it only differs in its white dot, which always moves.
+
+These checks are new:
+
+| Where | Checks | What it does | Published part 4 |
+| --- | ---: | --- | --- |
+| `one_panel_test.py`, switch | 30 | From both panels to one and back in four arrangements, by finger and with the pad, five times in a row. Both pictures have to be as before, both panels have to get new ones, a finger has to reach the game, and Android's log has to be clean | Fails 9 |
+| `one_panel_test.py`, stuck | 5 | The same while a debugger holds the thread that draws. **System → Last problem** has to say later where the thread was | Fails in both directions |
+| `one_panel_test.py`, wide | 2 more | The note about Wide 3D follows the choice of the large screen | Fails one of the two |
+| `menu_test.py`, crash | 7 | Ends the app by an exception, by a crash in native code and by a signal, and reads **System → Last crash** after each | Has no such row |
+| `EmulatorSurfaceViewTest` | 5 | A window that goes away, one that is gone already, one that Android refuses at first, and an error while drawing, with the note about it | Not run |
+| `CrashReportTest` | 2 | Reads made-up records of a crash in native code and of an app that hangs | Not run |
+| `MenuTest` | 1 more | The pad stays on its row when rows above it come or go | Not run, but "switch" fails there |
+
+### Tried by hand
+
+| Check | Result |
+| --- | --- |
+| Phantom Hourglass and Animal Crossing, from the owner's own copies, from one large screen back to both panels with Wide 3D | Each game goes on, on both panels, and Android's log is clean. One saved place of each game was tried |
+| 25 times from both panels to one and back, in 30 seconds | The game goes on. No window or activity stays behind |
+| Sleep and wake after such a switch, with both panels and with one | The game comes back on the same panels |
+| Install over the published part 4, with a game left in the middle | It goes on where it was left. Its profile and the settings of the panels are the same |
+| End part 4 by an exception and by a crash in native code, install this build over it and open **System → Last crash** | It shows the reason of the old crash each time. For an exception that only works until the device is restarted, because it comes from Android's log |
+| Hold the main thread with a debugger until Android ends the app | **Last crash** says that the app did not answer any more, and where it stood |
+| Open **Last crash** by pad, in a game and in the library, with one panel and with both | The text opens on the upper panel, and the pad reaches both buttons. After a finger, the first press of the cross only shows where it is, as in every dialog of Android |
+
+### Not tested
+
+- Anything of this on a real device. If the crash on the Thor has another cause, it can still happen. Then **Last crash** or **Last problem** should say what it was.
+- Whether the drivers of the Thor's graphics chip mind a window that is gone. The simulator's do not.
+
+### Thor verification
+
+Open. The owner gets this list with the build:
+
+1. Start a game with both panels and open **L3 → System**. Is there a row **Last crash** at the end? Please send what it shows. If the device was not restarted since part 4 crashed, it may say why that happened.
+2. Switch **Display → Panels** to **One** and back to **Both**. Does the game go on, on both panels? If not, please send **Last problem** or **Last crash** too.
+3. Do that a few times, with **One large**, **Stacked** and **Side by side**.
+4. Put the device to sleep and wake it up, once with one panel and once with both.

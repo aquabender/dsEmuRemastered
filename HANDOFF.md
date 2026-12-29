@@ -1,38 +1,41 @@
-# Twinleaf DS · Milestone 6, part 4
+# Twinleaf DS · Milestone 6, part 4, update 1
 
 ## 1. What changed and why
 
-On 2026-12-28 the owner reported that the library build and update 3 of Milestone 5 are fine on their Thor. They asked for step 6 of [the plan](docs/MILESTONE-6.md#steps), one panel, and wanted the work to stop after it. The step is done:
+On 2026-12-28 the owner tried the published part 4 on their Thor: "trying to swap back to both panels after selecting one crashes the game, when touching the small screen on one large, it focuses the big screen and moves my character, i dont know if this is intended. if it is keep it as it is but fix the crash please".
 
-- **Three arrangements for both screens on one panel:** one large screen with a small one in a corner, stacked, or side by side. Size, corner and gap can be chosen. Before, there was only stacked without a gap, which stays the default.
-- **Turn** shows both screens turned by 90°, 180° or 270°, for games that are held like a book. Touches, the cross and the sticks for the stylus turn along.
-- **The menu is beside the game on one panel.** It covered the game before. Hold Y or a finger on the picture for the full size.
-- One fault that the builds before this one have is fixed: "Average fingers" only counted after the screens had been set up again.
+- **The crash never happened in the simulator, so its cause on the Thor is not proven.** Two faults at exactly this place are proven, the published build has both, and both are fixed:
+  - The thread that draws kept the window of the second panel after Android had taken it away. Now it leaves the window first.
+  - Whoever switched the panels waited for that thread without a limit, and Android ends an app that does not answer. Now nobody waits for more than a second.
+- **An error while drawing on a panel no longer ends the app.** It tries that panel again.
+- **System → Last crash** and **Last problem** are new. The first one shows when, why and where the app ended, also for a crash of the build before. The second one shows the last error with a panel that the app got over. The text can be shared, and the app sends nothing by itself. If the switch still fails on the Thor, one of them should say why.
+- The pad stays on its row when a choice adds or removes rows above it, and the note about Wide 3D in the Display tab is right after a change of the panels.
+- **The touch is intended and stays as it is.** The top screen of a DS cannot feel a touch, so a finger on its small picture reaches the touch screen below it.
 
-[Milestone 6](docs/MILESTONE-6.md#one-panel) says how it works. This is tested in the simulator only. The owner approved the build, and it was published on 2026-12-28 as [twinleaf-m6-part-4-debug](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m6-part-4-debug), the newest release. **There is no report from the Thor on it yet.**
+[Milestone 6](docs/MILESTONE-6.md#back-to-both-panels) says how it works. This is tested in the simulator only. **The build is not published yet. The owner has been asked.** The newest release is still [twinleaf-m6-part-4-debug](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m6-part-4-debug), which has the crash.
 
 ## 2. Files
 
-The app code is at 870f45bd on `thor-dual-screen`. Later commits only change tests and documents. Changed since the published part 3, which is built from 12eee9b9. Paths are below `app/src/main/java/me/magnum/melonds/` unless they say otherwise:
+The app code is at f560f808 on `thor-dual-screen`. Later commits only change tests and documents. Changed since the published part 4, which is built from 870f45bd. Paths are below `app/src/main/java/me/magnum/melonds/` unless they say otherwise:
 
-- **Kotlin, where the screens are:** `impl/layout/OnePanel.kt` (new, with the class `Turn`), `ThorPanels.kt`, `ThorSettings.kt`, `ui/emulator/RuntimeLayoutView.kt`, `EmulatorActivity.kt` (`arrange`, `firstScreen`, `followProfile`, `shrinkPicture`), `EmulatorViewModel.kt` (`widescreenStatus`).
-- **Kotlin, the picture:** `ui/emulator/DSRenderer.kt`, `common/opengl/Shader.kt`, `ShaderProgramSource.kt` (the vertex shader for the camera of Prism Horizon).
-- **Kotlin, touch, sticks and cross:** `ui/emulator/input/TouchscreenInputHandler.kt`, `PenTools.kt`, `MelonTouchHandler.kt`.
-- **Kotlin, the menu:** `ui/menu/Split.kt` (new), `TabbedMenu.kt`, `GameMenu.kt` (`screens`), `MenuControls.kt`, `ui/emulator/EmulatorMenu.kt`, `ui/romlist/LibraryMenu.kt`, `profiles/GameProfile.kt` (fields `large` and `turn`), `StickPreview.kt`.
+- **Kotlin, the windows of the panels:** `ui/emulator/EmulatorSurfaceView.kt` (rewritten), `ui/emulator/render/GlContext.kt`, `FrameRenderCoordinator.kt`, `ExternalPresentation.kt`, `ui/emulator/EmulatorActivity.kt` (`updateDisplays`), `ThorIdentification.kt`.
+- **Kotlin, the last crash and the last problem:** `impl/system/CrashReport.kt` (new), `MelonDSApplication.kt`, `ui/menu/GameMenu.kt` (`system`).
+- **Kotlin, the menu:** `ui/menu/MenuCursor.kt` (`fit`), `PageBuilder.kt` (`choice`, `words`), `TabbedMenu.kt`, `GameMenu.kt` (`widescreen`).
 - **C/C++, JNI, Gradle, CMake, resources and assets:** no change.
-- **Tests and tools:** `tools/menu/one_panel_test.py` (new), `tools/start_simulator.py` (new), `tools/menu/menu_test.py`, `library_test.py`, `tools/states/resume_test.py`, `tools/widescreen/scene_test.py`, `app/src/test/java/me/magnum/melonds/OnePanelTest.kt` (new), `app/src/androidTest/java/me/magnum/melonds/PenToolsTest.kt`, `docs/profiles/schema.json`.
+- **Tests and tools:** `app/src/androidTest/java/me/magnum/melonds/EmulatorSurfaceViewTest.kt` (new), `app/src/test/java/me/magnum/melonds/CrashReportTest.kt` (new), `MenuTest.kt`, `tools/menu/one_panel_test.py` (parts `switch` and `stuck`), `tools/menu/menu_test.py` (part `crash`, and `in_front`, which `library_test.py` and `tools/states/resume_test.py` use too). These three also have small corrections, see the test report.
 
 ## 3. Build status
 
-Passing for arm64-v8a, armeabi-v7a and x86_64. APK SHA-256 `ecd3da81b19344ed50a8fd054f548e965b811e7516a46c703b0f528d11f55087`, same signer as before, versionCode 40, built from 870f45bd. The local package is `../Milestone-6-part-4/`. The files of the release were read back from the public links, and their hashes match.
+Passing for arm64-v8a, armeabi-v7a and x86_64. APK SHA-256 `1820351089f4eef300f142d05f3646af7f5843738c4e8526fe87a89b8e923430`, same signer as before, versionCode 40, built from f560f808. The local package is `../Milestone-6-part-4-update-1/`.
 
-Everything passes on this build: 74 JVM tests, 16 instrumentation tests, 94 checks of `one_panel_test.py`, 92 of `library_test.py`, 46 of `menu_test.py`, 19 of `scene_test.py` and 70 of `resume_test.py`, the last ones both with the states in the app's own folder and beside the games. 15 views of the test scenes are identical to part 3 with one and with two panels, pixel by pixel, except for a dot that moves.
+Everything passes on this build: 77 JVM tests, 21 instrumentation tests, 131 checks of `one_panel_test.py`, 92 of `library_test.py`, 53 of `menu_test.py`, 19 of `scene_test.py` and 70 of `resume_test.py`, the last ones both with the states in the app's own folder and beside the games. 15 views of the test scenes are identical to part 4 with one and with two panels, pixel by pixel, except for a dot that moves.
 
-The native libraries and the assets are byte-identical to part 3. The [test report](docs/TESTS.md#milestone-6-part-4--one-panel) has the details.
+The native libraries and the assets are byte-identical to part 4. The [test report](docs/TESTS.md#milestone-6-part-4-update-1--from-one-panel-back-to-both) has the details.
 
 ## 4. Known bugs and open points
 
-- There is no report from the Thor about this build or about the patches of Milestone 4. Which of two weak points led to the message "could not continue" on the Thor cannot be told. A place that an older build has cut off stays damaged, so the message can come up one more time.
+- **It is not known whether the crash on the Thor is gone.** Its cause is not proven, see part 1. The simulator's graphics driver does not mind a window that is gone, and nobody knows whether the one of the Thor does.
+- There is no report from the Thor about this build, about the other checks of part 4 or about the patches of Milestone 4. Which of two weak points led to the message "could not continue" on the Thor cannot be told. A place that an older build has cut off stays damaged, so the message can come up one more time.
 - **One weak point in the core, never seen to fail:** the drawing thread waits for the next picture inside the emulator instance (`presentFrame` in `MelonDSAndroidJNI.cpp`), and `stopEmulation` frees that instance without waiting for the thread. It comes with upstream. In 100 stops here, 40 of them with a longer wait than normal, nothing happened, because freeing the console takes longer than the wait. A lock around both would rule it out.
 - **One panel:** a small 3D screen in the corner has no wide sides, and the menu says so. Side by side with a turn of 90° or 270° is small on a wide panel. A device that never had a second display keeps the layout editor of melonDS and only gets the menu beside the game. The menu beside the game does not look for a cutout of the display on the side of the picture.
 - With two panels, Reset and Stop are below up to three rows of cards in the Games tab after many games. Beside the game on one panel they are right below the running game. The same order could be used for two panels.
@@ -59,8 +62,8 @@ The native libraries and the assets are byte-identical to part 3. The [test repo
 
 ## 5. Exact next step
 
-1. The owner tests this release on their Thor. They have [eight checks](docs/TESTS.md#thor-verification-10), which are also in the release notes. Ask for the result before you start something new, unless they ask for it themself. Ask before every release. A yes counts for one build only.
-2. If the owner reports from the Thor, act on that first. For the library, start with `ui/romlist/LibraryPanels.kt` (panels, pad, which game is chosen) and `LibraryMenu.kt` (content of the tabs). For the menu in a game, start with `ui/menu/TabbedMenu.kt` and `EmulatorMenu.kt`. For the screens on one panel, start with `impl/layout/OnePanel.kt` and `EmulatorActivity.arrange`. For the sides, start with `SideLines.cpp`. For things that the game leaves out, start with `wide3d.txt` and `Widescreen.kt`. For going on after a game was left, start with `EmulatorViewModel.kt` and `FileSystemSaveStatesRepository.kt`.
+1. **Ask the owner whether the build in `../Milestone-6-part-4-update-1/` should be published,** if they have not answered yet. The planned tag is `twinleaf-m6-part-4-update-1-debug`. A yes counts for one build only. The section on publishing below says how. Then ask for the result of the [four checks](docs/TESTS.md#thor-verification-11), above all for the text behind **System → Last crash** and **Last problem**. It says what went wrong and where in the code. Start there if the switch still crashes. Do not start something new before that, unless they ask for it themself.
+2. If the owner reports from the Thor, act on that first. For the library, start with `ui/romlist/LibraryPanels.kt` (panels, pad, which game is chosen) and `LibraryMenu.kt` (content of the tabs). For the menu in a game, start with `ui/menu/TabbedMenu.kt` and `EmulatorMenu.kt`. For the screens on one panel, start with `impl/layout/OnePanel.kt` and `EmulatorActivity.arrange`. For a panel that stays black or a crash while the panels change, start with `EmulatorSurfaceView.kt` and `FrameRenderCoordinator.kt`. For the sides, start with `SideLines.cpp`. For things that the game leaves out, start with `wide3d.txt` and `Widescreen.kt`. For going on after a game was left, start with `EmulatorViewModel.kt` and `FileSystemSaveStatesRepository.kt`.
 3. Milestone 6 is complete with this step. Nothing after it has a go-ahead. The [table](docs/MILESTONE-6.md#what-the-video-shows) says what the owner's video shows and what comes next, Milestone 7: sharper textures and light.
 
 For reports on the sides of a game:
@@ -87,7 +90,7 @@ python -B tools/states/resume_test.py emulator-5584
 python -B tools/states/resume_test.py emulator-5584 --beside
 ```
 
-The Python lines need the simulator. The last six also need the installed app and `adb shell "wm size 1920x1080; wm density 260"`, and they refuse to run on a real device. Run them one after the other, because they share the one display. `library_test.py` takes about 15 minutes. It also runs in parts, for example `cards pad`.
+The Python lines need the simulator. The last six also need the installed app and `adb shell "wm size 1920x1080; wm density 260"`, and they refuse to run on a real device. Run them one after the other, because they share the one display. `library_test.py` takes about 15 minutes. It also runs in parts, for example `cards pad`. The part `stuck` of `one_panel_test.py` uses the debugger from `JAVA_HOME`.
 
 ## Notes
 
@@ -101,6 +104,11 @@ The Python lines need the simulator. The last six also need the installed app an
 - `uiautomator dump` works only once at a time. Two scripts beside each other end in empty dumps.
 - Debug builds have two launcher entries. Start the library with `am start -n io.github.aquabender.twinleaf.dev/me.magnum.melonds.ui.romlist.RomListActivity`.
 - `input keyevent` is too short for the test scenes most of the time, but not always. Use `input keyevent --longpress`, and press nothing that the scene should not see.
+- The parts `crash` and `stuck` end the app on purpose, so Android's crash log has entries of them. `adb shell am clear-exit-info --user all io.github.aquabender.twinleaf.dev` makes the app forget them.
+- After an app hung, `dumpsys window` repeats the state from that moment for two hours, below the current one. The tests ask `dumpsys window displays` for the window in front, which only has the current one.
+- The upper panel shines through the picture of the second display, with its clock. Compare only what lies below the status bar.
+- The sound of a game starts about 0.1 seconds before the game itself. Before that there is no place to save and nothing to press.
+- `kill -SEGV` from outside does nothing while a game runs, because the core has its own handler for that signal. `run-as io.github.aquabender.twinleaf.dev kill -ABRT <pid>` ends it like a crash in native code.
 - `connectedAndroidTest` needs files that are not in the offline Gradle cache. Install both APKs and run `adb shell am instrument -w io.github.aquabender.twinleaf.dev.test/androidx.test.runner.AndroidJUnitRunner` instead.
 
 ### Publishing a release

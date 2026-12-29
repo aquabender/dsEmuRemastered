@@ -1,6 +1,6 @@
 # Milestone 6 · One menu for everything
 
-**Status: steps 1 to 3 are done and published as a [pre-release](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m6-part-1-debug), and the owner confirmed them on their Thor. Step 4 is done and published as [part 2](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m6-part-2-debug). The owner confirmed it on their Thor, except for one start that could not go on. The fix is published with [update 3 of Milestone 5](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m5-update-3-debug). Step 5, the library, is done and published as [part 3](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m6-part-3-debug). The owner confirmed both on their Thor on 2026-12-28. Step 6, [one panel](#one-panel), is done and published as [part 4](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m6-part-4-debug). It has only been tested in the simulator, and there is no report from a Thor yet.** On 2026-12-26 the owner asked for the look and the features of [this video](https://www.youtube.com/watch?v=MwtOv53ZTH8), which introduces another DS emulator. It is the guide for this milestone and the ones after it.
+**Status: steps 1 to 3 are done and published as a [pre-release](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m6-part-1-debug), and the owner confirmed them on their Thor. Step 4 is done and published as [part 2](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m6-part-2-debug). The owner confirmed it on their Thor, except for one start that could not go on. The fix is published with [update 3 of Milestone 5](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m5-update-3-debug). Step 5, the library, is done and published as [part 3](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m6-part-3-debug). The owner confirmed both on their Thor on 2026-12-28. Step 6, [one panel](#one-panel), is done and published as [part 4](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m6-part-4-debug). On their Thor, the owner found a crash when they went from one panel back to both. [A fix](#back-to-both-panels) is done, but it has only been tested in the simulator and is not published yet.** On 2026-12-26 the owner asked for the look and the features of [this video](https://www.youtube.com/watch?v=MwtOv53ZTH8), which introduces another DS emulator. It is the guide for this milestone and the ones after it.
 
 ## What the video shows
 
@@ -58,7 +58,7 @@ The order can change if the owner wants something sooner.
 | Controls | Sticks, stylus, circle and dead zone, stylus pad, button mapping |
 | Cheats | The cheats of this game with switches |
 | Packs | HD packs of this game, import, remove |
-| System | Fast forward, continue where you left off, rewind, counter, achievements, dark look, all settings |
+| System | Fast forward, continue where you left off, rewind, counter, achievements, dark look, all settings. After a crash or a problem with a panel also what went wrong |
 
 ## Steps
 
@@ -133,14 +133,23 @@ With one panel both DS screens share it. That is the case if **Display → Panel
 - Wide 3D needs room on both sides of a screen, so a screen that fills the whole width of the panel gets smaller. The small screen in the corner has no such room. The menu says so then: "Wide 3D needs the large screen. R3 swaps the pictures".
 - For games that are held like a book, **Stacked** with 270° puts the top screen on the left and the touch screen on the right. If you set such a game to left-handed, it needs 90°. No game of this kind has been tried here. **Side by side** with 90° or 270° puts one above the other, and that is small on a wide panel.
 
+### Back to both panels
+
+In the published part 4, the owner's game crashed when they switched **Display → Panels** from One back to Both. The simulator never showed that, but it showed two faults at this place, and both are fixed. The [test report](TESTS.md#milestone-6-part-4-update-1--from-one-panel-back-to-both) says how that was tested.
+
+- **Every window has one owner.** Android can take the window of a panel away at any time. One thread draws on all panels, and now it leaves a window before Android takes it. Before, it kept the last one until it drew on another.
+- **Nobody waits forever.** The menu waits up to one second for that thread and then goes on. Before, there was no limit, and Android ends an app that does not answer.
+- **An error on one panel is not the end.** The app tries that panel again after a moment. If the second panel cannot be used at all, both screens go to the first one. **System → Last problem** says what went wrong.
+- **System → Last crash** is there after a crash of the past seven days. It says when and why the app ended and where in the code. **Share** gives the text to another app of your choice. The app sends nothing by itself. On Android 11 and later that covers all kinds of crashes, before that only errors in the app's own code.
+
 ## Done when
 
 | Check | State |
 | --- | --- |
 | Every function of the old quick menu, profile page and display dialog is in a tab | Done, for running games and for the others |
-| Every control works with touch and with the pad, on both panels and on one | Done in the simulator, see the test reports for [the menu](TESTS.md#milestone-6-part-1--one-menu-with-tabs), [the library](TESTS.md#milestone-6-part-3--the-library) and [one panel](TESTS.md#milestone-6-part-4--one-panel) |
+| Every control works with touch and with the pad, on both panels and on one | Done in the simulator, see the test reports for [the menu](TESTS.md#milestone-6-part-1--one-menu-with-tabs), [the library](TESTS.md#milestone-6-part-3--the-library) and [one panel](TESTS.md#milestone-6-part-4--one-panel) with [its fix](TESTS.md#milestone-6-part-4-update-1--from-one-panel-back-to-both) |
 | A changed setting is visible at once and still there after a restart | Done in the simulator |
 | Nothing is cut off at 400 dp, on the simulated Thor panels and at 16:9 | Done. At 400 dp a long maker name is shortened, and pages scroll |
 | Old profiles load, and the older test scenes look the same as before | Done. The pictures of the test scenes are identical, pixel by pixel |
 | A game goes on where it was left, however it was left, and no save is lost | Done in the simulator, see the [test report](TESTS.md#milestone-6-part-2--a-game-goes-on-where-it-was-left) |
-| The owner tries it on the Thor | Steps 1 to 3: [passed](TESTS.md#thor-verification-5). Step 4: [passed except for one start](TESTS.md#thor-verification-6), and the fix [passed](TESTS.md#thor-verification-8). Step 5: [passed](TESTS.md#thor-verification-9). Step 6: open |
+| The owner tries it on the Thor | Steps 1 to 3: [passed](TESTS.md#thor-verification-5). Step 4: [passed except for one start](TESTS.md#thor-verification-6), and the fix [passed](TESTS.md#thor-verification-8). Step 5: [passed](TESTS.md#thor-verification-9). Step 6: [a crash](TESTS.md#thor-verification-10), and the fix is open |

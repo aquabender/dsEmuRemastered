@@ -28,7 +28,7 @@ The owner of this project has confirmed this part on a Thor.
 
 ### One panel
 
-This part is new in the newest pre-release. It is tested in the simulator, but not confirmed on a Thor yet. It is for playing with one panel: **Display → Panels → One**, or the other panel is off.
+This part is new in the newest pre-release. It is for playing with one panel: **Display → Panels → One**, or the other panel is off. **On a Thor, that build can crash when you go back to Both.** [A fix](docs/MILESTONE-6.md#back-to-both-panels) is in the source, but it is not released yet and has only been tested in the simulator.
 
 ![Four ways to show both screens on one panel, and the menu beside the game](docs/avd/one-panel.jpg)
 
@@ -36,6 +36,7 @@ This part is new in the newest pre-release. It is tested in the simulator, but n
 - **Large screen** and **Turn** belong to the game. Games that are held like a book mostly need **Stacked** and **270°**. Touches, the cross and the sticks turn along.
 - The menu takes one half of the panel, and the game stays visible beside it. Hold **Y** or a finger on the picture to see it in full size.
 - **R3** still swaps the two pictures.
+- A finger on a small top screen reaches the touch screen below it, because the top screen of a DS cannot feel a touch.
 
 The steps for older builds below use the names of the old menu and the old profile page. This is where things are now:
 
@@ -171,7 +172,7 @@ On Linux or macOS use your SDK and JDK paths and `./gradlew`. For an offline ins
 
 ## Troubleshooting
 
-The debug **Twinleaf · Panel test** launcher runs without a ROM. A swaps, X assigns, and the same controls are available at the top of the host. Its frame numbers count diagnostic ticks. To troubleshoot a missing LCD, turn on both displays, reopen the app and use **Display → Which panel is which**. If Android refuses the window, both images remain on the host. Reconnect the display and choose it there again. A virtual overlay cannot verify a physical touchscreen or panel latency.
+The debug **Twinleaf · Panel test** launcher runs without a ROM. A swaps, X assigns, and the same controls are available at the top of the host. Its frame numbers count diagnostic ticks. To troubleshoot a missing LCD, turn on both displays, reopen the app and use **Display → Which panel is which**. If Android refuses the window, both images remain on the host. Reconnect the display and choose it there again. **System → Last problem** then says what went wrong, and **Last crash** why the app ended. **Share** there gives you the text for a report. Both rows come with the next release. A virtual overlay cannot verify a physical touchscreen or panel latency.
 
 ## Source and attribution
 
