@@ -15,8 +15,8 @@
 | One or both screens, stacked or side by side, gap, rotation, large top screen on a stick click | Done for one panel. On both panels of the Thor, R3 swaps the pictures. Other devices use the layout editor | This milestone |
 | Left stick as stylus, right stick aims, a trigger presses | Yes, in the Controls tab | This milestone |
 | 16:9 | Yes, by patches and with Wide 3D, in the Display tab | This milestone |
-| Sharper textures with filters that follow edges | Only HD packs | Milestone 7 |
-| Ambient occlusion, rim light, sun shadows | No | Milestone 7, shadows last |
+| Sharper textures with filters that follow edges | Only HD packs | [Milestone 7](MILESTONE-7.md) |
+| Ambient occlusion, rim light, sun shadows | No | [Milestone 7](MILESTONE-7.md), shadows last |
 | Assets: look at the textures of a game | No | Milestone 8, with export for HD packs |
 | Wider or stronger perspective | Only wider to the sides | Milestone 9 |
 | Smoother models | No | Milestone 9 |
@@ -53,7 +53,7 @@ The order can change if the owner wants something sooner.
 | Games | The running game and the last played ones as cards. Resume, Reset, Stop |
 | States | Quick slot and slots 1 to 8 with picture, date, Save, Load and Delete. Rewind. The place where the game was left |
 | Display | Which LCD is on the upper panel, how both share one panel, widescreen, whole pixels, panel sizes, assignment of the panels |
-| Graphics | Original or enhanced, 3D resolution, one filter per LCD, speed and renderer. Milestone 7 adds lighting and textures |
+| Graphics | Original or enhanced, 3D resolution, one filter per LCD, speed and renderer. [Milestone 7](MILESTONE-7.md) adds textures and light |
 | Sound | On or off, volume, interpolation, delay, microphone |
 | Controls | Sticks, stylus, circle and dead zone, stylus pad, button mapping |
 | Cheats | The cheats of this game with switches |
