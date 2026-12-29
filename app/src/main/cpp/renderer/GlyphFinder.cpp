@@ -60,8 +60,9 @@ LetterFont LetterFont::From(const PackFont& font)
 }
 
 GlyphFinder::GlyphFinder(const std::vector<LetterFont>& fonts)
-    : Colors(size_t(Across) * (Height + 1 + Under), NotInk), Owners(Width * Height)
+    : Owners(Width * Height)
 {
+    for (View& view : Views) view.Colors.assign(size_t(Across) * (Height + Ends * 2), NotInk);
     for (int font = 0; font < int(fonts.size()); font++)
     {
         FirstCells.push_back(int(CellWidths.size()));
@@ -141,7 +142,7 @@ bool GlyphFinder::Prepare(const LetterFont& font, size_t firstPixel, int fontInd
             else if (touches(x, y, true)) shape.Around.push_back(offset);
         }
     // Too large for the row window. No DS font comes close.
-    if (leftmost <= -Before || right >= After || cell.Width >= Side || cell.Height > Under - 2) return false;
+    if (leftmost <= -Before || right >= After || cell.Width >= Side || cell.Height > Ends - 2) return false;
     std::stable_sort(others.begin(), others.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
     for (const auto& [color, offset] : others)
     {
@@ -182,6 +183,8 @@ bool GlyphFinder::Prepare(const LetterFont& font, size_t firstPixel, int fontInd
             return false;
     }
     LongestRun = std::max(LongestRun, length);
+    Below = std::max(Below, last + 1);
+    for (const Offset offset : shape.OtherPixels) Above = std::max(Above, -offset.Y), Below = std::max<int>(Below, offset.Y);
     shape.Left = leftmost - 1;
     shape.Right = right + 1;
     u32 near = 0, nearKnown = 0;
@@ -202,44 +205,63 @@ void GlyphFinder::ReadColors(const u32* planes)
 {
     for (int y = 0; y < Height; y++, planes += Stride)
     {
-        u32* out = &Colors[(y + 1) * Across + Side];
+        u32* out = Corner + y * Across;
         const u32 display = (planes[Width * 3] >> 16) & 3;
+        u32 changes = 0;
         for (int x = 0; x < Width; x++)
         {
             const bool flat = display == 1 ? ((planes[Width * 2 + x] >> 24) & 0xF) == 7 : display != 0;
-            *out++ = flat ? planes[x] & 0xFFFFFF : NotInk;
+            const u32 color = flat ? planes[x] & 0xFFFFFF : NotInk;
+            changes |= out[x] ^ color;
+            out[x] = color;
         }
+        Changed[y] = changes != 0;
     }
 }
 
+/// Lists everything that looks like a letter, line by line. Far from a change, that is the same as before.
 void GlyphFinder::FindMatches()
 {
     Matches.clear();
+    auto known = Current->Matches.begin();
+    int change = 0;
     for (int y = 0; y < Height; y++)
     {
-        const u32 *row = At(0, y), *above = At(0, y - 1), *under = At(0, y + 1);
-        for (int x = 0, end; x < Width; x = end)
+        const auto end = std::find_if(known, Current->Matches.end(), [y](const Match& match) { return match.Y != y; });
+        change = std::max(change, y - Above);
+        while (change < Height && !Changed[change]) change++;
+        if (change < Height && change <= y + Below) SearchLine(y);
+        else Matches.insert(Matches.end(), known, end);
+        known = end;
+    }
+    Current->Matches = Matches;
+}
+
+/// Lists the letters whose first line of ink is this one.
+void GlyphFinder::SearchLine(int y)
+{
+    const u32 *row = At(0, y), *above = At(0, y - 1), *under = At(0, y + 1);
+    for (int x = 0, end; x < Width; x = end)
+    {
+        const u32 color = row[x];
+        end = x + 1;
+        while (end < Width && row[end] == color) end++;
+        const int length = end - x;
+        if (color == NotInk || length > LongestRun) continue;
+
+        const int from = x - 1, to = end;
+        bool top = true;
+        for (int i = from; i <= to && top; i++) top = above[i] != color;
+        if (!top) continue;
+
+        u32 below = 0;
+        for (int i = from; i <= to; i++) below |= u32(under[i] == color) << (i - x + 1);
+        if (length <= ShortRun)
         {
-            const u32 color = row[x];
-            end = x + 1;
-            while (end < Width && row[end] == color) end++;
-            const int length = end - x;
-            if (color == NotInk || length > LongestRun) continue;
-
-            const int from = x - 1, to = end;
-            bool top = true;
-            for (int i = from; i <= to && top; i++) top = above[i] != color;
-            if (!top) continue;
-
-            u32 below = 0;
-            for (int i = from; i <= to; i++) below |= u32(under[i] == color) << (i - x + 1);
-            if (length <= ShortRun)
-            {
-                if (const auto* bucket = ShortRuns[ShortKey(length, below)]) TryShapes(*bucket, x, y, color);
-            }
-            else if (const auto found = Runs.find(RunKey(length, below)); found != Runs.end())
-                TryShapes(found->second, x, y, color);
+            if (const auto* bucket = ShortRuns[ShortKey(length, below)]) TryShapes(*bucket, x, y, color);
         }
+        else if (const auto found = Runs.find(RunKey(length, below)); found != Runs.end())
+            TryShapes(found->second, x, y, color);
     }
 }
 
@@ -430,11 +452,13 @@ void GlyphFinder::FindSupport()
     }
 }
 
-void GlyphFinder::Search(const u32* planes, std::vector<Letter>& letters)
+void GlyphFinder::Search(const u32* planes, std::vector<Letter>& letters, int screen)
 {
     letters.clear();
     Matches.clear();
     if (Shapes.empty()) return;
+    Current = &Views[screen];
+    Corner = &Current->Colors[Ends * Across + Side];
     ReadColors(planes);
     FindMatches();
     if (Matches.empty()) return;

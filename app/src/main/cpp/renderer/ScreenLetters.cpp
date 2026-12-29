@@ -300,7 +300,7 @@ void ScreenLetters::Find(const u32* screens[2], int scale)
             screen.Cleaned = screen.Original;
             screen.Pieces.clear();
             screen.Unfinished = false;
-            Finder->Search(screen.Original.data(), letters);
+            Finder->Search(screen.Original.data(), letters, i);
             for (size_t index = 0; index < letters.size(); index++)
             {
                 const auto& letter = letters[index];

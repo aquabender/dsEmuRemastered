@@ -58,8 +58,9 @@ public:
 
     explicit GlyphFinder(const std::vector<LetterFont>& fonts);
 
-    /// Lists the letters on a screen.
-    void Search(const u32* planes, std::vector<Letter>& letters);
+    /// Lists the letters on one of the two screens. What the last search saw there is remembered, and only the lines
+    /// around a change are searched again.
+    void Search(const u32* planes, std::vector<Letter>& letters, int screen = 0);
     /// Paints a letter of the last search over with the background around it.
     void Erase(u32* planes, size_t letter);
 
@@ -107,9 +108,17 @@ private:
         int Support = -1;
     };
 
+    /// The last picture of a screen and everything that looked like a letter there, line by line.
+    struct View
+    {
+        std::vector<u32> Colors;
+        std::vector<Match> Matches;
+    };
+
     bool Prepare(const LetterFont& font, size_t firstPixel, int fontIndex, int cellIndex);
     void ReadColors(const u32* planes);
     void FindMatches();
+    void SearchLine(int y);
     void TryShapes(const Bucket& bucket, int x, int y, u32 color);
     void TryShape(int index, int x, int y, u32 color);
     void Settle();
@@ -119,10 +128,10 @@ private:
     [[nodiscard]] std::tuple<int, int, u32> LineOf(const Match& match) const;
     [[nodiscard]] bool Between(int font, u32 ink, const u32* others, const bool* present) const;
 
-    /// The color of a pixel. Beside the screen there is space enough for every letter, which is no ink.
-    [[nodiscard]] const u32* At(int x, int y) const { return &Colors[(y + 1) * Across + x + Side]; }
+    /// The color of a pixel. All around the screen there is space enough for every letter, which is no ink.
+    [[nodiscard]] const u32* At(int x, int y) const { return Corner + y * Across + x; }
 
-    static constexpr int Side = 64, Under = 80, Across = Width + Side * 2;
+    static constexpr int Side = 64, Ends = 80, Across = Width + Side * 2;
 
     std::vector<Shape> Shapes;
     /// For each font, see LetterFont::Cover and LetterFont::Rank.
@@ -134,8 +143,14 @@ private:
     std::map<u32, Bucket> Runs;
     std::vector<const Bucket*> ShortRuns;
     int LongestRun = 0;
+    /// How many lines a letter reaches up and down from the one of its anchor.
+    int Above = 1, Below = 1;
 
-    std::vector<u32> Colors;
+    View Views[2];
+    /// The screen of the last search, its first pixel, and which of its lines had changed.
+    View* Current = Views;
+    u32* Corner = nullptr;
+    bool Changed[Height] = {};
     std::vector<int> Owners;
     std::vector<Match> Matches;
 };

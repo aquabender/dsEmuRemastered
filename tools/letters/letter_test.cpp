@@ -10,6 +10,7 @@
 #include <string.h>
 #include <string>
 #include <sys/mman.h>
+#include <tuple>
 #include <unistd.h>
 
 #include "GameFonts.h"
@@ -614,6 +615,70 @@ void FindOnScreens(const std::vector<GameFont>& expected)
     }
 }
 
+/// A search after a small change finds the same as one that looks at everything.
+void FindAgain(const std::vector<GameFont>& expected)
+{
+    std::mt19937 random(5);
+    const std::vector<LetterFont> fonts = GameLetters(expected).GetFonts();
+    GlyphFinder finder(fonts);
+    Screen page(0x3E3E3E), blank(0);
+    std::vector<GlyphFinder::Letter> found, all;
+    // The colors of thin, soft and shadowed letters on the paper, and of soft ones with many shades, which reach up most.
+    const std::vector<u32> colors[] = {{0}, {0x292929, 0x151515, 0}, {0, 0x202020},
+        {0x353535, 0x2C2C2C, 0x232323, 0x1B1B1B, 0x121212, 0x090909, 0}};
+    size_t most = 0, least = 1000;
+    const auto same = [&](const Screen& screen) {
+        // The first screen only sees the changes. The second one was empty before.
+        finder.Search(screen.Planes.data(), found, 0);
+        finder.Search(blank.Planes.data(), all, 1);
+        finder.Search(screen.Planes.data(), all, 1);
+        return std::equal(found.begin(), found.end(), all.begin(), all.end(), [](const auto& a, const auto& b) {
+            return std::tie(a.Font, a.Cell, a.X, a.Y, a.Ink, a.Shadow) == std::tie(b.Font, b.Cell, b.X, b.Y, b.Ink, b.Shadow);
+        });
+    };
+    for (int index = 0; index < expected[3].Count; index++)
+    {
+        // The line below a letter counts too, because nothing of its ink may touch it.
+        const GameFont& font = expected[3];
+        const u8* cell = font.Cell(index);
+        int last = font.Width * font.Height - 1;
+        while (last >= 0 && cell[last] < 7) last--;
+        if (last < 0) continue;
+        Screen line(0x3E3E3E);
+        line.Write(font, index, 1, 4, 60, colors[3]);
+        line.Write(font, 0, 4, 6 + font.Width, 60, colors[3]);
+        CHECK(same(line), "letter %d is not the same after a change", index);
+        const size_t before = found.size();
+        line.Dot(4 + last % font.Width, 61 + last / font.Width, 0);
+        CHECK(same(line) && found.size() < before, "nobody saw the dot below letter %d", index);
+    }
+    for (int round = 0; round < 1500; round++)
+    {
+        const int x = int(random() % 230), y = int(random() % 200) - 8, font = int(random() % 4);
+        const u32 color = random() % 4 ? 0x3E3E3E : 0;
+        if (round % 4 == 0) page.Write(expected[font], int(random() % 60), 2 + int(random() % 8), x, y, colors[font]);
+        else if (round % 4 == 1)
+        {
+            const int wide = 1 + int(random() % 60), high = 1 + int(random() % 12);
+            for (int i = 0; i < wide * high; i++) page.Dot(x + i % wide, y + i / wide, color);
+        }
+        else if (!found.empty())
+        {
+            // A single pixel of a letter, or right beside it.
+            const auto& letter = found[random() % found.size()];
+            const auto& cell = fonts[letter.Font].Cells[letter.Cell];
+            page.Dot(letter.X - 1 + int(random() % (cell.Width + 2)), letter.Y - 1 + int(random() % (cell.Height + 2)), color);
+        }
+
+        const bool right = same(page);
+        CHECK(right, "round %d: %zu letters after a change, %zu in all", round, found.size(), all.size());
+        if (!right) return;
+        most = std::max(most, found.size()), least = std::min(least, found.size());
+    }
+    printf("1500 changes with %zu to %zu letters on the screen\n", least, most);
+    CHECK(most > 30, "there were hardly any letters");
+}
+
 /// How long the parts take with a font as large as those of Japanese games.
 void Measure()
 {
@@ -643,11 +708,23 @@ void Measure()
     for (int y = 0; y < GlyphFinder::Height; y++) for (int x = 0; x < GlyphFinder::Width; x++) noise.Dot(x, y, 0x030303 * (random() % 8));
     std::vector<GlyphFinder::Letter> found;
     const std::pair<const char*, Screen*> screens[] = {{"a page of text", &text}, {"noise in 8 colors", &noise}};
+    const Screen blank(1);
     for (const auto& [name, screen] : screens)
     {
-        start = Now();
-        for (int i = 0; i < 50; i++) finder.Search(screen->Planes.data(), found);
-        printf("search in %s: %.2f ms, %zu letters\n", name, (Now() - start) / 50, found.size());
+        double whole = 0, again = 0;
+        for (int i = 0; i < 50; i++)
+        {
+            finder.Search(blank.Planes.data(), found);
+            start = Now();
+            finder.Search(screen->Planes.data(), found);
+            whole += Now() - start;
+            // A number on one line runs on.
+            for (int x = 100; x < 140; x++) screen->Dot(x, 100 + i % 8, 0x010101 * (i % 60));
+            start = Now();
+            finder.Search(screen->Planes.data(), found);
+            again += Now() - start;
+        }
+        printf("search in %s: %.2f ms, %zu letters, and %.2f ms after a small change\n", name, whole / 50, found.size(), again / 50);
     }
     start = Now();
     for (int i = 0; i < 200; i++) letters.Draw(0, i, 4);
@@ -680,6 +757,7 @@ int main(int argc, char** argv)
     part("soft", [&] { DrawSoftLetters(expected); });
     part("thread", [&] { DrawBesideThread(expected); });
     part("find", [&] { FindOnScreens(expected); });
+    part("again", [&] { FindAgain(expected); });
     part("measure", [&] { Measure(); });
     if (failures) printf("%d checks failed\n", failures);
     return failures != 0;
