@@ -2,7 +2,7 @@
 
 Usage: python -B tools/menu/library_test.py <adb serial of a simulator> [cards] [pad] [sorting] [many] [names] [tabs]
        [places] [once] [states] [packs] [profiles] [panels] [touch]
-Needs ANDROID_HOME, the debug app and one display of 1920x1080 (adb shell wm size 1920x1080). The eight scenes that
+Needs ANDROID_HOME, the debug app and one display of 1920x1080 (adb shell wm size 1920x1080). The nine scenes that
 tools/panel-test/build.py builds must be in Download/DS, and that must be the only folder of games in the app.
 It replaces the profiles, places, states and save files of the scenes, some settings and the panel pairing, so it refuses
 to run on a real device. A part takes one or two minutes.
@@ -28,8 +28,8 @@ from menu_test import (A, APP, B, DIGEST, DOWN, FOLDER, L1, L3, LEFT, PAIR, R1, 
 from resume_test import HOME, close, palette, place, running, shows, stop
 
 LIBRARY = f'{APP}/me.magnum.melonds.ui.romlist.RomListActivity'
-GAMES = ['Off Test', 'Panel Test', 'Prism Gallery', 'Prism Horizon', 'Prism Isle', 'Prism Ridge', 'Prism Road', 'Prism Studio']
-FILES = ['Off.nds', 'Twinleaf.nds', 'Gallery.nds', 'Horizon.nds', 'Isle.nds', 'Prism.nds', 'Road.nds', 'Studio.nds']
+GAMES = ['Off Test', 'Panel Test', 'Prism Gallery', 'Prism Horizon', 'Prism Isle', 'Prism Letters', 'Prism Ridge', 'Prism Road', 'Prism Studio']
+FILES = ['Off.nds', 'Twinleaf.nds', 'Gallery.nds', 'Horizon.nds', 'Isle.nds', 'Letters.nds', 'Prism.nds', 'Road.nds', 'Studio.nds']
 TABS = ['Game', 'States', 'Display', 'Graphics', 'Sound', 'Controls', 'Cheats', 'Packs', 'System']
 BACK, QUICK = 4, f'{SAVES}/Gallery.ml0'
 
@@ -219,7 +219,7 @@ def sorting():
 def many():
     """A held cross goes through a long library faster than the cards can follow."""
     rom, folder = (ROOT / 'tools/panel-test/Isle.nds').read_bytes(), f'{FOLDER}/library-test'
-    last = GAMES[-1]  # 60 copies come first, so this one is in the twelfth row, in the second of six columns
+    last = GAMES[7]  # 60 copies come first, so this one is in the twelfth row, in the second of six columns
 
     def hold(way, model):
         gamepad((3, 17, way), 1.8, (3, 17, 0), .6, model=model)
@@ -232,7 +232,7 @@ def many():
             adb('push', copies, folder)
         close()
         shell(f'am start -W -n {LIBRARY}')
-        found = until(lambda: len(games()) == 68, 20)
+        found = until(lambda: len(games()) == 60 + len(GAMES), 20)
         close()  # the choice would stay with the game that was the first one before
         shell(f'am start -W -n {LIBRARY}')
         until(lambda: Screen().has('Many 00001'))
