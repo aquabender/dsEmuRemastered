@@ -1194,7 +1194,7 @@ Open. The [list for the whole milestone](#thor-verification-14) covers it.
 
 ## Milestone 7, parts 2 to 4 · light
 
-App code [76d7065b](https://github.com/aquabender/dsEmuRemastered/commit/76d7065b), together with part 1. The owner approved this build for a release on 2026-12-29. Every number in this section comes from the PC and the simulator. Nothing of it has been tried on a Thor yet.
+App code [76d7065b](https://github.com/aquabender/dsEmuRemastered/commit/76d7065b), together with part 1. Both files in the [published pre-release](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m7-debug) were read back from the public links, and their hashes match. Every number in this section comes from the PC and the simulator. There is no report from a Thor yet.
 
 **Graphics** has three new rows, **Soft shadows**, **Rim light** and **Sun shadows**, see [the method](MILESTONE-7.md#light). These tests are new:
 
@@ -1261,7 +1261,7 @@ One thing showed up beside this. The native code of every build so far is compil
 
 ### Thor verification
 
-Open. This is what only the Thor can show, for all four parts together. The release notes have this list with the same numbers:
+Open. The build was published on 2026-12-29, and the release notes have this list with the same numbers. It covers all four parts together:
 
 1. Open **L3 → Graphics** in a game and try **Textures** with Smooth and Sharp. Then try **Soft shadows**, **Rim light** and **Sun shadows**, one after the other. Does every change show at once?
 2. Set Textures to Sharp and the other three to Strong, and play for ten minutes with your usual 3D resolution. Is it as smooth as before? **System → Speed display** shows the speed in a corner, and 60 is full speed. If it is slower, which of the four makes the difference, and does a lower 3D resolution help?

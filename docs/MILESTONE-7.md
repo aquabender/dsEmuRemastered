@@ -1,6 +1,6 @@
 # Milestone 7 · Sharper textures and light
 
-**Status: the owner gave the go-ahead on 2026-12-29. All four parts are built and tested in the simulator, and the owner approved the build for a release the same day. Nothing of it has been tried on a Thor yet.**
+**Status: the owner gave the go-ahead on 2026-12-29. All four parts are built, tested in the simulator and published as a [pre-release](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m7-debug). There is no report from a Thor yet.**
 
 ## What it adds
 
@@ -125,7 +125,7 @@ A sun stands over the scene, and things throw a shadow on the ground and on each
 3. **Textures in Graphics,** in a running game and in the library.
 4. **Tests** of pictures, speed and everything that worked before. Then the owner's two games in the simulator.
 5. **Soft shadows, rim light, sun shadows,** one after the other, each with the same steps.
-6. **One build with all four parts to the owner,** if they approve a release. Their Thor decides about speed.
+6. **One build with all four parts to the owner.** They approved it, and it is published. Their Thor decides about speed.
 
 ## Done when
 

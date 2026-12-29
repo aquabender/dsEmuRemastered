@@ -2,7 +2,7 @@
 
 ## 1. What changed and why
 
-The owner gave the go-ahead for [Milestone 7](docs/MILESTONE-7.md) on 2026-12-29: sharper textures, soft shadows in corners, rim light and sun shadows, each with its own switch in Graphics. All four are built and tested in the simulator. The owner approved the build for a release the same day: "Publish it and tell me what to test". **There is no report from the Thor on it yet.**
+The owner gave the go-ahead for [Milestone 7](docs/MILESTONE-7.md) on 2026-12-29: sharper textures, soft shadows in corners, rim light and sun shadows, each with its own switch in Graphics. All four are built and tested in the simulator. The owner approved the build for a release the same day: "Publish it and tell me what to test". It was published as [twinleaf-m7-debug](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m7-debug), the newest release. **There is no report from the Thor on it yet.**
 
 - **A filter draws coarse textures again with clean edges,** beside the game on up to three threads. **Graphics → Textures** has Original, Smooth and Sharp for each game. The images of an HD pack come first.
 - **Pictures on one texture stay apart.** The renderer compares all surfaces of a frame. Where one ends together with its picture, nothing of the next picture shows. A surface that takes its color from one single spot keeps exactly this color.
@@ -24,7 +24,7 @@ Changed since the release before it (twinleaf-m6-part-4-update-2-debug, app code
 
 ## 3. Build status
 
-Passing. The whole milestone is built for all processor types from 76d7065b, SHA-256 `292b41a55f0cc951c01f87597c0142778063c00e268fe92fc0965e8ece82c2b7`. The local package is `../Milestone-7/`.
+Passing. The whole milestone is built for all processor types from 76d7065b, SHA-256 `292b41a55f0cc951c01f87597c0142778063c00e268fe92fc0965e8ece82c2b7`. The local package is `../Milestone-7/`. The files of the release were read back from the public links, and their hashes match.
 
 Passing with this code, and on exactly this file where a test needs the app: 80 JVM tests, 21 instrumentation tests, 24679 checks of `tools/light/test_light.py`, 103 of `tools/light/picture_test.py`, 2649 of `tools/textures/test_textures.py`, 41 of `tools/textures/scene_test.py` and all 52 shaders of `tools/check_shaders.py`. 15 views of the older scenes with everything off are identical to the release before it, pixel by pixel, except for a dot in the panel test that always moves. The numbers of the older tests are in the newest section of `docs/TESTS.md`.
 
@@ -119,7 +119,7 @@ The Python lines need the simulator, except for `check_shaders.py`. The last eig
 
 ### Publishing a release
 
-Only when the owner asks. `gh` is not installed on this PC, so every release since part 3 of Milestone 3 was published with a git push and a [one-off GitHub Actions job](https://github.com/aquabender/dsEmuRemastered/actions/runs/52435382135):
+Only when the owner asks. `gh` is not installed on this PC, so every release since part 3 of Milestone 3 was published with a git push and a [one-off GitHub Actions job](https://github.com/aquabender/dsEmuRemastered/actions/runs/52538994984):
 
 1. Make a new Git repository outside this one with `core.autocrlf` set to false. Add the release files, SHA256.txt, notes.md and a workflow with `permissions: contents: write`.
 2. Let the workflow run on pushes to a temporary branch such as `publish/m6-part-2`. It runs `sha256sum --check --strict SHA256.txt`, then `gh release create <tag> --repo "$GITHUB_REPOSITORY" --target <commit> --prerelease --title <title> --notes-file notes.md <files>` with `GH_TOKEN: ${{ github.token }}`.
