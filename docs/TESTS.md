@@ -1065,7 +1065,7 @@ These checks are new:
 
 ## Milestone 6, part 4, update 2 · the wait behind the crash
 
-App code [5d0aad85](https://github.com/aquabender/dsEmuRemastered/commit/5d0aad85). APK SHA-256 `f4c6b73d6f2cfe1865130bb812b5e9f92c1533663305938acd05382ced74e6f7`, same signer as before. The owner approved this build for a release on 2026-12-29. Everything in this section comes from the simulator. There is no report from a Thor yet.
+App code [5d0aad85](https://github.com/aquabender/dsEmuRemastered/commit/5d0aad85). APK SHA-256 `f4c6b73d6f2cfe1865130bb812b5e9f92c1533663305938acd05382ced74e6f7`, same signer as before. Both files in the [published pre-release](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m6-part-4-update-2-debug) were read back from the public links, and their hashes match. Everything in this section comes from the simulator. There is no report from a Thor yet.
 
 The text from the owner's Thor showed [the cause of the crash](#the-cause) in part 4: the thread that draws was waiting without an end for the next picture of the paused game. Since update 1 a switch between the panels waits for that thread for two seconds at most, so the app no longer hangs. But the wait itself was still possible. The owner was told what it can still do and answered "Fix it".
 
@@ -1117,7 +1117,7 @@ Nobody knows how often the Android of a Thor names such a limit. So a private bu
 
 ### Thor verification
 
-Open. The release notes have this list with the same numbers:
+Open. The build was published on 2026-12-29, and the release notes have this list with the same numbers:
 
 1. Play a game for a few minutes. Is the picture as smooth as before, on both panels?
 2. Open the menu with **L3** and change something in **Graphics** by touch, for example a filter. Does every change show behind the menu at once?

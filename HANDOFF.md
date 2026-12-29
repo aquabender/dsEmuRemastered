@@ -8,7 +8,7 @@ On 2026-12-29 the owner confirmed on their Thor that update 1 fixes the crash fr
 - **The emulator is only freed when nobody draws its picture.** Before, **Stop** could free it while that thread was still waiting inside it, and then the app crashed. A lock rules that out, and a second one gives Stop its turn after one picture.
 - **The test `endless` covers all of it.** It has six checks now, and update 1 fails four of them.
 
-[Milestone 6](docs/MILESTONE-6.md#back-to-both-panels) says how it works, and the [test report](docs/TESTS.md#milestone-6-part-4-update-2--the-wait-behind-the-crash) has the results. The owner approved this build for a release on 2026-12-29: "publish it once the tests pass". They have passed. **There is no report from the Thor on it yet.**
+[Milestone 6](docs/MILESTONE-6.md#back-to-both-panels) says how it works, and the [test report](docs/TESTS.md#milestone-6-part-4-update-2--the-wait-behind-the-crash) has the results. The owner approved this build for a release on 2026-12-29: "publish it once the tests pass". They have passed, and it was published the same day as [twinleaf-m6-part-4-update-2-debug](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m6-part-4-update-2-debug), the newest release. **There is no report from the Thor on it yet.**
 
 ## 2. Files
 
@@ -21,7 +21,7 @@ The app code is at 5d0aad85 on `thor-dual-screen`. Later commits only change doc
 
 ## 3. Build status
 
-Passing for arm64-v8a, armeabi-v7a and x86_64. APK SHA-256 `f4c6b73d6f2cfe1865130bb812b5e9f92c1533663305938acd05382ced74e6f7`, same signer as before, versionCode 40, built from 5d0aad85. The local package is `../Milestone-6-part-4-update-2/`.
+Passing for arm64-v8a, armeabi-v7a and x86_64. APK SHA-256 `f4c6b73d6f2cfe1865130bb812b5e9f92c1533663305938acd05382ced74e6f7`, same signer as before, versionCode 40, built from 5d0aad85. The local package is `../Milestone-6-part-4-update-2/`. The files of the release were read back from the public links, and their hashes match.
 
 Everything passes on this build: 79 JVM tests, 21 instrumentation tests, 137 checks of `one_panel_test.py`, 92 of `library_test.py`, 53 of `menu_test.py`, 19 of `scene_test.py` and 70 of `resume_test.py`, the last ones both with the states in the app's own folder and beside the games. 15 views of the test scenes are identical to update 1 with one and with two panels, pixel by pixel, except for a dot that moves.
 
@@ -108,7 +108,7 @@ The Python lines need the simulator. The last six also need the installed app an
 
 ### Publishing a release
 
-Only when the owner asks. `gh` is not installed on this PC, so every release since part 3 of Milestone 3 was published with a git push and a [one-off GitHub Actions job](https://github.com/aquabender/dsEmuRemastered/actions/runs/52415556570):
+Only when the owner asks. `gh` is not installed on this PC, so every release since part 3 of Milestone 3 was published with a git push and a [one-off GitHub Actions job](https://github.com/aquabender/dsEmuRemastered/actions/runs/52435382135):
 
 1. Make a new Git repository outside this one with `core.autocrlf` set to false. Add the release files, SHA256.txt, notes.md and a workflow with `permissions: contents: write`.
 2. Let the workflow run on pushes to a temporary branch such as `publish/m6-part-2`. It runs `sha256sum --check --strict SHA256.txt`, then `gh release create <tag> --repo "$GITHUB_REPOSITORY" --target <commit> --prerelease --title <title> --notes-file notes.md <files>` with `GH_TOKEN: ${{ github.token }}`.
