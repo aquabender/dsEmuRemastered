@@ -4,7 +4,7 @@ An Android 13 handheld fork of [melonDS Android 2.0.1](UPSTREAM.md). It keeps th
 
 ## Milestone 7 · sharper textures and light
 
-Install the APK from the [newest pre-release](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m7-debug) over the previous build. It has everything from the milestones below too. This milestone is new, and nobody has tried it on a Thor yet. The [plan](docs/MILESTONE-7.md) says how each part works.
+Install the APK from the [newest pre-release](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m7-debug) over the previous build. It has everything from the milestones below too. The owner of this project has confirmed this milestone on a Thor. The [plan](docs/MILESTONE-7.md) says how each part works.
 
 ### Sharper textures
 
@@ -31,7 +31,7 @@ Each one is Off at first, and Soft and Strong show at once behind the menu. Ever
 
 The sun may not fit every game. The app cannot know where a game has its own sun, so it also shines at night and in houses. If that looks wrong, switch only Sun shadows off.
 
-Sharper textures and light need OpenGL ES 3.1. How much speed they cost on a Thor is not known yet. If a game gets slower, use fewer of them or a lower 3D resolution.
+Sharper textures and light need OpenGL ES 3.1. On the owner's Thor, games stayed as smooth as before with all of it switched on. If a game gets slower, use fewer of them or a lower 3D resolution.
 
 ## Milestone 6 · one menu with tabs
 

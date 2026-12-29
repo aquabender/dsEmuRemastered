@@ -2,7 +2,7 @@
 
 ## 1. What changed and why
 
-The owner gave the go-ahead for [Milestone 7](docs/MILESTONE-7.md) on 2026-12-29: sharper textures, soft shadows in corners, rim light and sun shadows, each with its own switch in Graphics. All four are built and tested in the simulator. The owner approved the build for a release the same day: "Publish it and tell me what to test". It was published as [twinleaf-m7-debug](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m7-debug), the newest release. **There is no report from the Thor on it yet.**
+The owner gave the go-ahead for [Milestone 7](docs/MILESTONE-7.md) on 2026-12-29: sharper textures, soft shadows in corners, rim light and sun shadows, each with its own switch in Graphics. All four are built and tested in the simulator. The owner approved the build for a release the same day: "Publish it and tell me what to test". It was published as [twinleaf-m7-debug](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m7-debug), the newest release. **The owner confirmed it on their Thor:** "They all passed", about a [list of six checks](docs/TESTS.md#thor-verification-14).
 
 - **A filter draws coarse textures again with clean edges,** beside the game on up to three threads. **Graphics → Textures** has Original, Smooth and Sharp for each game. The images of an HD pack come first.
 - **Pictures on one texture stay apart.** The renderer compares all surfaces of a frame. Where one ends together with its picture, nothing of the next picture shows. A surface that takes its color from one single spot keeps exactly this color.
@@ -30,7 +30,7 @@ Passing with this code, and on exactly this file where a test needs the app: 80 
 
 ## 4. Known bugs and open points
 
-- **The speed of sharper textures and of the light on the Thor is not known.** The simulator draws with the graphics chip of the PC.
+- **Nobody has measured what sharper textures and light cost on the Thor.** The owner reports that games stay as smooth as before with everything on, for ten minutes at their usual 3D resolution. They did not say which games or which resolution. Heat and battery are open.
 - **The native code is built without optimization** in every debug build (no `-O` option, except for the files with their own). A test build with `-DCMAKE_BUILD_TYPE=RelWithDebInfo` needed 24 to 38 percent less processor time in the simulator.
 - **Sun shadows cannot fit every game.** The sun also shines at night, in caves and in houses. What a game does not send throws no shadow, and the round shadows that games draw themselves stay. See the [list](docs/MILESTONE-7.md#sun-shadows).
 - With 3D on both screens, every second picture of a screen comes from the memory of the DS, in the small size of the DS. That was always so. The light is in both kinds of picture.
@@ -62,8 +62,8 @@ Passing with this code, and on exactly this file where a test needs the app: 80 
 
 ## 5. Exact next step
 
-1. **Wait for the owner's report on Milestone 7.** They have a [list of six checks](docs/TESTS.md#thor-verification-14). Only their Thor can tell what sharper textures and light cost there. Any new build needs its own yes before it is published.
-2. **Then offer the optimized native code** as a build of its own, if the owner has not decided yet: `arguments("-DCMAKE_BUILD_TYPE=RelWithDebInfo")` in the `cmake` block of `app/build.gradle.kts`. It changes how the whole emulator is compiled, so every test has to run again.
+1. **Ask the owner what comes next,** if they have not answered yet. Milestone 7 is complete and confirmed on the Thor, and nothing after it has a go-ahead. By the [table](docs/MILESTONE-6.md#what-the-video-shows) of what their video shows, Milestone 8 is next: a tab that shows and exports the textures of a game, and a tool that redraws letters. After a yes, write down the plan first, as `docs/MILESTONE-7.md` does it, and begin with a test scene of this project's own. Ask before every release. A yes counts for one build only.
+2. **The optimized native code** can be a build of its own before that, if the owner wants it: `arguments("-DCMAKE_BUILD_TYPE=RelWithDebInfo")` in the `cmake` block of `app/build.gradle.kts`. It changes how the whole emulator is compiled, so every test has to run again.
 3. If the owner reports from the Thor, act on that first. For the library, start with `ui/romlist/LibraryPanels.kt` (panels, pad, which game is chosen) and `LibraryMenu.kt` (content of the tabs). For the menu in a game, start with `ui/menu/TabbedMenu.kt` and `EmulatorMenu.kt`. For the screens on one panel, start with `impl/layout/OnePanel.kt` and `EmulatorActivity.arrange`. For a panel that stays black, a picture that stands still or a crash while the panels change, start with `EmulatorSurfaceView.kt` and `FrameRenderCoordinator.kt`. For the sides, start with `SideLines.cpp`. For things that the game leaves out, start with `wide3d.txt` and `Widescreen.kt`. For wrong shadows, start with `SunView.cpp` (where the sun stands, what throws a shadow) and `SceneLight.cpp` (what the picture gets). For going on after a game was left, start with `EmulatorViewModel.kt` and `FileSystemSaveStatesRepository.kt`.
 
 For reports on the sides of a game:

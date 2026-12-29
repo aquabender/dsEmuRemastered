@@ -1,15 +1,15 @@
 # Milestone 7 · Sharper textures and light
 
-**Status: the owner gave the go-ahead on 2026-12-29. All four parts are built, tested in the simulator and published as a [pre-release](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m7-debug). There is no report from a Thor yet.**
+**Status: the owner gave the go-ahead on 2026-12-29. All four parts are built, tested in the simulator and published as a [pre-release](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m7-debug). The owner confirmed them on their Thor.**
 
 ## What it adds
 
 | Part | What you see | State |
 | --- | --- | --- |
-| 1. Sharper textures | Coarse pictures on 3D surfaces get clean edges and curves, without an HD pack | Done in the simulator, open on the Thor |
-| 2. Soft shadows in corners | Places where surfaces meet get a little darker, also known as ambient occlusion | Done in the simulator, open on the Thor |
-| 3. Rim light | A thin light along the edges of figures and objects | Done in the simulator, open on the Thor |
-| 4. Sun shadows | Things throw a shadow on the ground. It may not look right in every game | Done in the simulator, open on the Thor |
+| 1. Sharper textures | Coarse pictures on 3D surfaces get clean edges and curves, without an HD pack | Done, confirmed on the Thor |
+| 2. Soft shadows in corners | Places where surfaces meet get a little darker, also known as ambient occlusion | Done, confirmed on the Thor |
+| 3. Rim light | A thin light along the edges of figures and objects | Done, confirmed on the Thor |
+| 4. Sun shadows | Things throw a shadow on the ground. It may not look right in every game | Done, confirmed on the Thor |
 
 Each part has its own switch in the Graphics tab.
 
@@ -21,7 +21,7 @@ Each part has its own switch in the Graphics tab.
 - The images of an HD pack always come first.
 - The method and the code are our own. The game file, the memory of the game, save files and states do not change.
 - The new pictures are made on the device while you play. They are not saved and not sent anywhere.
-- How much speed it costs on the Thor is not known until the owner has tried it there. The numbers of the simulator say nothing about that.
+- The numbers of the simulator say nothing about the speed on the Thor. Only what the owner reports from there counts.
 
 ## Sharper textures
 
@@ -125,7 +125,7 @@ A sun stands over the scene, and things throw a shadow on the ground and on each
 3. **Textures in Graphics,** in a running game and in the library.
 4. **Tests** of pictures, speed and everything that worked before. Then the owner's two games in the simulator.
 5. **Soft shadows, rim light, sun shadows,** one after the other, each with the same steps.
-6. **One build with all four parts to the owner.** They approved it, and it is published. Their Thor decides about speed.
+6. **One build with all four parts to the owner.** They approved it, and it is published. Their Thor decided about speed, and it passed.
 
 ## Done when
 
@@ -142,4 +142,4 @@ A sun stands over the scene, and things throw a shadow on the ground and on each
 | A change shows at once in a paused game, and it is still there after a restart | Done in the simulator |
 | The game keeps its speed in the simulator, also while new textures arrive | Done in the simulator: 60 pictures a second with every choice and with everything at once |
 | Both games of the owner run with it in the simulator without a fault in the picture | Done, in 12 saved places |
-| The owner tries it on the Thor | Open |
+| The owner tries it on the Thor | [Passed](TESTS.md#thor-verification-14), all six checks |

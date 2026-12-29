@@ -15,8 +15,8 @@
 | One or both screens, stacked or side by side, gap, rotation, large top screen on a stick click | Done for one panel. On both panels of the Thor, R3 swaps the pictures. Other devices use the layout editor | This milestone |
 | Left stick as stylus, right stick aims, a trigger presses | Yes, in the Controls tab | This milestone |
 | 16:9 | Yes, by patches and with Wide 3D, in the Display tab | This milestone |
-| Sharper textures with filters that follow edges | Only HD packs | [Milestone 7](MILESTONE-7.md) |
-| Ambient occlusion, rim light, sun shadows | No | [Milestone 7](MILESTONE-7.md), shadows last |
+| Sharper textures with filters that follow edges | Done, in the Graphics tab | [Milestone 7](MILESTONE-7.md) |
+| Ambient occlusion, rim light, sun shadows | Done, in the Graphics tab | [Milestone 7](MILESTONE-7.md) |
 | Assets: look at the textures of a game | No | Milestone 8, with export for HD packs |
 | Wider or stronger perspective | Only wider to the sides | Milestone 9 |
 | Smoother models | No | Milestone 9 |
@@ -29,7 +29,7 @@ The order can change if the owner wants something sooner.
 
 ## Rules
 
-- Everything is our own code and our own drawings. The name, logo, font, pictures and game art of the video are not used. Its source code is not public, so nothing comes from there.
+- Everything is our own code and our own drawings. The name, logo, font, pictures, game art and code of the emulator in the video are not used.
 - A tab, switch or slider appears only when its function works. There are no empty tabs for later.
 - Everything in the menu works with touch and with the pad.
 - On two panels the menu is on the lower one, and the game stays visible on the upper one. On one panel both share it.
