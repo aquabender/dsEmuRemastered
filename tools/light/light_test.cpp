@@ -10,6 +10,7 @@
 #include <random>
 #include <vector>
 
+#include "EachLcd.h"
 #include "GPU3D.h"
 #include "SunView.h"
 #include "ViewDepth.h"
@@ -1162,6 +1163,45 @@ void turning()
         view.Forget();
         draw(view, camera, 0, false);
         CHECK(std::abs(view.Sun[0] + high * .8f) < .003f);
+    }
+    {
+        // Two cameras by turns, one for each LCD. One of them turns, and passes the way that the other one looks.
+        Twinleaf::EachLcd<Sunny> views;
+        Camera first {.6f, 6}, second {.9f, 4, 1};
+        std::array<float, 3> starts[2] {};
+        float worst = 0, most = 0, least = 1e9f;
+        for (int i = 0; i < 400; i++)
+        {
+            first.Turn = i * .01f;
+            // Now and then a frame comes late, and the LCD keeps its picture for longer.
+            for (int again = 0; again < (i % 50 == 7 ? 3 : 1); again++)
+            {
+                Sunny& view = views.Next(0);
+                draw(view, first, i * .1f);
+                if (!i) starts[0] = world(view, first);
+                worst = std::max(worst, apart(world(view, first), starts[0]));
+            }
+            Sunny& view = views.Next(1);
+            draw(view, second, 0);
+            CHECK(&view == &views.Now());
+            if (!i) starts[1] = world(view, second);
+            worst = std::max(worst, apart(world(view, second), starts[1]));
+            most = std::max(most, view.End);
+            least = std::min(least, view.End);
+        }
+        CHECK(worst < .002f);
+        CHECK(most == least);
+        // Then there is only one picture. If it moves to the other LCD, the sun stays where it is in the world.
+        for (int i = 0; i < 40; i++)
+        {
+            first.Turn += .01f;
+            Sunny& view = views.Next(i / 10 % 2);
+            draw(view, first, 0);
+            if (!i) starts[0] = world(view, first);
+            CHECK(apart(world(view, first), starts[0]) < .002f);
+        }
+        views.Forget();
+        CHECK(views.Now().End == 0 && views.Next(1).End == 0 && views.Next(0).End == 0);
     }
     {
         // Nothing moves but the figure, which also reaches the border of what the sun sees.

@@ -8,6 +8,7 @@
 #include <string>
 #include <vector>
 
+#include "EachLcd.h"
 #include "PlatformOGL.h"
 #include "SunView.h"
 
@@ -32,8 +33,9 @@ public:
     ~SceneLight();
 
     /// Whether the frame with these polygons gets light. Without perspective there is no space for it.
-    /// The size of its picture is in pixels of the DS. For the rest, see SunView.
-    bool BeginFrame(const melonDS::Polygon* const* polygons, int count, const melonDS::Polygon* memory, int width, int height);
+    /// The size of its picture is in pixels of the DS, and the LCD that shows it has the number 0 or 1. For the rest, see
+    /// SunView.
+    bool BeginFrame(const melonDS::Polygon* const* polygons, int count, const melonDS::Polygon* memory, int width, int height, int lcd);
 
     /// If the frame has a sun, this draws what throws shadows as the sun sees it. It needs the fragment shader of the core
     /// for opaque pixels, with its textures. The caller sets its framebuffer, viewport, program and vertex array again
@@ -65,9 +67,9 @@ private:
     ViewDepth Depth;
     /// Half of the view at a distance of 1, to the side and down.
     float View[2] {};
-    ViewSamples Samples;
+    EachLcd<ViewSamples> Samples;
 
-    SunView FromSun;
+    EachLcd<SunView> Suns;
     GLuint SunProgram = 0, SunMap = 0, SunFramebuffer = 0;
     /// The surfaces that throw shadows, and the order of their corners.
     std::vector<SunView::Corner> Surfaces;

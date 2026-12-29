@@ -145,7 +145,7 @@ The upper LCD is a room with small, coarse pictures, like the textures of many D
 | Glass, lamp and its glow | Transparency, and colors that change |
 | The label "Flat 1:1" | Drawn with the 3D hardware, but flat and in its own size, like the numbers of a score. It must keep its pixels. The large one below is the same picture enlarged |
 
-The walls, the ball and the column have no texture. They are for shadows in corners and for light along edges.
+The walls, the ball and the column have no texture. They are for shadows in corners and for light along edges. The last view, DARK, looks at a floor that ends in the dark, as in a few games. No line of light may show where it ends.
 
 | Input | Effect |
 | --- | --- |

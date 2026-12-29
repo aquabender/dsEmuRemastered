@@ -93,7 +93,7 @@ A thin line of light along the edges sets figures and objects off from what is b
 
 A sun stands over the scene, and things throw a shadow on the ground and on each other. Strong is about one and a half times as dark as Soft.
 
-**Where the sun is.** Hardly any game says where its sun is. So it always stands behind the left shoulder of the player at first, about halfway up. When the camera turns, it stays where it is in the world. A new scene starts with the sun behind the left shoulder again.
+**Where the sun is.** Hardly any game says where its sun is. So it always stands behind the left shoulder of the player at first, about halfway up. When the camera turns, it stays where it is in the world. A new scene starts with the sun behind the left shoulder again. Some games draw a 3D world for both screens by turns. Then each screen has its own sun.
 
 **Which way is up.** No game says that either, so the app finds it out from what the game sends for every frame:
 

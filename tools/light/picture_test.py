@@ -17,6 +17,7 @@ from scene_test import APP, BACK, DOWN, FOLDER, LEFT, MENU, NEXT_TAB, RIGHT, UP,
 
 OFF, SOFT, STRONG = 0, 1, 2
 GLASS = scene.VIEWS.index('GLASS')
+BOTH = 109  # Select in the island scene
 
 
 def drop(old, new, x, y, w, h):
@@ -157,7 +158,7 @@ def places():
 
 
 def others():
-    """The light together with a wide picture and with the images of an HD pack."""
+    """The light together with a wide picture, with 3D on both LCDs and with the images of an HD pack."""
     side = 43  # so many more pixels of the DS on both sides are 16:9
 
     def look(values):
@@ -172,6 +173,20 @@ def others():
     for x, name in ((0, 'left'), (side + 256, 'right')):
         dark = (part(both, x, 0, side, 192).sum(2) < part(wide, x, 0, side, 192).sum(2) * .6).mean()
         check(f'its {name} side has shadows too', .01 < dark < .3, dark)
+
+    # Each LCD gets a new picture every other frame. In between, it shows the last one again as the DS has kept it.
+    for large, lcd in ((1, 'lower'), (0, 'upper')):
+        start('Isle', {'large': large, **everything})
+        press(BOTH)
+        time.sleep(1.5)
+        kinds = []
+        for _ in range(16):
+            shot = capture()
+            if not any(np.abs(shot - kind).max() <= 2 for kind in kinds):
+                kinds.append(shot)
+        check(f'with 3D on both LCDs, the light on the {lcd} one stands still', len(kinds) == 2, len(kinds))
+        coarse = [kind.reshape(48, 20, 64, 20, 3).mean((1, 3)) for kind in kinds]
+        check('and what the DS keeps has the same light', np.abs(coarse[0] - coarse[-1]).mean() < 3.5, np.abs(coarse[0] - coarse[-1]).mean())
 
     folder, name = scene.install_pack()
     pictures = {}

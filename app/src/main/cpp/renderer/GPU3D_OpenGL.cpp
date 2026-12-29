@@ -1432,7 +1432,7 @@ void GLRenderer::RenderFrame(GPU& gpu)
         u32 flags = 0;
         if (gpu.GPU3D.RenderPolygonRAM[0]->WBuffer) flags |= RenderFlag_WBuffer;
 
-        Packs->DrawLight = Packs->Light.BeginFrame(&gpu.GPU3D.RenderPolygonRAM[0], int(gpu.GPU3D.RenderNumPolygons), gpu.GPU3D.PolygonRAM, ScreenW / ScaleFactor, 192);
+        Packs->DrawLight = Packs->Light.BeginFrame(&gpu.GPU3D.RenderPolygonRAM[0], int(gpu.GPU3D.RenderNumPolygons), gpu.GPU3D.PolygonRAM, ScreenW / ScaleFactor, 192, gpu.NDS.PowerControl9 >> 15 & 1);
 
         int npolys = 0;
         int firsttrans = -1;

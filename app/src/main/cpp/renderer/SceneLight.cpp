@@ -322,13 +322,13 @@ SceneLight::~SceneLight()
     glDeleteTextures(1, &Color);
 }
 
-bool SceneLight::BeginFrame(const melonDS::Polygon* const* polygons, int count, const melonDS::Polygon* memory, int width, int height)
+bool SceneLight::BeginFrame(const melonDS::Polygon* const* polygons, int count, const melonDS::Polygon* memory, int width, int height, int lcd)
 {
     Dark = Shadows;
     Bright = Rim;
     Shine = Sun;
     SunView::Watch(Shine > 0);
-    if (Shine <= 0) FromSun.Forget();
+    if (Shine <= 0) Suns.Forget();
     else if (!SunView::Knows()) Shine = 0;
     if (Dark <= 0 && Bright <= 0 && Shine <= 0) return false;
     const auto found = ViewDepth::Find(polygons, count);
@@ -336,9 +336,14 @@ bool SceneLight::BeginFrame(const melonDS::Polygon* const* polygons, int count, 
     Depth = *found;
     View[0] = Lens * width / height;
     View[1] = Lens;
-    if (Shine > 0 && !FromSun.Find(polygons, count, memory, Samples, width, height)) Shine = 0;
-    if (Shine > 0) std::copy_n(FromSun.Lens, 2, View);
-    else Samples.Find(polygons, count, View, width, height);
+    ViewSamples& samples = Samples.Next(lcd);
+    if (Shine > 0)
+    {
+        SunView& sun = Suns.Next(lcd);
+        if (sun.Find(polygons, count, memory, samples, width, height)) std::copy_n(sun.Lens, 2, View);
+        else Shine = 0;
+    }
+    if (Shine <= 0) samples.Find(polygons, count, View, width, height);
     return true;
 }
 
@@ -407,9 +412,9 @@ void SceneLight::Use(GLuint program) const
     glUseProgram(program);
     glUniform4i(glGetUniformLocation(program, "uSize"), Width, Height, Step, 0);
     glUniform3f(glGetUniformLocation(program, "uDepth"), Depth.Start, Depth.Slope, Depth.Straight ? 1.f : 0.f);
-    glUniform1f(glGetUniformLocation(program, "uEnd"), Samples.End);
+    glUniform1f(glGetUniformLocation(program, "uEnd"), Samples.Now().End);
     glUniform2fv(glGetUniformLocation(program, "uLens"), 1, View);
-    if (Shine > 0) glUniform4fv(glGetUniformLocation(program, "uSun"), 3, FromSun.Lines[0]);
+    if (Shine > 0) glUniform4fv(glGetUniformLocation(program, "uSun"), 3, Suns.Now().Lines[0]);
 }
 
 void SceneLight::PrepareSun(const std::string& fragment)
@@ -471,7 +476,7 @@ bool SceneLight::DrawSun(const std::string& fragment)
         Shine = 0;
         return false;
     }
-    const int count = FromSun.Throw(Depth, Surfaces.data());
+    const int count = Suns.Now().Throw(Depth, Surfaces.data());
     glBindVertexArray(SurfaceArray);
     glBindBuffer(GL_ARRAY_BUFFER, SurfaceBuffers[0]);
     glBufferData(GL_ARRAY_BUFFER, count * 4 * sizeof(SunView::Corner), Surfaces.data(), GL_STREAM_DRAW);
@@ -525,7 +530,7 @@ void SceneLight::Draw(GLuint framebuffer, GLuint depth, GLuint corners, int widt
     Use(Program[Apply]);
     const float rim = RimWidth * height / 192;
     glUniform4f(glGetUniformLocation(Program[Apply], "uRim"), RimWay[0] * rim, RimWay[1] * rim, Bright > 1 ? 0.7f : Bright > 0 ? 0.35f : 0.f, Dark > 0 || Shine > 0 ? 1.f : 0.f);
-    glUniform2f(glGetUniformLocation(Program[Apply], "uShine"), (Shine > 1 ? 0.55f : Shine > 0 ? 0.35f : 0.f) * FromSun.Strength, 1.5f / SunSize);
+    glUniform2f(glGetUniformLocation(Program[Apply], "uShine"), (Shine > 1 ? 0.55f : Shine > 0 ? 0.35f : 0.f) * Suns.Now().Strength, 1.5f / SunSize);
     if (SunMap)
     {
         glActiveTexture(GL_TEXTURE0 + SunUnit);
@@ -554,7 +559,8 @@ void SceneLight::DrawShadows()
     Gl::FullColorMask();
     glBindTexture(GL_TEXTURE_2D, 0);
     Use(Program[Shade]);
-    glUniform4f(glGetUniformLocation(Program[Shade], "uToSun"), FromSun.Sun[0], FromSun.Sun[1], FromSun.Sun[2], Shine > 0 ? 1.f : 0.f);
+    const float (&sun)[3] = Suns.Now().Sun;
+    glUniform4f(glGetUniformLocation(Program[Shade], "uToSun"), sun[0], sun[1], sun[2], Shine > 0 ? 1.f : 0.f);
     glUniform2f(glGetUniformLocation(Program[Shade], "uCorners"), Reach * Height / 192, Dark > 1 ? 0.85f : Dark > 0 ? 0.55f : 0.f);
     glDrawArrays(GL_TRIANGLES, 0, Corners);
 
