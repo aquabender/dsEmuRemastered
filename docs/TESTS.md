@@ -1273,7 +1273,7 @@ One thing showed up beside this. The native code of every build so far is compil
 
 ## Milestone 7, update 1 · a faster emulator
 
-App code [17b1ae81](https://github.com/aquabender/dsEmuRemastered/commit/17b1ae81). Not released yet. The numbers in this section come from the PC and the simulator, except for [four tests on the Thor](#on-the-processor-of-the-thor). [What it is about](MILESTONE-7.md#update-1--a-faster-emulator).
+App code [17b1ae81](https://github.com/aquabender/dsEmuRemastered/commit/17b1ae81). It is [published](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m7-update-1-debug). Both files were read back from the public links, and their hashes match. The numbers in this section come from the PC and the simulator, except for [four tests on the Thor](#on-the-processor-of-the-thor). [What it is about](MILESTONE-7.md#update-1--a-faster-emulator).
 
 ### Does the faster code still do the same?
 
@@ -1350,7 +1350,7 @@ In its first run, the texture test had 7 failures. It painted slanted borders wi
 
 ### Thor verification
 
-Open. The first two are for the installed Milestone 7, **before** the update:
+Open. The build was published on 2026-12-29, and the release notes have this list with the same numbers. The first two are for the installed Milestone 7, **before** the update:
 
 1. In the build that you have now, open **L3 → Controls → Buttons**, then **Key mapping**. Choose **Fast Forward (Toggle)** and press a button that your game does not use, for example L2. In **L3 → System**, set **Fast forward** to **Max** and **Speed display** to a corner.
 2. Go to a place in a game and save a state there. Press L2 and watch the number in the corner for ten seconds. It jumps, so note the usual one. Press L2 again to play on normally.

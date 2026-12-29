@@ -146,7 +146,7 @@ A sun stands over the scene, and things throw a shadow on the ground and on each
 
 ## Update 1 · a faster emulator
 
-The owner chose this on 2026-12-29, after Milestone 7 had passed on their Thor. The emulator inside the app is written in C++. Android's tools compile that part of a debug app without any optimization, and every build so far was made that way. Now it is compiled as for a finished app.
+The owner chose this on 2026-12-29, after Milestone 7 had passed on their Thor. The emulator inside the app is written in C++. Android's tools compile that part of a debug app without any optimization, and every build so far was made that way. Now it is compiled as for a finished app. The update is published as a [pre-release](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m7-update-1-debug), and there is no report from the Thor yet.
 
 A game then needs less work of the processor for the same picture. Nothing else is meant to change: same pictures, same settings, same states and profiles.
 

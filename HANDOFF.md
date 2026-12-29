@@ -2,7 +2,7 @@
 
 ## 1. What changed and why
 
-[Milestone 7](docs/MILESTONE-7.md) is published as [twinleaf-m7-debug](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m7-debug), the newest release, and the owner confirmed it on their Thor on 2026-12-29. After that they chose a faster build. **This update is built and tested in the simulator, and the owner asked for its release.**
+[Milestone 7](docs/MILESTONE-7.md) is published as [twinleaf-m7-debug](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m7-debug), and the owner confirmed it on their Thor on 2026-12-29. After that they chose a faster build. **This update is published as [twinleaf-m7-update-1-debug](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m7-update-1-debug), the newest release. There is no report from the Thor on it yet.**
 
 - **The emulator inside the app is compiled like a finished app** (`RelWithDebInfo`). Every build before had it without any optimization, because Android's tools do that for debug apps. Menus and library stay a debug build, so the tests can still look into the app.
 - **Graphics → Speed has a second line:** processor time per picture, power and temperature of the battery, from the last minute of normal play.
@@ -23,7 +23,7 @@ Changed since the release before it (twinleaf-m7-debug, app code 76d7065b), in 9
 
 ## 3. Build status
 
-Passing. It is built for all processor types from 17b1ae81, SHA-256 `d6773d220e0aadd6717892c61002d63f174356cdc4f78b25bff2a27035a5a05d`. The local package is `../Milestone-7-update-1/`.
+Passing. It is built for all processor types from 17b1ae81, SHA-256 `d6773d220e0aadd6717892c61002d63f174356cdc4f78b25bff2a27035a5a05d`. The local package is `../Milestone-7-update-1/`. Both files were read back from the public links, and their hashes match.
 
 All 86 JVM tests, all 21 instrumentation tests and every older test in the simulator passed, on exactly this file. One check of tools/menu/one_panel_test.py had a fault of its own and is corrected. The pictures are the same as in the released Milestone 7.
 
@@ -62,10 +62,9 @@ All 86 JVM tests, all 21 instrumentation tests and every older test in the simul
 
 ## 5. Exact next step
 
-1. **Publish update 1,** if `twinleaf-m7-update-1-debug` does not exist yet. The owner said "publish it once the tests pass", and they passed. Publish exactly the files in `../Milestone-7-update-1/`, see [Publishing a release](#publishing-a-release), and give them the [list of checks](docs/TESTS.md#thor-verification-15). A yes counts for one build only.
-2. **Test on the owner's Thor.** It is connected with USB debugging, and they agreed to all of this: a separate test app beside their own, this project's scenes and copies of their two games in it (deleted after each session), only when they say that the Thor is free, speed and heat first, and published builds installed in their own app over the cable.
-3. **Ask what comes next.** Nothing after that has a go-ahead. By the [table](docs/MILESTONE-6.md#what-the-video-shows) of what their video shows, Milestone 8 is next: a tab that shows and exports the textures of a game, and a tool that redraws letters. After a yes, look at the code, ask the five questions, write down the plan with the answers as `docs/MILESTONE-7.md` does it, and begin with a test scene of this project's own.
-3. If the owner reports from the Thor, act on that first. For the library, start with `ui/romlist/LibraryPanels.kt` (panels, pad, which game is chosen) and `LibraryMenu.kt` (content of the tabs). For the menu in a game, start with `ui/menu/TabbedMenu.kt` and `EmulatorMenu.kt`. For the screens on one panel, start with `impl/layout/OnePanel.kt` and `EmulatorActivity.arrange`. For a panel that stays black, a picture that stands still or a crash while the panels change, start with `EmulatorSurfaceView.kt` and `FrameRenderCoordinator.kt`. For the sides, start with `SideLines.cpp`. For things that the game leaves out, start with `wide3d.txt` and `Widescreen.kt`. For wrong shadows, start with `SunView.cpp` (where the sun stands, what throws a shadow) and `SceneLight.cpp` (what the picture gets). For going on after a game was left, start with `EmulatorViewModel.kt` and `FileSystemSaveStatesRepository.kt`.
+1. **Test on the owner's Thor.** It is connected with USB debugging, and they agreed to all of this: a separate test app beside their own, this project's scenes and copies of their two games in it (deleted after each session), only when they say that the Thor is free, speed and heat first, and published builds installed in their own app over the cable.
+2. **Ask what comes next.** Nothing after that has a go-ahead. By the [table](docs/MILESTONE-6.md#what-the-video-shows) of what their video shows, Milestone 8 is next: a tab that shows and exports the textures of a game, and a tool that redraws letters. After a yes, look at the code, ask the five questions, write down the plan with the answers as `docs/MILESTONE-7.md` does it, and begin with a test scene of this project's own.
+3. If the owner reports from the Thor on the [list of checks](docs/TESTS.md#thor-verification-15), act on that first. For the library, start with `ui/romlist/LibraryPanels.kt` (panels, pad, which game is chosen) and `LibraryMenu.kt` (content of the tabs). For the menu in a game, start with `ui/menu/TabbedMenu.kt` and `EmulatorMenu.kt`. For the screens on one panel, start with `impl/layout/OnePanel.kt` and `EmulatorActivity.arrange`. For a panel that stays black, a picture that stands still or a crash while the panels change, start with `EmulatorSurfaceView.kt` and `FrameRenderCoordinator.kt`. For the sides, start with `SideLines.cpp`. For things that the game leaves out, start with `wide3d.txt` and `Widescreen.kt`. For wrong shadows, start with `SunView.cpp` (where the sun stands, what throws a shadow) and `SceneLight.cpp` (what the picture gets). For going on after a game was left, start with `EmulatorViewModel.kt` and `FileSystemSaveStatesRepository.kt`.
 
 For reports on the sides of a game:
 - **Still wrong somewhere:** ask for the place, a photo and, if possible, a copy of the save file. The owner's copies of Phantom Hourglass and Animal Crossing are in `../my-games/`. They are for the simulator only and must never go into Git, a release or any service.
@@ -120,7 +119,7 @@ The Python lines need the simulator, except for `check_shaders.py`. The last eig
 
 ### Publishing a release
 
-Only when the owner asks. `gh` is not installed on this PC, so every release since part 3 of Milestone 3 was published with a git push and a [one-off GitHub Actions job](https://github.com/aquabender/dsEmuRemastered/actions/runs/52538994984):
+Only when the owner asks. `gh` is not installed on this PC, so every release since part 3 of Milestone 3 was published with a git push and a [one-off GitHub Actions job](https://github.com/aquabender/dsEmuRemastered/actions/runs/52598883194):
 
 1. Make a new Git repository outside this one with `core.autocrlf` set to false. Add the release files, SHA256.txt, notes.md and a workflow with `permissions: contents: write`.
 2. Let the workflow run on pushes to a temporary branch such as `publish/m6-part-2`. It runs `sha256sum --check --strict SHA256.txt`, then `gh release create <tag> --repo "$GITHUB_REPOSITORY" --target <commit> --prerelease --title <title> --notes-file notes.md <files>` with `GH_TOKEN: ${{ github.token }}`.
