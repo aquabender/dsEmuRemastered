@@ -254,6 +254,12 @@ Java_me_magnum_melonds_MelonEmulator_setRimLight(JNIEnv*, jobject, jint strength
     Twinleaf::SceneLight::Rim = strength;
 }
 
+JNIEXPORT void JNICALL
+Java_me_magnum_melonds_MelonEmulator_setSunShadows(JNIEnv*, jobject, jint strength)
+{
+    Twinleaf::SceneLight::Sun = strength;
+}
+
 JNIEXPORT jint JNICALL
 Java_me_magnum_melonds_MelonEmulator_getMissingTextures(JNIEnv*, jobject)
 {
@@ -283,6 +289,7 @@ Java_me_magnum_melonds_MelonEmulator_setupEmulator(JNIEnv* env, jobject thiz, jo
     Twinleaf::TextureFilter::Choose(0);
     Twinleaf::SceneLight::Shadows = 0;
     Twinleaf::SceneLight::Rim = 0;
+    Twinleaf::SceneLight::Sun = 0;
     queueConfiguration(nullptr);
     MelonDSAndroid::setConfiguration(std::move(finalEmulatorConfiguration));
     {

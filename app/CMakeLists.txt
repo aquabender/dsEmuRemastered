@@ -24,6 +24,7 @@ target_sources(core PRIVATE
         ${RENDERER}/SideCompositor.cpp
         ${RENDERER}/SideLines.cpp
         ${RENDERER}/SceneLight.cpp
+        ${RENDERER}/SunView.cpp
         ${RENDERER}/SurfaceBorders.cpp
         ${RENDERER}/TextureFilter.cpp
         ${RENDERER}/TexturePack.cpp
@@ -37,12 +38,13 @@ target_sources(core PRIVATE
 target_include_directories(core PRIVATE ${CORE-LIB}/src)
 # These work on every pixel of a texture or on every polygon. A debug build would take ten times as long for that.
 set_source_files_properties(${RENDERER}/TextureFilter.cpp TARGET_DIRECTORY core PROPERTIES COMPILE_OPTIONS "-O3;-ffast-math")
-set_source_files_properties(${RENDERER}/SurfaceBorders.cpp ${RENDERER}/TextureReplacer.cpp ${RENDERER}/ViewDepth.cpp TARGET_DIRECTORY core PROPERTIES COMPILE_OPTIONS "-O3")
+set_source_files_properties(${RENDERER}/SurfaceBorders.cpp ${RENDERER}/TextureReplacer.cpp ${RENDERER}/SunView.cpp ${RENDERER}/ViewDepth.cpp TARGET_DIRECTORY core PROPERTIES COMPILE_OPTIONS "-O3")
 
 # Widescreen has to see every polygon, vblank and finished frame. A wide view also moves the cut at
-# the border and has to know where a window of the DS hides the 3D layer. These core files are built
-# from a copy with a few added lines. Each addition follows a text that must occur exactly once, so a
-# changed core stops the build here instead of silently losing it.
+# the border and has to know where a window of the DS hides the 3D layer. The sun needs what the DS
+# leaves out of a frame, and how the camera stands. These core files are built from a copy with a few
+# added lines. Each addition follows a text that must occur exactly once, so a changed core stops the
+# build here instead of silently losing it.
 function(add_line_after code text line)
     string(FIND "${${code}}" "${text}" first)
     string(FIND "${${code}}" "${text}" last REVERSE)
@@ -60,7 +62,7 @@ function(use_extended_copy target folder file code)
     get_filename_component(name ${file} NAME)
     set(copy ${CMAKE_CURRENT_BINARY_DIR}/extended/${name})
     file(CONFIGURE OUTPUT ${copy} CONTENT
-            "#include \"${RENDERER}/Widescreen.h\"\n#include \"${RENDERER}/WideView.h\"\n${code}" @ONLY)
+            "#include \"${RENDERER}/SunView.h\"\n#include \"${RENDERER}/Widescreen.h\"\n#include \"${RENDERER}/WideView.h\"\n${code}" @ONLY)
     target_sources(${target} PRIVATE ${copy})
     get_filename_component(original ${CORE-LIB}/${folder}/${file} ABSOLUTE)
     get_filename_component(headers ${original} DIRECTORY)
@@ -72,6 +74,7 @@ file(READ ${CORE-LIB}/src/GPU3D.cpp geometry)
 string(REPLACE "\r\n" "\n" geometry "${geometry}")
 add_line_after(geometry "    Polygon* poly = &CurPolygonRAM[NumPolygons++];"
         "    Twinleaf::Widescreen::OnPolygon(ProjMatrix, Viewport);
+    Twinleaf::SunView::OnPolygon(int(poly - &PolygonRAM[0]), ClipMatrix);
     if (Twinleaf::WideView::OnPolygon(NumPolygons - 1, clippedvertices, nverts, clipstart))
     {
         // The game must not be slower for what the DS would have dropped.
@@ -81,7 +84,10 @@ add_line_after(geometry "    Polygon* poly = &CurPolygonRAM[NumPolygons++];"
     }")
 add_line_after(geometry "void GPU3D::VBlank() noexcept\n{"
         "    Twinleaf::Widescreen::OnVBlank(NDS, GeometryEnabled && FlushRequest);
-    Twinleaf::WideView::OnVBlank(*this, GeometryEnabled && FlushRequest);")
+    Twinleaf::WideView::OnVBlank(*this, GeometryEnabled && FlushRequest);
+    if (GeometryEnabled && FlushRequest) Twinleaf::SunView::OnFrame();")
+add_line_after(geometry "    // the normalization part is a wild guess"
+        "    Twinleaf::SunView::OnSurface(TempVertexBuffer, nverts, CurPolygonAttr, TexParam, TexPalette, Viewport);")
 add_line_after(geometry "    // X clipping"
         "    const Twinleaf::WideView::Cut cut(vertices, nverts, attribs, gpu.Viewport);")
 add_line_after(geometry "    // clipping\n"

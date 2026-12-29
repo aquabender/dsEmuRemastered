@@ -5,6 +5,7 @@
 #include <array>
 #include <cmath>
 #include <cstdio>
+#include <cstring>
 #include <memory>
 #include <random>
 #include <vector>
@@ -35,18 +36,30 @@ void check(bool good, const char* what, int line)
 /// How a game looks at its world. It only sees what lies between the two planes.
 struct Lens { float Near, Far, View; };
 
+struct Place { float X, Y, Distance; };
+using Matrix = std::array<s32, 16>;
+
 struct Frame
 {
-    struct Place { float X, Y, Distance; };
-    struct Part { Polygon Shape {}; Vertex Corners[10] {}; };
+    struct Part
+    {
+        Polygon& Shape;
+        Vertex Corners[10] {};
+        /// Solid, with only a front side, and without a texture.
+        u32 Attributes = 31 << 16 | 1 << 7, Texture = 0, Palette = 0;
+    };
 
     bool WBuffer = false;
+    /// The polygons lie one after the other, as in the memory of the DS. Each one knows with which matrix it came.
+    std::unique_ptr<Polygon[]> Memory = std::make_unique<Polygon[]>(2048);
+    std::vector<Matrix> Sent;
+    Matrix Now {};
     std::vector<std::unique_ptr<Part>> Parts;
     std::vector<const Polygon*> List;
 
     Polygon& add(const Lens& lens, const std::vector<Place>& places)
     {
-        auto& part = *Parts.emplace_back(std::make_unique<Part>());
+        auto& part = next();
         for (size_t i = 0; i < places.size(); i++)
         {
             const Place& at = places[i];
@@ -59,7 +72,7 @@ struct Frame
     /// Without perspective, in pixels.
     Polygon& flat(int x, int y, int width, int height, int z = -4000, int w = 4096)
     {
-        auto& part = *Parts.emplace_back(std::make_unique<Part>());
+        auto& part = next();
         const int corners[4][2] = {{x, y}, {x + width, y}, {x + width, y + height}, {x, y + height}};
         for (int i = 0; i < 4; i++) corner(part, i, (corners[i][0] - 128) * w / 128, (96 - corners[i][1]) * w / 96, z, w);
         return finish(part, 4);
@@ -67,7 +80,31 @@ struct Frame
 
     std::optional<ViewDepth> find() { return ViewDepth::Find(List.data(), int(List.size())); }
 
+    /// The game sends all of it, and the picture gets a sun.
+    bool find(SunView& view, int width = 256)
+    {
+        for (size_t i = 0; i < Sent.size(); i++) SunView::OnPolygon(int(i), reinterpret_cast<const s32 (&)[16]>(*Sent[i].data()));
+        return view.Find(List.data(), int(List.size()), Memory.get(), width, 192);
+    }
+
+    /// The game sends all surfaces, and then this is the frame to draw.
+    void send(const u32 (&viewport)[6] = Whole) const
+    {
+        SunView::Watch(true);
+        SunView::OnFrame();
+        for (const auto& part : Parts) SunView::OnSurface(part->Corners, int(part->Shape.NumVertices), part->Attributes, part->Texture, part->Palette, viewport);
+        SunView::OnFrame();
+    }
+
+    static constexpr u32 Whole[6] = {0, 191, 255, 0, 256, 192};
+
 private:
+    Part& next()
+    {
+        Sent.push_back(Now);
+        return *Parts.emplace_back(new Part {Memory[Parts.size()]});
+    }
+
     /// As the core does it.
     void corner(Part& part, size_t i, s32 x, s32 y, s32 z, s32 w)
     {
@@ -129,121 +166,766 @@ size_t ground(Frame& frame, const Lens& lens, int pieces)
     return frame.List.size();
 }
 
-/// A player who looks down at a world with x to the right, y up and z ahead.
+/// A player who looks down at a world with x to the right, y up and z ahead, and who may turn on the spot.
 struct Camera
 {
-    float Down, Height;
-    Frame::Place operator()(float x, float y, float z) const
+    float Down, Height, Turn = 0;
+
+    /// A direction of the world as the player sees it.
+    Place way(float x, float y, float z) const
     {
-        const float s = std::sin(Down), c = std::cos(Down), up = y - Height;
-        return {x, up * c + z * s, z * c - up * s};
+        const float s = std::sin(Down), c = std::cos(Down);
+        const float side = x * std::cos(Turn) - z * std::sin(Turn), ahead = x * std::sin(Turn) + z * std::cos(Turn);
+        return {side, y * c + ahead * s, ahead * c - y * s};
+    }
+    Place operator()(float x, float y, float z) const { return way(x, y - Height, z); }
+
+    /// The matrix of something that has turned around its own axis and is drawn at this size.
+    Matrix matrix(const Lens& lens, float turn = 0, float size = 1) const
+    {
+        const float s = std::sin(turn) * size, c = std::cos(turn) * size, scale = 4096 / std::tan(lens.View / 2);
+        const Place axes[3] = {way(c, 0, s), way(0, size, 0), way(-s, 0, c)};
+        Matrix result {};
+        for (int i = 0; i < 3; i++)
+        {
+            result[i * 4] = s32(std::lround(axes[i].X * scale * .75f));
+            result[i * 4 + 1] = s32(std::lround(axes[i].Y * scale));
+            result[i * 4 + 3] = s32(std::lround(axes[i].Distance * 4096));
+        }
+        return result;
     }
 };
 
-float dot(const float (&a)[3], float x, float y, float z) { return a[0] * x + a[1] * y + a[2] * z; }
+float dot(const float (&a)[3], const Place& b) { return a[0] * b.X - a[1] * b.Y + a[2] * b.Distance; }
+float dot(const float (&a)[3], const float (&b)[3]) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
 
 /// A place in front of the player as the sun sees it.
-std::vector<float> seen(const SunView& view, const Frame::Place& at)
+std::array<float, 3> seen(const SunView& view, const Place& at)
 {
-    std::vector<float> result;
-    for (const auto& line : view.Lines) result.push_back(line[0] * at.X - line[1] * at.Y + line[2] * at.Distance + line[3]);
+    std::array<float, 3> result {};
+    for (int i = 0; i < 3; i++) result[i] = view.Lines[i][0] * at.X - view.Lines[i][1] * at.Y + view.Lines[i][2] * at.Distance + view.Lines[i][3];
     return result;
+}
+
+/// The other way around.
+Place unseen(const SunView& view, const std::array<float, 3>& at)
+{
+    float place[3] {};
+    for (int i = 0; i < 3; i++)
+        for (int k = 0; k < 3; k++) place[k] += (at[i] - view.Lines[i][3]) * view.Lines[i][k] / dot({view.Lines[i][0], view.Lines[i][1], view.Lines[i][2]}, {view.Lines[i][0], view.Lines[i][1], view.Lines[i][2]});
+    return {place[0], -place[1], place[2]};
+}
+
+const Lens usual {.5f, 100, .7f};
+/// The angle between the sun and the way up is always the same.
+const float high = 1 / std::sqrt(1 + .8f * .8f + .45f * .45f);
+
+void quad(Frame& frame, const Camera& camera, std::array<float, 3> a, std::array<float, 3> b, std::array<float, 3> c, std::array<float, 3> d)
+{
+    frame.add(usual, {camera(a[0], a[1], a[2]), camera(b[0], b[1], b[2]), camera(c[0], c[1], c[2]), camera(d[0], d[1], d[2])});
+}
+
+/// Ground and a house with a large front and a roof on both sides, in the middle of the picture.
+void village(Frame& frame, const Camera& camera, float z)
+{
+    for (int i = -2; i < 2; i++) quad(frame, camera, {i * 1.f, 0, z - 2}, {i + 1.f, 0, z - 2}, {i + 1.f, 0, z + 2}, {i * 1.f, 0, z + 2});
+    quad(frame, camera, {-1, 0, z}, {1, 0, z}, {1, 1.5f, z}, {-1, 1.5f, z});
+    quad(frame, camera, {-1, 1.5f, z}, {0, 2, z}, {0, 2, z + 2}, {-1, 1.5f, z + 2});
+    quad(frame, camera, {1, 1.5f, z}, {0, 2, z}, {0, 2, z + 2}, {1, 1.5f, z + 2});
 }
 
 void sun()
 {
-    const Lens lens {.5f, 100, .7f};
-    const float half = std::tan(lens.View / 2);
-    const float exact[2] = {half / .75f, half};
-    // The angle between the sun and the way up is always the same.
-    const float high = 1 / std::sqrt(1 + .8f * .8f + .45f * .45f);
     for (const float down : {.3f, .6f, .9f, 1.2f})
     {
         const Camera camera {down, 6};
-        const float z = 6 / std::tan(down);
+        const float z = 6 / std::tan(down), half = std::tan(usual.View / 2);
         Frame frame;
-        const auto quad = [&](std::array<float, 3> a, std::array<float, 3> b, std::array<float, 3> c, std::array<float, 3> d) {
-            frame.add(lens, {camera(a[0], a[1], a[2]), camera(b[0], b[1], b[2]), camera(c[0], c[1], c[2]), camera(d[0], d[1], d[2])});
-        };
-        for (int i = -2; i < 2; i++) quad({i * 1.f, 0, z - 2}, {i + 1.f, 0, z - 2}, {i + 1.f, 0, z + 2}, {i * 1.f, 0, z + 2});
-        // A house with a large front and a roof on both sides.
-        quad({-1, 0, z}, {1, 0, z}, {1, 1.5f, z}, {-1, 1.5f, z});
-        quad({-1, 1.5f, z}, {0, 2, z}, {0, 2, z + 2}, {-1, 1.5f, z + 2});
-        quad({1, 1.5f, z}, {0, 2, z}, {0, 2, z + 2}, {1, 1.5f, z + 2});
+        frame.Now = camera.matrix(usual);
+        village(frame, camera, z);
         SunView view;
-        CHECK(view.Find(frame.List.data(), int(frame.List.size()), 256, 192, exact));
-        const float s = std::sin(down), c = std::cos(down);
-        CHECK(std::abs(dot(view.Sun, 0, -c, -s) - high) < .01f);
-        CHECK(view.Sun[0] < -.4f && std::abs(dot(view.Sun, view.Sun[0], view.Sun[1], view.Sun[2]) - 1) < .001f);
+        CHECK(frame.find(view));
+        CHECK(std::abs(view.Lens[1] / half - 1) < .001f && std::abs(view.Lens[0] / half * .75f - 1) < .001f);
+        CHECK(std::abs(dot(view.Sun, camera.way(0, 1, 0)) - high) < .002f && std::abs(dot(view.Sun, camera.way(1, 0, 0)) + high * .8f) < .002f);
+        CHECK(std::abs(dot(view.Sun, view.Sun) - 1) < .001f);
         bool inside = true;
-        for (const Polygon* shape : frame.List)
-            for (u32 k = 0; k < shape->NumVertices; k++)
+        for (const auto& part : frame.Parts)
+            for (u32 k = 0; k < part->Shape.NumVertices; k++)
             {
-                const auto at = std::find_if(frame.Parts.begin(), frame.Parts.end(), [&](const auto& part) { return &part->Shape == shape; });
-                const Vertex& corner = (*at)->Corners[k];
+                const Vertex& corner = part->Corners[k];
                 const float away = corner.Position[3] / 4096.f;
-                for (const float value : seen(view, {(corner.HiresPosition[0] / 2048.f - 1) * exact[0] * away, (1 - corner.HiresPosition[1] / 1536.f) * exact[1] * away, away}))
+                for (const float value : seen(view, {(corner.HiresPosition[0] / 2048.f - 1) * view.Lens[0] * away, (1 - corner.HiresPosition[1] / 1536.f) * view.Lens[1] * away, away}))
                     inside = inside && std::abs(value) <= 1;
             }
         CHECK(inside);
-        // The shadow of a post falls to the right on the ground: one place after the other on the way of the light.
-        const float back = .45f, right = .8f;
-        const auto top = seen(view, camera(.5f, 1, z - 1)), shadow = seen(view, camera(.5f + right, 0, z - 1 + back)), foot = seen(view, camera(.5f, 0, z - 1));
+        // The shadow of a post falls to the right and away on the ground, one place after the other on the way of the light.
+        const auto top = seen(view, camera(.5f, 1, z - 1)), shadow = seen(view, camera(.5f + .8f, 0, z - 1 + .45f)), foot = seen(view, camera(.5f, 0, z - 1));
         CHECK(std::abs(top[0] - shadow[0]) < .01f && std::abs(top[1] - shadow[1]) < .01f && shadow[2] > top[2] + .05f);
         CHECK(std::abs(foot[0] - shadow[0]) + std::abs(foot[1] - shadow[1]) > .05f);
 
-        // With a lens that is not the one of the game, the ground looks tilted. The sun is tilted with it.
-        const float wrong[2] = {exact[0] * 2, exact[1] * 2};
-        SunView other;
-        CHECK(other.Find(frame.List.data(), int(frame.List.size()), 256, 192, wrong) && other.Sun[0] < -.3f);
-        CHECK(std::abs(dot(other.Sun, 0, -c / 2, -s) / std::sqrt(c * c / 4 + s * s) - high) < .01f);
+        // A wider picture of the same place has the same sun.
+        for (const auto& part : frame.Parts)
+            for (Vertex& corner : part->Corners) corner.HiresPosition[0] += 43 * 16;
+        SunView wide;
+        CHECK(frame.find(wide, 256 + 2 * 43) && std::abs(dot(wide.Sun, view.Sun) - 1) < .0001f);
+        CHECK(std::abs(seen(wide, camera(.5f, 1, z - 1))[0] - top[0]) < .01f);
+    }
+    {
+        // A game that does not say how it looks at its world. The ground looks tilted with another lens, and so is the sun.
+        const Camera camera {.8f, 6};
+        Frame frame;
+        village(frame, camera, 6);
+        SunView view;
+        CHECK(frame.find(view) && view.Lens[1] == .4f && view.Sun[0] < -.4f);
+        CHECK(std::abs(dot(view.Sun, camera.way(0, 1, 0)) - high) < .02f);
     }
     {
         // Two slopes beside each other. The camera moves, and now the other one is larger.
         const Camera camera {.8f, 6};
-        const auto slopes = [&](Frame& frame, float width) {
-            frame.add(lens, {camera(-width, 0, 5), camera(0, 0, 5), camera(0, 0, 8), camera(-width, 0, 8)});
-            frame.add(lens, {camera(0, 0, 5), camera(1, .8f, 5), camera(1, .8f, 8), camera(0, 0, 8)});
+        const auto slopes = [&](Frame& frame, float width, const Matrix& matrix) {
+            frame.Now = matrix;
+            quad(frame, camera, {-width, 0, 5}, {0, 0, 5}, {0, 0, 8}, {-width, 0, 8});
+            quad(frame, camera, {0, 0, 5}, {1, .8f, 5}, {1, .8f, 8}, {0, 0, 8});
         };
-        Frame wide, narrow;
-        slopes(wide, 2);
-        slopes(narrow, 1.f);
-        SunView view, fresh;
-        CHECK(view.Find(wide.List.data(), 2, 256, 192, exact));
-        const float before[3] = {view.Sun[0], view.Sun[1], view.Sun[2]};
-        CHECK(view.Find(narrow.List.data(), 2, 256, 192, exact) && dot(before, view.Sun[0], view.Sun[1], view.Sun[2]) > .999f);
-        CHECK(fresh.Find(narrow.List.data(), 2, 256, 192, exact) && dot(before, fresh.Sun[0], fresh.Sun[1], fresh.Sun[2]) < .95f);
-        view.Forget();
-        CHECK(view.Find(narrow.List.data(), 2, 256, 192, exact) && view.Sun[0] == fresh.Sun[0]);
-        // The flat ground is gone.
-        CHECK(view.Find(wide.List.data(), 1, 256, 192, exact) && dot(before, view.Sun[0], view.Sun[1], view.Sun[2]) > .999f);
+        for (const bool upright : {false, true})
+        {
+            Frame wide, narrow;
+            slopes(wide, 2, upright ? camera.matrix(usual) : Matrix {});
+            slopes(narrow, 1, upright ? camera.matrix(usual) : Matrix {});
+            SunView view, fresh;
+            CHECK(wide.find(view) && std::abs(dot(view.Sun, camera.way(0, 1, 0)) - high) < .02f);
+            CHECK(narrow.find(fresh));
+            // Things that stand upright tell slopes from the ground. Without them, the larger one is the ground.
+            CHECK(std::abs(dot(fresh.Sun, camera.way(0, 1, 0)) - high) < .002f == upright);
+            if (!upright) continue;
+            CHECK(narrow.find(view) && dot(fresh.Sun, view.Sun) > .99999f);
+        }
+    }
+    {
+        // A cart on a slope says that the slope is the ground, and a house beside it says something else. Whatever was
+        // the ground stays it until there is much more of the other one.
+        const Camera camera {.8f, 6};
+        const auto level = [&](SunView& view, float even, float slope, float rise = .8f, bool strange = false, float error = .002f) {
+            const float turn = strange ? .9f : std::atan(rise), s = std::sin(turn), c = std::cos(turn), scale = 4096 / std::tan(usual.View / 2);
+            const Place axes[3] = {camera.way(c, s, 0), camera.way(-s, c, 0), camera.way(0, 0, 1)};
+            Matrix cart {};
+            for (int i = 0; i < 3; i++)
+            {
+                cart[i * 4] = s32(std::lround(axes[i].X * scale * .75f));
+                cart[i * 4 + 1] = s32(std::lround(axes[i].Y * scale));
+                cart[i * 4 + 3] = s32(std::lround(axes[i].Distance * 4096));
+            }
+            Frame frame;
+            frame.Now = strange ? cart : camera.matrix(usual);
+            quad(frame, camera, {-even, 0, 5}, {0, 0, 5}, {0, 0, 8}, {-even, 0, 8});
+            frame.Now = cart;
+            quad(frame, camera, {0, 0, 5}, {slope, rise * slope, 5}, {slope, rise * slope, 8}, {0, 0, 8});
+            frame.find(view);
+            return std::abs(dot(view.Sun, camera.way(0, 1, 0)) - high) < error;
+        };
+        SunView first, second;
+        CHECK(level(first, 1.5f, .8f) && level(first, 1, 1) && level(first, .9f, 1));
+        CHECK(!level(second, .8f, 1.5f) && !level(second, 1, .8f) && !level(second, 1.3f, .8f) && level(second, 3, .4f));
+        // The same if nothing stands upright on either of them.
+        SunView other, fresh;
+        CHECK(level(other, 1.5f, .8f, .8f, true) && level(other, 1, 1, .8f, true) && !level(fresh, 1, 1, .8f, true) && !level(other, .5f, 1.5f, .8f, true));
+        // The shadows do not jump if the other ground is only a little different. Where nothing stands upright, the slope
+        // still pulls a little at the end.
+        for (const bool strange : {false, true})
+        {
+            const float error = strange ? .02f : .002f;
+            SunView slow;
+            CHECK(!level(slow, .8f, 1.5f, .45f, strange, error));
+            int frames = 1;
+            while (frames < 300 && !level(slow, 2, .5f, .45f, strange, error)) frames++;
+            CHECK(frames > 10 && frames < 90);
+        }
     }
     {
         // Mountains far away do not take the detail from what is close.
         const Camera camera {.5f, 3};
         Frame frame;
-        for (int i = 0; i < 6; i++) frame.add(lens, {camera(-2, 0, 4 + i), camera(2, 0, 4 + i), camera(2, 0, 5 + i), camera(-2, 0, 5 + i)});
+        frame.Now = camera.matrix(usual);
+        for (int i = 0; i < 6; i++) quad(frame, camera, {-2, 0, 4.f + i}, {2, 0, 4.f + i}, {2, 0, 5.f + i}, {-2, 0, 5.f + i});
         SunView near, far;
-        CHECK(near.Find(frame.List.data(), int(frame.List.size()), 256, 192, exact));
-        frame.add(lens, {camera(-30, 0, 90), camera(30, 0, 90), camera(0, 25, 95)});
-        CHECK(far.Find(frame.List.data(), int(frame.List.size()), 256, 192, exact));
-        const auto size = [](const SunView& view) { return std::sqrt(view.Lines[0][0] * view.Lines[0][0] + view.Lines[0][1] * view.Lines[0][1] + view.Lines[0][2] * view.Lines[0][2]); };
-        CHECK(size(far) < size(near) && size(far) > size(near) / 8);
+        CHECK(frame.find(near));
+        frame.add(usual, {camera(-30, 0, 90), camera(30, 0, 90), camera(0, 25, 95)});
+        CHECK(frame.find(far));
+        const auto size = [](const SunView& view) { return std::sqrt(dot({view.Lines[0][0], view.Lines[0][1], view.Lines[0][2]}, {view.Lines[0][0], view.Lines[0][1], view.Lines[0][2]})); };
+        CHECK(size(far) <= size(near) && size(far) > size(near) / 8 && far.End < 40);
     }
     {
         // Only a wall, a ceiling, flat numbers or nothing.
         const Camera camera {0, 1};
         Frame frame;
         SunView view;
-        CHECK(!view.Find(frame.List.data(), 0, 256, 192, exact));
-        frame.add(lens, {camera(-1, 0, 5), camera(1, 0, 5), camera(1, 2, 5), camera(-1, 2, 5)});
-        frame.add(lens, {camera(-1, 2, 3), camera(1, 2, 3), camera(1, 2, 5), camera(-1, 2, 5)});
+        CHECK(!frame.find(view));
+        frame.Now = camera.matrix(usual);
+        quad(frame, camera, {-1, 0, 5}, {1, 0, 5}, {1, 2, 5}, {-1, 2, 5});
+        quad(frame, camera, {-1, 2, 3}, {1, 2, 3}, {1, 2, 5}, {-1, 2, 5});
         frame.flat(0, 0, 64, 16);
-        CHECK(!view.Find(frame.List.data(), int(frame.List.size()), 256, 192, exact));
-        frame.add(lens, {camera(-1, 0, 3), camera(1, 0, 3), camera(1, 0, 5), camera(-1, 0, 5)}).Translucent = true;
-        CHECK(!view.Find(frame.List.data(), int(frame.List.size()), 256, 192, exact));
+        CHECK(!frame.find(view));
+        quad(frame, camera, {-1, 0, 3}, {1, 0, 3}, {1, 0, 5}, {-1, 0, 5});
+        frame.Parts.back()->Shape.Translucent = true;
+        CHECK(!frame.find(view));
         frame.Parts.back()->Shape.Translucent = false;
-        CHECK(view.Find(frame.List.data(), int(frame.List.size()), 256, 192, exact) && std::abs(-view.Sun[1] - high) < .01f);
+        CHECK(frame.find(view) && std::abs(-view.Sun[1] - high) < .01f);
+        // The player looks at the wall only. The sun is still there.
+        frame.List.resize(1);
+        const float before = view.Sun[0];
+        CHECK(frame.find(view) && view.Sun[0] == before);
+    }
+}
+
+/// What the frame that is drawn throws shadows with, for a player who sees all of its surfaces.
+struct Shadows
+{
+    SunView View;
+    std::vector<SunView::Corner> Corners = std::vector<SunView::Corner>(SunView::MostSurfaces * 4);
+    int Count = 0;
+
+    explicit Shadows(Frame& frame)
+    {
+        CHECK(frame.find(View) && SunView::Knows());
+        Count = View.Throw(frame.find().value_or(ViewDepth {}), Corners.data());
+    }
+    /// Whether one of the surfaces has a corner there.
+    bool has(const Place& at) const
+    {
+        for (int i = 0; i < Count * 4; i++)
+        {
+            const float (&place)[3] = Corners[i].Place;
+            if (std::abs(place[0] - at.X) + std::abs(place[1] + at.Y) + std::abs(place[2] - at.Distance) < .02f) return true;
+        }
+        return false;
+    }
+};
+
+/// Whether the front of a surface shows to someone who sees these places. This is how the core decides it.
+bool front(const std::array<float, 3> (&at)[3])
+{
+    double from[3], to[3], normal[3], result = 0;
+    for (int i = 0; i < 3; i++) from[i] = at[0][i] - at[1][i], to[i] = at[2][i] - at[1][i];
+    for (int i = 0; i < 3; i++) normal[i] = from[(i + 1) % 3] * to[(i + 2) % 3] - from[(i + 2) % 3] * to[(i + 1) % 3];
+    for (int i = 0; i < 3; i++) result += normal[i] * at[1][i];
+    return result < 0;
+}
+
+void casters()
+{
+    const Camera camera {.7f, 6};
+    const float z = 6 / std::tan(.7f);
+    const auto floor = [&](Frame& frame) {
+        frame.Now = camera.matrix(usual);
+        // Seen from above, its corners go around counterclockwise. So this is its front.
+        for (int i = -2; i < 2; i++) quad(frame, camera, {i * 1.f, 0, z - 2}, {i + 1.f, 0, z - 2}, {i + 1.f, 0, z + 2}, {i * 1.f, 0, z + 2});
+    };
+    /// One more surface that the player does not see, at three places of the world.
+    const auto beside = [&](Frame& frame, std::array<float, 3> a, std::array<float, 3> b, std::array<float, 3> c, const Lens& lens = usual) -> Frame::Part& {
+        frame.add(lens, {camera(a[0], a[1], a[2]), camera(c[0], c[1], c[2]), camera(b[0], b[1], b[2])});
+        frame.List.pop_back();
+        return *frame.Parts.back();
+    };
+    {
+        // Every corner arrives where it is, with everything that the shaders need.
+        Frame frame;
+        floor(frame);
+        auto& part = beside(frame, {0, 1, z}, {1, 1, z}, {0, 1, z - 1});
+        part.Attributes |= 0x3F << 24 | 1 << 15 | 3 << 6;
+        part.Texture = 5 << 26 | 0x1234, part.Palette = 0x155;
+        for (int i = 0; i < 3; i++) part.Corners[i].TexCoords[0] = s16(100 * i - 150), part.Corners[i].TexCoords[1] = s16(7 + i);
+        frame.send();
+        const Shadows shadows(frame);
+        CHECK(shadows.Count == 5);
+        for (int i = -2; i <= 2; i++) CHECK(shadows.has(camera(i, 0, z + 2)) && shadows.has(camera(i, 0, z - 2)));
+        const auto* last = &shadows.Corners[16];
+        CHECK(shadows.has(camera(0, 1, z)) && shadows.has(camera(1, 1, z)) && shadows.has(camera(0, 1, z - 1)));
+        CHECK(!std::memcmp(&last[2], &last[3], sizeof *last) && std::memcmp(&last[1], &last[2], sizeof *last));
+        for (int i = 0; i < 3; i++)
+            CHECK(last[i].Texture[0] == 100 * i - 150 && last[i].Texture[1] == 7 + i && last[i].Attributes[0] == part.Attributes
+                && last[i].Attributes[1] == 0x1234 && last[i].Attributes[2] == (5 << 10 | 0x155 << 16));
+    }
+    {
+        // A surface with one side throws a shadow only if the sun sees that side. Someone who stands in the sun looks at
+        // it as the core does.
+        std::mt19937 random(11);
+        std::uniform_real_distribution<float> place(-.6f, .6f);
+        int thrown = 0;
+        bool good = true;
+        for (int i = 0; i < 400; i++)
+        {
+            Frame frame;
+            floor(frame);
+            // Where its shadow falls into the picture.
+            const float x = place(random) - 1, y = place(random) + 1.2f;
+            const auto near = [&](float from) { return from + place(random); };
+            auto& part = beside(frame, {near(x), near(y), near(z)}, {near(x), near(y), near(z)}, {near(x), near(y), near(z)});
+            if (i & 1) part.Attributes ^= 3 << 6;
+            frame.send();
+            const Shadows shadows(frame);
+            std::array<float, 3> at[3];
+            for (int k = 0; k < 3; k++)
+            {
+                const Vertex& corner = part.Corners[k];
+                const float away = corner.Position[3] / 4096.f, half = std::tan(usual.View / 2);
+                const auto from = seen(shadows.View, {corner.Position[0] / 4096.f * half / .75f, corner.Position[1] / 4096.f * half, away});
+                // The picture of the sun is a mirror picture, which nobody ever sees.
+                at[k] = {-from[0], -from[1], 1};
+            }
+            good = good && shadows.Count == 4 + (front(at) == !(i & 1));
+            thrown += shadows.Count - 4;
+        }
+        CHECK(good && thrown > 120 && thrown < 280);
+    }
+    {
+        // The same surface from both sides, and what decides about it.
+        const auto count = [&](u32 attributes, u32 texture, bool turned) {
+            Frame frame;
+            floor(frame);
+            auto& part = turned ? beside(frame, {0, 1, z}, {0, 1, z - 1}, {1, 1, z}) : beside(frame, {0, 1, z}, {1, 1, z}, {0, 1, z - 1});
+            part.Attributes = attributes;
+            part.Texture = texture;
+            frame.send();
+            return Shadows(frame).Count - 4;
+        };
+        const u32 solid = 31 << 16, face = 1 << 7, back = 1 << 6;
+        CHECK(count(solid | face, 0, false) == 1 && count(solid | face, 0, true) == 0);
+        CHECK(count(solid | back, 0, false) == 0 && count(solid | back, 0, true) == 1);
+        CHECK(count(solid | face | back, 0, false) == 1 && count(solid | face | back, 0, true) == 1);
+        CHECK(count(solid, 0, false) == 0 && count(solid, 0, true) == 0);
+        // Leaves and fences have holes, so the sun sees them from behind as well.
+        for (u32 format = 0; format < 8; format++)
+            for (const bool hole : {false, true})
+                CHECK(count(solid | face, format << 26 | hole << 29, true) == (format == 1 || format == 6 || (hole && format >= 2 && format <= 4)));
+        // See-through surfaces and the shadows of the game throw none. Alpha 0 only draws lines.
+        CHECK(count(30 << 16 | face, 0, false) == 0 && count(face, 0, false) == 0 && count(solid | face | 3 << 4, 0, false) == 0);
+        CHECK(count(solid | face | 1 << 4, 0, false) == 1 && count(solid | face | 2 << 4, 0, false) == 1);
+    }
+    {
+        // Something beside the picture, on the side of the sun, throws its shadow into it. On the other side it does not.
+        Frame frame;
+        floor(frame);
+        beside(frame, {-3.4f, 2.6f, z}, {-2.9f, 2.6f, z}, {-3.4f, 2.6f, z - .5f});
+        beside(frame, {9, 2.6f, z}, {9.5f, 2.6f, z}, {9, 2.6f, z - .5f});
+        frame.send();
+        const Shadows shadows(frame);
+        CHECK(shadows.Count == 5 && shadows.has(camera(-3.4f, 2.6f, z)));
+        // The same for all sides of what the sun looks at, and for what lies behind it.
+        frame.send();
+        const SunView view = Shadows(frame).View;
+        const std::array<float, 3> places[] = {{0, 0, -.5f}, {0, 0, -9}, {-1.3f, 0, 0}, {1.3f, 0, 0}, {0, -1.3f, 0}, {0, 1.3f, 0}, {0, 0, 1.3f}};
+        for (const auto& at : places)
+        {
+            Frame other;
+            floor(other);
+            const auto near = [&](float x, float y) { return unseen(view, {at[0] + x, at[1] + y, at[2]}); };
+            other.add(usual, {near(-.1f, -.1f), near(.1f, -.1f), near(0, .1f)});
+            other.List.pop_back();
+            other.Parts.back()->Attributes |= 3 << 6;
+            other.send();
+            CHECK(Shadows(other).Count == 4 + (&at < places + 2));
+        }
+    }
+    {
+        // High above everything, behind the player. There is room for it, and nothing else moves sideways.
+        Frame frame;
+        floor(frame);
+        frame.send();
+        const Shadows before(frame);
+        const float up = 20;
+        beside(frame, {-.8f * up, up, z - .45f * up}, {1 - .8f * up, up, z - .45f * up}, {-.8f * up, up, z - 1 - .45f * up});
+        frame.send();
+        const Shadows after(frame);
+        CHECK(after.Count == 5);
+        const auto old = seen(before.View, camera(1, 0, z)), now = seen(after.View, camera(1, 0, z)), top = seen(after.View, camera(-.8f * up, up, z - .45f * up)), below = seen(after.View, camera(0, 0, z));
+        CHECK(old[0] == now[0] && old[1] == now[1] && now[2] <= 1 && now[2] > top[2] + .5f);
+        CHECK(top[2] >= -1 && top[2] < -.9f && std::abs(top[0] - below[0]) < .01f && std::abs(top[1] - below[1]) < .01f);
+        // The lines still fit to each other.
+        float length[2] {};
+        for (int i = 0; i < 3; i++) length[0] += before.View.Lines[2][i] * before.View.Sun[i], length[1] += after.View.Lines[2][i] * after.View.Sun[i];
+        CHECK(length[0] < 0 && length[1] < 0 && length[1] > length[0]);
+        // Something endlessly far away does not take the room of everything else.
+        beside(frame, {-.8f * 9, 9, z - .45f * 9}, {1 - .8f * 9, 9, z - .45f * 9}, {-.8f * 4000, 4000, z - .45f * 4000}).Attributes |= 3 << 6;
+        frame.send();
+        const Shadows far(frame);
+        const auto one = seen(far.View, camera(0, 0, z)), other = seen(far.View, camera(0, 1, z));
+        CHECK(one[2] - other[2] > .002f);
+    }
+    {
+        // A sky around the player, from both sides.
+        Frame frame;
+        floor(frame);
+        frame.send();
+        const float far = Shadows(frame).View.End * 1.2f;
+        for (const float x : {-1.f, 1.f})
+            for (const float ahead : {-1.f, 1.f}) beside(frame, {x * far, 0, 0}, {0, 0, ahead * far}, {0, 6 + far, 0}).Attributes |= 3 << 6;
+        frame.send();
+        CHECK(Shadows(frame).Count == 4);
+        // A figure in front of everything, through a lens of its own. The W buffer does not know that.
+        const Lens other {.05f, 3, .7f};
+        beside(frame, {0, 1, z}, {1, 1, z}, {0, 1, z - 1}, other);
+        frame.send();
+        CHECK(Shadows(frame).Count == 4);
+        beside(frame, {0, 1, z}, {1, 1, z}, {0, 1, z - 1});
+        frame.send();
+        CHECK(Shadows(frame).Count == 5);
+        Frame straight;
+        straight.WBuffer = true;
+        floor(straight);
+        beside(straight, {0, 1, z}, {1, 1, z}, {0, 1, z - 1}, other);
+        straight.send();
+        CHECK(Shadows(straight).Count == 5);
+    }
+    {
+        // Behind the player, where the numbers for the picture turn around.
+        Frame frame;
+        floor(frame);
+        const float up = 9;
+        beside(frame, {-.8f * up, up, z - .45f * up - 6}, {2 - .8f * up, up, z - .45f * up - 6}, {-.8f * up, up, z - .45f * up - 9}).Attributes |= 3 << 6;
+        beside(frame, {-.8f * up - 1, up, z - .45f * up + 1}, {1 - .8f * up, up, z - .45f * up + 1}, {-.8f * up, up, -9}).Attributes |= 3 << 6;
+        CHECK(frame.Parts.back()->Corners[1].Position[3] < 0);
+        frame.send();
+        CHECK(Shadows(frame).has(camera(-.8f * up, up, -9)));
+        // Right beside the player.
+        for (const float ahead : {-.1f, 0.f})
+        {
+            frame.add(usual, {{-6, 3, ahead}, {-5, 3, 8}, {-6, 4, 8}});
+            frame.List.pop_back();
+            frame.Parts.back()->Attributes |= 3 << 6;
+            CHECK(frame.Parts.back()->Corners[0].Position[3] <= 0);
+            frame.send();
+            CHECK(Shadows(frame).has({-6, 3, ahead}));
+        }
+    }
+    {
+        // Letters and pictures without perspective throw no shadow.
+        for (const bool straight : {false, true})
+        {
+            Frame frame;
+            frame.WBuffer = straight;
+            floor(frame);
+            frame.flat(0, 0, 256, 192, 0, 16384);
+            frame.flat(0, 0, 256, 192, 0, 8192);
+            frame.List.resize(4);
+            for (const auto& part : frame.Parts) part->Attributes |= 3 << 6;
+            frame.send();
+            CHECK(Shadows(frame).Count == 4);
+        }
+    }
+    {
+        // A picture that a game draws into a part of the screen.
+        Frame frame;
+        floor(frame);
+        const u32 half[6] = {64, 143, 191, 48, 128, 96};
+        frame.send(half);
+        Shadows shadows(frame);
+        const Place corner = camera(-2, 0, z - 2);
+        CHECK(shadows.has({corner.X / 2, corner.Y / 2, corner.Distance}) && !shadows.has({corner.X, corner.Y / 2, corner.Distance}));
+        const u32 right[6] = {128, 191, 255, 0, 128, 192};
+        frame.send(right);
+        const Shadows moved(frame);
+        // The middle of the right half is a quarter of the picture to the right.
+        CHECK(moved.has({corner.X / 2 + corner.Distance * moved.View.Lens[0] / 2, corner.Y, corner.Distance}));
+        const u32 low[6] = {0, 191, 255, 96, 256, 96};
+        frame.send(low);
+        const Shadows below(frame);
+        CHECK(below.has({corner.X, corner.Y / 2 - corner.Distance * below.View.Lens[1] / 2, corner.Distance}));
+    }
+    {
+        // Only frames that were watched from their first surface count.
+        Frame frame;
+        floor(frame);
+        const auto send = [&] {
+            for (const auto& part : frame.Parts) SunView::OnSurface(part->Corners, 4, part->Attributes, 0, 0, Frame::Whole);
+        };
+        SunView view;
+        std::vector<SunView::Corner> corners(SunView::MostSurfaces * 4);
+        const auto count = [&] { return view.Throw(*frame.find(), corners.data()); };
+        CHECK(frame.find(view));
+        SunView::Watch(false);
+        SunView::OnFrame();
+        send();
+        SunView::OnFrame();
+        CHECK(!SunView::Knows() && count() == 0);
+        send();
+        SunView::Watch(true);
+        send();
+        SunView::OnFrame();
+        CHECK(!SunView::Knows() && count() == 0);
+        send();
+        CHECK(!SunView::Knows());
+        SunView::OnFrame();
+        CHECK(SunView::Knows() && count() == 4);
+        // The game already sends the next frame, and this one is still drawn.
+        send();
+        send();
+        CHECK(count() == 4);
+        SunView::OnFrame();
+        CHECK(count() == 8);
+        SunView::Watch(false);
+        CHECK(SunView::Knows() && count() == 8);
+        SunView::OnFrame();
+        CHECK(SunView::Knows() && count() == 0);
+        SunView::OnFrame();
+        CHECK(!SunView::Knows());
+        // More than there is room for.
+        SunView::Watch(true);
+        SunView::OnFrame();
+        for (int i = 0; i < SunView::MostSurfaces / 4 + 10; i++) send();
+        SunView::OnFrame();
+        CHECK(count() == SunView::MostSurfaces);
+    }
+}
+
+/// The camera of a game turns, or something in its world does.
+void turning()
+{
+    const auto draw = [](SunView& view, const Camera& camera, float figure, bool house = true) {
+        Frame frame;
+        const float z = camera.Height / std::tan(camera.Down);
+        frame.Now = camera.matrix(usual);
+        // The ground lies around the place that the player looks at.
+        const float x = z * std::sin(camera.Turn), ahead = z * std::cos(camera.Turn);
+        quad(frame, camera, {x - 2, 0, ahead - 2}, {x + 2, 0, ahead - 2}, {x + 2, 0, ahead + 2}, {x - 2, 0, ahead + 2});
+        if (house)
+        {
+            // It has turned by a quarter and has another size.
+            frame.Now = camera.matrix(usual, float(M_PI) / 2, .3f);
+            quad(frame, camera, {x + .5f, 1, ahead}, {x + 1, 1, ahead}, {x + 1, 1, ahead + 1}, {x + .5f, 1, ahead + 1});
+        }
+        frame.Now = camera.matrix(usual, figure, .5f);
+        quad(frame, camera, {x - .3f, 0, ahead}, {x + .3f, 0, ahead}, {x + .3f, 1.6f, ahead}, {x - .3f, 1.6f, ahead});
+        return frame.find(view);
+    };
+    const auto world = [](const SunView& view, const Camera& camera) {
+        return std::array<float, 3> {dot(view.Sun, camera.way(1, 0, 0)), dot(view.Sun, camera.way(0, 1, 0)), dot(view.Sun, camera.way(0, 0, 1))};
+    };
+    const auto apart = [](const std::array<float, 3>& a, const std::array<float, 3>& b) { return std::hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]); };
+
+    // Around once: slowly, as in most games, and in large steps. A figure turns on the spot meanwhile.
+    for (const float step : {.0002f, .003f, .03f, .3f})
+    {
+        SunView view;
+        Camera camera {.6f, 6};
+        CHECK(draw(view, camera, 0));
+        const auto start = world(view, camera);
+        CHECK(apart(start, {-high * .8f, high, -high * .45f}) < .003f);
+        float worst = 0;
+        const int steps = std::min(int(2 * M_PI / step), 4000);
+        for (int i = 1; i <= steps; i++)
+        {
+            camera.Turn = i * step;
+            draw(view, camera, i * .1f);
+            worst = std::max(worst, apart(world(view, camera), start));
+        }
+        CHECK(worst < .002f);
+    }
+    {
+        // It also looks up and down.
+        SunView view;
+        Camera camera {.6f, 6};
+        draw(view, camera, 0);
+        const auto start = world(view, camera);
+        float worst = 0;
+        for (int i = 1; i <= 200; i++)
+        {
+            camera.Down = .6f + .3f * std::sin(i * .05f);
+            camera.Turn = i * .02f;
+            draw(view, camera, 0);
+            worst = std::max(worst, apart(world(view, camera), start));
+        }
+        CHECK(worst < .002f);
+    }
+    {
+        // Another camera: the sun starts over the shoulder again.
+        SunView view;
+        Camera camera {.6f, 6, 1};
+        draw(view, camera, 0, false);
+        camera.Turn = 2.2f;
+        draw(view, camera, 0, false);
+        CHECK(std::abs(view.Sun[0] + high * .8f) < .003f);
+        // And so for another game.
+        camera.Turn = 2.3f;
+        draw(view, camera, 0, false);
+        CHECK(std::abs(view.Sun[0] + high * .8f) > .02f);
+        view.Forget();
+        draw(view, camera, 0, false);
+        CHECK(std::abs(view.Sun[0] + high * .8f) < .003f);
+    }
+    {
+        // Nothing moves but the figure, which also reaches the border of what the sun sees.
+        SunView view;
+        const Camera camera {.6f, 6};
+        draw(view, camera, 0);
+        const SunView first = view;
+        bool same = true;
+        for (int i = 1; i <= 60; i++)
+        {
+            draw(view, camera, i * .1f);
+            same = same && !std::memcmp(view.Lines, first.Lines, sizeof view.Lines) && !std::memcmp(view.Sun, first.Sun, sizeof view.Sun);
+        }
+        CHECK(same);
+        Frame frame;
+        const float z = 6 / std::tan(.6f);
+        frame.Now = camera.matrix(usual);
+        village(frame, camera, z);
+        SunView still;
+        CHECK(frame.find(still));
+        float before[4], step = 0;
+        std::copy_n(still.Lines[0], 4, before);
+        for (int i = 0; i < 40; i++)
+        {
+            Frame next;
+            next.Now = frame.Now;
+            village(next, camera, z);
+            quad(next, camera, {1.2f + i * .01f, 0, z}, {1.5f + i * .01f, 0, z}, {1.5f + i * .01f, 1, z}, {1.2f + i * .01f, 1, z});
+            CHECK(next.find(still));
+            // By whole texels, and never larger or smaller.
+            const float texels = (still.Lines[0][3] - before[3]) * SunView::Texels / 2;
+            step = std::max(step, std::abs(texels - std::round(texels)));
+            CHECK(still.Lines[0][0] == before[0]);
+        }
+        CHECK(step < .01f);
+    }
+}
+
+/// Worlds where things do not agree about what is up, and ground that is not level.
+void strange()
+{
+    const Camera camera {.7f, 6};
+    /// The matrix of something that leans away from the player by this angle, or to the right.
+    const auto leaning = [](const Camera& from, float back, float right = 0) {
+        const float s = std::sin(back), c = std::cos(back), a = std::sin(right), b = std::cos(right), scale = 4096 / std::tan(usual.View / 2);
+        const Place axes[3] = {from.way(b, -a * c, -a * s), from.way(a, b * c, b * s), from.way(0, -s, c)};
+        Matrix result {};
+        for (int i = 0; i < 3; i++)
+        {
+            result[i * 4] = s32(std::lround(axes[i].X * scale * .75f));
+            result[i * 4 + 1] = s32(std::lround(axes[i].Y * scale));
+            result[i * 4 + 3] = s32(std::lround(axes[i].Distance * 4096));
+        }
+        return result;
+    };
+    const auto away = [](const float (&a)[3], const float (&b)[3]) { return std::hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]); };
+    {
+        // The world is a log that rolls below the player. Every piece of it has a matrix of its own, and so do the
+        // trees on it. The camera stays where it is, so the sun does too.
+        const auto log = [&](SunView& view, float roll, float figure = 0, bool alike = false) {
+            const auto on = [](float x, float angle, float height) { return std::array<float, 3> {x, (20 + height) * std::cos(angle) - 20, 5 + (20 + height) * std::sin(angle)}; };
+            const float piece = .1f;
+            Frame frame;
+            for (int i = int(std::floor((-.3f - roll) / piece)); i * piece + roll < .9f; i++)
+            {
+                // The border of the picture cuts them.
+                const float place = i * piece + roll, from = alike ? place : std::max(place, -.3f), to = alike ? place + piece : std::min(place + piece, .9f);
+                const float side = alike ? 3 : 3 + (i * 7 % 5 + 5) % 5 * .3f;
+                if (to - from < .001f) continue;
+                frame.Now = leaning(camera, place + piece / 2);
+                quad(frame, camera, on(-side, from, 0), on(side, from, 0), on(side, to, 0), on(-side, to, 0));
+                if (i % 3 || place < -.3f) continue;
+                frame.Now = leaning(camera, place);
+                const float x = float((i / 3 % 5 + 5) % 5) - 2;
+                quad(frame, camera, on(x, place, 0), on(x + .8f, place, 0), on(x + .8f, place, 1.5f), on(x, place, 1.5f));
+            }
+            frame.Now = camera.matrix(usual, figure, .3f);
+            quad(frame, camera, on(-.2f, .1f, 1), on(.2f, .1f, 1), on(.2f + .1f * std::sin(figure), .13f, 1.1f), on(-.2f, .13f, 1));
+            return frame.find(view);
+        };
+        for (const float step : {.004f, -.008f, .006f})
+        {
+            // Pieces that all look the same could also turn back whenever one takes the place of another.
+            const bool alike = step == .006f;
+            SunView view;
+            CHECK(log(view, 0, 0, alike));
+            const SunView first = view;
+            float worst = 0, jump = 0;
+            for (int i = 1; i <= 400; i++)
+            {
+                const SunView last = view;
+                CHECK(log(view, i * step, 0, alike));
+                worst = std::max(worst, away(view.Sun, first.Sun));
+                jump = std::max(jump, away(view.Sun, last.Sun));
+            }
+            CHECK(worst < (alike ? .1f : .02f) && jump < (alike ? .006f : .001f));
+        }
+        // Someone who moves on it changes the picture a little. The shadows stand still.
+        SunView view;
+        log(view, .02f);
+        const SunView first = view;
+        bool same = true;
+        for (int i = 1; i <= 60; i++)
+        {
+            log(view, .02f, i * .1f);
+            same = same && !std::memcmp(view.Sun, first.Sun, sizeof view.Sun);
+        }
+        CHECK(same);
+    }
+    {
+        // Things that all lean another way, and a camera that looks up and down. Now the ground does turn with them.
+        const auto draw = [&](SunView& view, const Camera& from) {
+            Frame frame;
+            const float z = from.Height / std::tan(from.Down);
+            for (int i = 0; i < 6; i++)
+            {
+                frame.Now = leaning(from, .4f + .25f * i, .3f * i);
+                const float x = -3.f + i;
+                quad(frame, from, {x, 0, z - 2}, {x + 1, 0, z - 2}, {x + 1, 0, z + 2}, {x, 0, z + 2});
+            }
+            return frame.find(view);
+        };
+        SunView view;
+        Camera moving = camera;
+        CHECK(draw(view, moving) && std::abs(dot(view.Sun, moving.way(0, 1, 0)) - high) < .003f);
+        float worst = 0;
+        for (int i = 1; i <= 400; i++)
+        {
+            moving.Down = .7f + .25f * std::sin(i * .08f);
+            draw(view, moving);
+            worst = std::max(worst, std::abs(dot(view.Sun, moving.way(0, 1, 0)) - high));
+        }
+        CHECK(worst < .003f);
+    }
+    {
+        // The banks of a river go far into the distance, and one of them faces to the left and a little up. That is a
+        // lot of land, but the player sees it from the side.
+        Frame frame;
+        const float z = 6 / std::tan(.7f);
+        frame.Now = leaning(camera, .3f, .2f);
+        quad(frame, camera, {-1, 0, z - 1}, {1, 0, z - 1}, {1, 0, z + 1}, {-1, 0, z + 1});
+        frame.Now = leaning(camera, -.3f, .5f);
+        quad(frame, camera, {1, 0, z - 2}, {1.6f, 2, z - 2}, {1.6f, 2, z + 60}, {1, 0, z + 60});
+        SunView view;
+        CHECK(frame.find(view) && std::abs(dot(view.Sun, camera.way(0, 1, 0)) - high) < .003f);
+    }
+    {
+        // A camera close to the ground, as in a race. The ground is only a thin strip of the picture, and the back of a
+        // car fills more of it.
+        const Camera low {.12f, 1};
+        Frame frame;
+        frame.Now = leaning(low, .3f, .2f);
+        quad(frame, low, {-6, 0, 12}, {6, 0, 12}, {6, 0, 60}, {-6, 0, 60});
+        frame.Now = leaning(low, -.7f, .1f);
+        quad(frame, low, {-1, .3f, 5}, {1, .3f, 5}, {1, 1.4f, 5.6f}, {-1, 1.4f, 5.6f});
+        SunView view;
+        CHECK(frame.find(view) && std::abs(dot(view.Sun, low.way(0, 1, 0)) - high) < .01f);
+    }
+    {
+        // The player walks up a hill until nothing level is left in the picture. The hill has the matrix of the world.
+        const auto hill = [&](SunView& view, float level) {
+            Frame frame;
+            const float z = 6 / std::tan(.7f);
+            frame.Now = camera.matrix(usual);
+            if (level > 0) quad(frame, camera, {-2, 0, z - 2}, {2, 0, z - 2}, {2, 0, z - 2 + level}, {-2, 0, z - 2 + level});
+            quad(frame, camera, {-2, 0, z - 2 + level}, {2, 0, z - 2 + level}, {2, 1.6f, z + level}, {-2, 1.6f, z + level});
+            frame.find(view);
+            return std::abs(dot(view.Sun, camera.way(0, 1, 0)) - high);
+        };
+        SunView view;
+        CHECK(hill(view, 3) < .002f);
+        float worst = 0;
+        for (int i = 60; i >= 0; i--) worst = std::max(worst, hill(view, i * .05f));
+        for (int i = 0; i < 60; i++) worst = std::max(worst, hill(view, 0));
+        CHECK(worst < .002f);
     }
 }
 }
@@ -367,6 +1049,9 @@ int main()
         CHECK(!ViewDepth::IsFlat(frame.add(lenses[0], {{0, 0, 1}, {1, 0, 1}, {1, 1, 2}})));
     }
     sun();
+    casters();
+    turning();
+    strange();
     printf("%d of %d checks passed\n", passed, passed + failed);
     return failed > 0;
 }

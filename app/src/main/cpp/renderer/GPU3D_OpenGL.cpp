@@ -909,7 +909,7 @@ void GLRenderer::RenderSceneChunk(const GPU3D& gpu3d, int y, int h)
     // What has no place in the space of the others neither gets a shadow nor throws one.
     if (Packs->DrawLight)
     {
-        Packs->Light.Draw(MainFramebuffer, DepthBufferTex, ScreenW, ScreenH);
+        Packs->Light.Draw(MainFramebuffer, DepthBufferTex, ClearVertexArrayID, ScreenW, ScreenH);
 
         glActiveTexture(GL_TEXTURE0);
         glBindTexture(GL_TEXTURE_2D, TexMemID);
@@ -1432,7 +1432,7 @@ void GLRenderer::RenderFrame(GPU& gpu)
         u32 flags = 0;
         if (gpu.GPU3D.RenderPolygonRAM[0]->WBuffer) flags |= RenderFlag_WBuffer;
 
-        Packs->DrawLight = Packs->Light.BeginFrame(&gpu.GPU3D.RenderPolygonRAM[0], int(gpu.GPU3D.RenderNumPolygons));
+        Packs->DrawLight = Packs->Light.BeginFrame(&gpu.GPU3D.RenderPolygonRAM[0], int(gpu.GPU3D.RenderNumPolygons), gpu.GPU3D.PolygonRAM, ScreenW / ScaleFactor, 192);
 
         int npolys = 0;
         int firsttrans = -1;
@@ -1467,6 +1467,15 @@ void GLRenderer::RenderFrame(GPU& gpu)
         glBindVertexArray(VertexArrayID);
         glBufferSubData(GL_ELEMENT_ARRAY_BUFFER, 0, NumIndices * 2, IndexBuffer);
         glBufferSubData(GL_ELEMENT_ARRAY_BUFFER, EdgeIndicesOffset * 2, NumEdgeIndices * 2, IndexBuffer + EdgeIndicesOffset);
+
+        static const std::string opaque = std::string(kShaderHeader) + kRenderFSCommon + kRenderFS_ZO;
+        if (Packs->DrawLight && Packs->Light.DrawSun(opaque))
+        {
+            glBindVertexArray(VertexArrayID);
+            glBindFramebuffer(GL_FRAMEBUFFER, MainFramebuffer);
+            glViewport(0, 0, ScreenW, ScreenH);
+            CurShaderID = -1;
+        }
 
         RenderSceneChunk(gpu.GPU3D, 0, 192);
     }

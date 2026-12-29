@@ -72,6 +72,9 @@ object MelonEmulator {
     /** Puts a thin light on the edges of things in the 3D world, by a value of [me.magnum.melonds.profiles.Field.rim]. Needs the OpenGL renderer. */
     external fun setRimLight(strength: Int)
 
+    /** Puts a sun over the 3D world, so that things throw shadows, by a value of [me.magnum.melonds.profiles.Field.sun]. Needs the OpenGL renderer. */
+    external fun setSunShadows(strength: Int)
+
     /** How many textures the last frame had to show as they were, because the better ones are still being drawn. */
     external fun getMissingTextures(): Int
 

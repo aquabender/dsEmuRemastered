@@ -130,6 +130,11 @@
           "type": "integer",
           "minimum": 0,
           "maximum": 2
+        },
+        "sun": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2
         }
       },
       "additionalProperties": false,
@@ -229,6 +234,11 @@
           "maximum": 2
         },
         "rim": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2
+        },
+        "sun": {
           "type": "integer",
           "minimum": 0,
           "maximum": 2

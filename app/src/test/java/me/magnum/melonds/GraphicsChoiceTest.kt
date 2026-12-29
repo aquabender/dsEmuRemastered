@@ -50,6 +50,7 @@ class GraphicsChoiceTest {
         bringsOpenGlAndStaysOutOfOriginal(Field.textures, "Original", "Smooth", "Sharp") { it.textures }
         bringsOpenGlAndStaysOutOfOriginal(Field.shadows, "Off", "Soft", "Strong") { it.shadows }
         bringsOpenGlAndStaysOutOfOriginal(Field.rim, "Off", "Soft", "Strong") { it.rim }
+        bringsOpenGlAndStaysOutOfOriginal(Field.sun, "Off", "Soft", "Strong") { it.sun }
     }
 
     private fun bringsOpenGlAndStaysOutOfOriginal(field: Field, vararg names: String, used: (GraphicsChoice) -> Int) {
@@ -78,7 +79,7 @@ class GraphicsChoiceTest {
     }
 
     @Test fun invalidImportsAreRejectedAndOldProfilesInheritGlobalChoices() {
-        for ((name, bad) in listOf("scale3d" to 9, "touchFilter" to -1, "topFilter" to 4, "textures" to 3, "textures" to -1, "shadows" to 3, "shadows" to -1, "rim" to 3)) {
+        for ((name, bad) in listOf("scale3d" to 9, "touchFilter" to -1, "topFilter" to 4, "textures" to 3, "textures" to -1, "shadows" to 3, "shadows" to -1, "rim" to 3, "sun" to 3)) {
             assertTrue(runCatching { profile.copy(overrides = mapOf(name to bad)).encode() }.isFailure)
         }
         val old = GraphicsChoice.from(GameProfile(2, key, mapOf("steering" to 1)), true)

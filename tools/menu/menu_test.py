@@ -206,10 +206,13 @@ def settings():
     check('Graphics: 4x is in the profile', profile().get('scale3d') == 4)
     press(DOWN, RIGHT, wait=.5)
     check('Graphics: Smooth textures are in the profile', profile().get('textures') == 1)
+    press(DOWN, RIGHT, DOWN, RIGHT, RIGHT, DOWN, RIGHT, wait=.5)
+    check('Graphics: soft shadows, rim light and sun shadows each have their own switch',
+          [profile().get(name) for name in ('shadows', 'rim', 'sun')] == [1, 2, 1], profile())
     press(DOWN, RIGHT, DOWN, RIGHT, RIGHT, wait=.5)
     values = profile()
     check('Graphics: each screen has its own filter', (values.get('topFilter'), values.get('touchFilter')) == (1, 2))
-    press(UP, UP, UP, UP, LEFT, wait=.5)
+    press(UP, UP, UP, UP, UP, UP, UP, LEFT, wait=.5)
     on = Screen().on
     check('Graphics: Original is on and never saved', profile() == values and 'Picture: Original' in on, profile(), on)
     press(RIGHT)

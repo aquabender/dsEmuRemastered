@@ -59,15 +59,60 @@ It needs OpenGL ES 3.1, like a higher 3D resolution. If the software renderer is
 
 ## Light
 
-The DS has light for its 3D models, but no shadows between them. The renderer has some of what the other three parts need, and the rest has to be found out:
+The DS has light for its 3D models, but no shadows between them. The other three parts add some. Each one is off at first and has the choices Off, Soft and Strong. They can all be on together, also with sharper textures, an HD pack or a wide picture.
 
-| Part | What the renderer has | What is missing |
-| --- | --- | --- |
-| Soft shadows in corners | The depth of every pixel | How depth turns into distance. No game says it, but the corners of its surfaces show it. The lens hardly matters, any one gives nearly the same shadows. Water and other see-through surfaces have to be drawn after the shadows |
-| Rim light | Depth, and a number for the polygon of every pixel | The direction of a surface. It has to be worked out from the depth |
-| Sun shadows | The corners of every polygon in the picture | Where the sun is, because no game says that. Things outside of the picture cannot throw a shadow into it |
+**How they get into the picture.** The renderer draws everything that is not see-through first. After that it knows how deep every pixel lies, and the light is added. Then come water, glass, the game's own shadows and everything else that is see-through.
 
-What cannot be found out for a game stays off there. This section gets its own description when each part is built.
+**What gets no light**
+
+- The 2D layers, and what a game draws flat with the 3D hardware, such as numbers and letters. That is drawn after the light, so it does not throw a shadow either.
+- See-through surfaces, and the parts of a figure that use a see-through picture.
+- A scene without perspective. There is no distance in it.
+
+They need OpenGL ES 3.1. If the software renderer is set for all games, each choice also switches this game to OpenGL with 4×, as sharper textures do.
+
+## Soft shadows
+
+Where two surfaces meet, less light arrives. A DS does not know that, so a crate looks as if it hangs over the floor. This part darkens the corners of rooms, the foot of walls and the ground under things. Strong is about one and a half times as dark as Soft.
+
+1. A depth is not a distance yet, and no game says how one turns into the other. But the corners of its surfaces have both. Where a game sorts by distance, as both games of the owner do, the depth is the distance itself. For all others the app looks for the rule that fits most of the picture.
+2. The app works out which way the surface under a pixel faces, and looks at 12 places around it, up to 14 pixels of the DS away. The more of them stand out in front of the surface, the darker it gets.
+3. The places are turned from pixel to pixel, and then the result is smoothed along each surface, but not across its edges.
+
+## Rim light
+
+A thin line of light along the edges sets figures and objects off from what is behind them. Strong is twice as bright as Soft.
+
+1. The light comes from above and a little from the left. The app looks up to two pixels of the DS that way. If the surface ends there and something further away follows, the pixel gets light.
+2. A floor also gets further away from pixel to pixel, but evenly, so it gets none. Blades of grass and leaves get none either, because they would be nothing but edge.
+3. The brighter a color already is, the less light it gets. So white stays white and nothing turns into a glare.
+
+## Sun shadows
+
+A sun stands over the scene, and things throw a shadow on the ground and on each other. Strong is about one and a half times as dark as Soft.
+
+**Where the sun is.** Hardly any game says where its sun is. So it always stands behind the left shoulder of the player at first, about halfway up. When the camera turns, it stays where it is in the world. A new scene starts with the sun behind the left shoulder again.
+
+**Which way is up.** No game says that either, so the app finds it out from what the game sends for every frame:
+
+1. Each thing comes with three axes. Most things stand upright, so nearly all of them share one axis, and a good part of the ground faces that way. This is up.
+2. Where the things do not agree, up is the way that most of the ground faces. A small change of the ground does not move the sun, and a larger one moves it slowly.
+3. The axes also tell how the camera turns from one frame to the next, and how wide its lens is.
+4. In a few games the world rolls below the player like a log, as in Animal Crossing. The ground turns there, but the camera does not. The app notices that, and the sun stays where it is.
+
+**How the shadows are made**
+
+1. The app keeps every surface that a game sends for a frame, before the DS leaves out what the player does not see. So a tree beside the picture still throws its shadow into it.
+2. These surfaces are drawn once more as the sun sees them. Leaves and fences keep their holes.
+3. What the sun does not see from there lies in the shadow. Surfaces that face away from the sun stay as the game shows them, because games have their own light for that.
+
+**What it cannot do.** This is why it may not fit every game:
+
+- The app does not know about night, houses and caves. The sun shines there too. It passes through a wall that it sees from the outside, so that a room does not get dark.
+- What a game does not send throws no shadow. Many games leave things out as soon as they are outside of the picture. Then their shadow goes with them.
+- The round shadows that many games put under their figures stay, next to the new ones.
+- A figure or a tree that is a flat picture throws the shadow of a flat picture.
+- Shadows end where the scene is far away, at three times its usual distance.
 
 ## Steps
 

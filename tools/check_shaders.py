@@ -61,6 +61,7 @@ def shaders():
     yield 'light.vert', light['VertexShader']
     for name in ('Shade', 'Smooth', 'Apply'):
         yield f'light{name}.frag', light['Header'] + light['Common'] + light[name + 'Shader']
+    yield 'sun.vert', light['Header'] + light['SunVertexShader']
 
 
 def main():

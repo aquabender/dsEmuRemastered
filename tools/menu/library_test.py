@@ -303,7 +303,7 @@ def names():
 
 def tabs():
     states.fresh()
-    library(profiles=values(widescreen=3, scale3d=4, textures=1, layout=1))
+    library(profiles=values(widescreen=3, scale3d=4, textures=1, shadows=2, rim=1, sun=2, layout=1))
     to('Prism Isle')
     press(A, wait=.1)
     wanted = settled()
@@ -326,6 +326,8 @@ def tabs():
           and not Screen().has('Picture'), profile())
     press(DOWN, RIGHT, wait=.6)
     check('Graphics: Smooth textures are in the profile', profile().get('textures') == 1, profile())
+    press(DOWN, RIGHT, RIGHT, DOWN, RIGHT, DOWN, RIGHT, RIGHT, wait=.6)
+    check('Graphics: so are soft shadows, rim light and sun shadows', [profile().get(name) for name in ('shadows', 'rim', 'sun')] == [2, 1, 2], profile())
     press(B, wait=1)
     press(A, wait=.1)
     check('the game starts with all of it', settled() == wanted)

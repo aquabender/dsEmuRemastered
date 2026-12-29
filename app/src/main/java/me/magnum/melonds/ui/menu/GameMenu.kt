@@ -364,6 +364,8 @@ internal abstract class GameMenu(
             profile[Field.shadows]) { set(Field.shadows, it) }
         if (canScale) choice("Rim light", "A thin light along the edges of figures and objects", Field.rim.labels.asList(),
             profile[Field.rim]) { set(Field.rim, it) }
+        if (canScale) choice("Sun shadows", "Things throw a shadow on the ground. May not fit every game", Field.sun.labels.asList(),
+            profile[Field.sun]) { set(Field.sun, it) }
         val filters = listOf("Auto", "Pixels", "Smooth", "Sharp")
         choice("Top screen filter", "How the picture is enlarged", filters, profile[Field.topFilter]) { set(Field.topFilter, it) }
         choice("Touch screen filter", null, filters, profile[Field.touchFilter]) { set(Field.touchFilter, it) }
