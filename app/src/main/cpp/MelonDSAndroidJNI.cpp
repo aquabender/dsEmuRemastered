@@ -27,6 +27,7 @@
 #include "RetroAchievementsMapper.h"
 #include "performancehint/ThreadSafePerformanceHintSession.h"
 #include "performancehint/PerformanceHintManagerFactory.h"
+#include "renderer/GlCompat.h"
 #include "renderer/Widescreen.h"
 #include "renderer/SceneLight.h"
 #include "renderer/TextureFilter.h"
@@ -258,6 +259,17 @@ JNIEXPORT void JNICALL
 Java_me_magnum_melonds_MelonEmulator_setSunShadows(JNIEnv*, jobject, jint strength)
 {
     Twinleaf::SceneLight::Sun = strength;
+}
+
+JNIEXPORT jstring JNICALL
+Java_me_magnum_melonds_MelonEmulator_takeShaderProblem(JNIEnv* env, jobject)
+{
+    std::string text = Twinleaf::Gl::TakeProblem();
+    if (text.empty()) return nullptr;
+    // The text comes from the maker of the graphics chip, and Java only takes a kind of UTF-8.
+    for (char& letter : text)
+        if (letter != '\n' && (letter < ' ' || letter > '~')) letter = '?';
+    return env->NewStringUTF(text.c_str());
 }
 
 JNIEXPORT jint JNICALL

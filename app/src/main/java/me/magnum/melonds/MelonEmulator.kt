@@ -78,6 +78,9 @@ object MelonEmulator {
     /** How many textures the last frame had to show as they were, because the better ones are still being drawn. */
     external fun getMissingTextures(): Int
 
+    /** Why the graphics chip refused a part of the picture that the DS does not have, such as a kind of light. Says it only once. */
+    external fun takeShaderProblem(): String?
+
     external fun setupCheats(cheats: Array<Cheat>)
 
     external fun setupAchievements(achievements: Array<RASimpleAchievement>, leaderboards: Array<RASimpleLeaderboard>, richPresenceScript: String?)

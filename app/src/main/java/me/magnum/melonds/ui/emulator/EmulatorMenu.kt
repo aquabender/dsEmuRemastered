@@ -6,9 +6,11 @@ import android.view.View
 import android.widget.LinearLayout
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import me.magnum.melonds.MelonEmulator
 import me.magnum.melonds.R
 import me.magnum.melonds.domain.model.SaveStateSlot
 import me.magnum.melonds.domain.model.rom.Rom
+import me.magnum.melonds.impl.system.CrashReport
 import me.magnum.melonds.profiles.CartInfo
 import me.magnum.melonds.ui.emulator.model.EmulatorState
 import me.magnum.melonds.ui.emulator.model.LaunchArgs
@@ -40,7 +42,10 @@ internal class EmulatorMenu(private val activity: EmulatorActivity) : GameMenu(a
         MenuPage("Controls", R.drawable.menu_controls, ::moveStick) { controls() },
         rom?.let { MenuPage("Cheats", R.drawable.menu_cheats) { cheats() } },
         rom?.let { MenuPage("Packs", R.drawable.menu_packs) { packs() } },
-        MenuPage("System", R.drawable.menu_system) { system("press Reset in the Games tab") },
+        MenuPage("System", R.drawable.menu_system) {
+            MelonEmulator.takeShaderProblem()?.let { CrashReport.problem("The graphics chip cannot draw a part of the picture", it) }
+            system("press Reset in the Games tab")
+        },
     )
     override val menu = TabbedMenu(activity, pages, ::header, "L1  R1   Change tab       A   Choose       B   Resume",
         shrinkPicture = activity::shrinkPicture) {

@@ -74,10 +74,7 @@ GLuint BuildPackShader(const char* vs, const char* fs)
     const std::string vertex = TextureReplacer::PatchVertexShader(std::string(kShaderHeader) + kRenderVSCommon + vs);
     const std::string common = TextureReplacer::PatchFragmentShader(std::string(kShaderHeader) + kRenderFSCommon);
     GLuint prog = 0;
-    if (vertex.empty() || common.empty() || !OpenGL::CompileVertexFragmentProgram(prog,
-            Gl::Source(vertex),
-            Gl::Source(common + fs),
-            "PackShader",
+    if (vertex.empty() || common.empty() || !Gl::Build(prog, vertex, common + fs, "PackShader",
             {{"vPosition", 0}, {"vColor", 1}, {"vTexcoord", 2}, {"vPolygonAttr", 3}, {"vLimits", 4}},
             {{"oColor", 0}, {"oAttr", 1}}))
         return 0;

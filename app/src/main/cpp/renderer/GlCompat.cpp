@@ -2,6 +2,8 @@
 
 #include <EGL/egl.h>
 #include <string.h>
+#include <mutex>
+#include <utility>
 
 namespace Twinleaf::Gl
 {
@@ -12,6 +14,9 @@ bool Es32;
 float Anisotropy = 1;
 PFNGLCOLORMASKIPROC IndexedMask;
 bool Whole[2] = {true, true};
+
+std::mutex ProblemLock;
+std::string Problem;
 
 bool HasExtension(const char* name)
 {
@@ -51,6 +56,47 @@ std::string Source(const std::string& text)
     const std::string core = "#version 320 es";
     if (Es32 || text.compare(0, core.size(), core) != 0) return text;
     return "#version 310 es" + text.substr(core.size());
+}
+
+bool Build(GLuint& program, const std::string& vertex, const std::string& fragment, const char* name,
+    const std::initializer_list<melonDS::OpenGL::AttributeTarget>& inputs, const std::initializer_list<melonDS::OpenGL::AttributeTarget>& outputs)
+{
+    if (melonDS::OpenGL::CompileVertexFragmentProgram(program, Source(vertex), Source(fragment), name, inputs, outputs)) return true;
+    program = 0;
+
+    // The core writes the reason only into Android's log, which nobody sees without a PC.
+    const auto text = [](GLenum what) { return std::string(reinterpret_cast<const char*>(glGetString(what))); };
+    std::string reason = std::string(name) + " on " + text(GL_RENDERER) + ", " + text(GL_VERSION);
+    const std::pair<GLenum, const std::string&> parts[] = {{GL_VERTEX_SHADER, vertex}, {GL_FRAGMENT_SHADER, fragment}};
+    bool fine = true;
+    for (const auto& [kind, code] : parts)
+    {
+        const GLuint shader = glCreateShader(kind);
+        const std::string source = Source(code);
+        const char* start = source.c_str();
+        GLint good = 0;
+        glShaderSource(shader, 1, &start, nullptr);
+        glCompileShader(shader);
+        glGetShaderiv(shader, GL_COMPILE_STATUS, &good);
+        if (!good)
+        {
+            char log[2000] = "";
+            glGetShaderInfoLog(shader, sizeof log, nullptr, log);
+            reason += std::string(kind == GL_VERTEX_SHADER ? "\nVertex shader: " : "\nFragment shader: ") + log;
+            fine = false;
+        }
+        glDeleteShader(shader);
+    }
+    if (fine) reason += "\nBoth parts are fine, but they do not work together.";
+    std::lock_guard lock(ProblemLock);
+    Problem = std::move(reason);
+    return false;
+}
+
+std::string TakeProblem()
+{
+    std::lock_guard lock(ProblemLock);
+    return std::exchange(Problem, {});
 }
 
 void ColorMaski(GLuint buffer, GLboolean r, GLboolean g, GLboolean b, GLboolean a)

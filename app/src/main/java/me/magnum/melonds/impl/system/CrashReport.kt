@@ -99,9 +99,11 @@ class CrashReport(private val context: Context) {
         @Volatile private var watching: CrashReport? = null
 
         /** Something went wrong, and the app goes on without it. The owner may only see that a panel stays black, so this says why. */
-        fun problem(what: String, error: Throwable) {
-            Log.w("Twinleaf", what, error)
-            watching?.run { runCatching { problemNote.writeText("$what\n${Log.getStackTraceString(error)}") } }
+        fun problem(what: String, error: Throwable) = problem(what, Log.getStackTraceString(error))
+
+        fun problem(what: String, details: String) {
+            Log.w("Twinleaf", "$what\n$details")
+            watching?.run { runCatching { problemNote.writeText("$what\n$details") } }
         }
 
         /** The thread that crashed and where it was, out of Android's record of a crash in native code. */

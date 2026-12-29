@@ -2,8 +2,10 @@
 // which is all the Android simulator offers. On 3.2 they make the calls the core made.
 #pragma once
 
+#include <initializer_list>
 #include <string>
 
+#include "OpenGLSupport.h"
 #include "PlatformOGL.h"
 #include <GLES2/gl2ext.h>
 
@@ -15,6 +17,14 @@ void Detect();
 
 /// Core shader source, relabeled for the current context. No core shader needs a 3.2 feature.
 std::string Source(const std::string& text);
+
+/// Builds a program from shaders that the core does not have. If the graphics chip of this device refuses them, the game
+/// goes on without that part, and the reason is kept for TakeProblem.
+bool Build(GLuint& program, const std::string& vertex, const std::string& fragment, const char* name,
+    const std::initializer_list<melonDS::OpenGL::AttributeTarget>& inputs, const std::initializer_list<melonDS::OpenGL::AttributeTarget>& outputs);
+
+/// Why the last Build failed, or nothing if it did not or if somebody has asked already. Any thread may call this.
+std::string TakeProblem();
 
 /// glColorMaski for the two scene buffers, color (0) and attributes (1).
 void ColorMaski(GLuint buffer, GLboolean r, GLboolean g, GLboolean b, GLboolean a);

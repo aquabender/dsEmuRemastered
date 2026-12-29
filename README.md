@@ -203,7 +203,7 @@ On Linux or macOS use your SDK and JDK paths and `./gradlew`. For an offline ins
 
 ## Troubleshooting
 
-The debug **Twinleaf · Panel test** launcher runs without a ROM. A swaps, X assigns, and the same controls are available at the top of the host. Its frame numbers count diagnostic ticks. To troubleshoot a missing LCD, turn on both displays, reopen the app and use **Display → Which panel is which**. If Android refuses the window, both images remain on the host. Reconnect the display and choose it there again. **System → Last problem** then says what went wrong, and **Last crash** why the app ended. **Share** there gives you the text for a report. A virtual overlay cannot verify a physical touchscreen or panel latency.
+The debug **Twinleaf · Panel test** launcher runs without a ROM. A swaps, X assigns, and the same controls are available at the top of the host. Its frame numbers count diagnostic ticks. To troubleshoot a missing LCD, turn on both displays, reopen the app and use **Display → Which panel is which**. If Android refuses the window, both images remain on the host. Reconnect the display and choose it there again. **System → Last problem** then says what went wrong, and **Last crash** why the app ended. **Last problem** also has the reason if a switch in **Graphics** does nothing because the graphics chip refuses it. **Share** there gives you the text for a report. A virtual overlay cannot verify a physical touchscreen or panel latency.
 
 ## Source and attribution
 

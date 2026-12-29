@@ -356,8 +356,7 @@ bool SceneLight::Prepare(int width, int height)
         Ready = true;
         for (int i = 0; i < Programs && Ready; i++)
         {
-            Ready = OpenGL::CompileVertexFragmentProgram(Program[i], Gl::Source(VertexShader), Gl::Source(std::string(Header) + Common + parts[i]),
-                "SceneLight", {{"vPosition", 0}}, {{"oColor", 0}});
+            Ready = Gl::Build(Program[i], VertexShader, std::string(Header) + Common + parts[i], "SceneLight", {{"vPosition", 0}}, {{"oColor", 0}});
             if (!Ready) break;
             glUseProgram(Program[i]);
             glUniform1i(glGetUniformLocation(Program[i], "Depth"), 0);
@@ -365,8 +364,7 @@ bool SceneLight::Prepare(int width, int height)
             glUniform1i(glGetUniformLocation(Program[i], "SunMap"), SunUnit);
             glUniform1i(glGetUniformLocation(Program[i], "Color"), ColorUnit);
         }
-        if (!Ready) Platform::Log(Platform::LogLevel::Error, "There is no light because its shaders failed to build\n");
-        else
+        if (Ready)
         {
             // A spiral, so that the places are spread over all directions and distances.
             float places[Places][2];
@@ -421,13 +419,9 @@ void SceneLight::PrepareSun(const std::string& fragment)
 {
     if (SunTried) return;
     SunTried = true;
-    if (!OpenGL::CompileVertexFragmentProgram(SunProgram, Gl::Source(std::string(Header) + SunVertexShader), Gl::Source(fragment), "SunMap",
+    if (!Gl::Build(SunProgram, std::string(Header) + SunVertexShader, fragment, "SunMap",
             {{"vPlace", 0}, {"vTexcoord", 1}, {"vPolygonAttr", 2}}, {{"oColor", 0}, {"oAttr", 1}}))
-    {
-        SunProgram = 0;
-        Platform::Log(Platform::LogLevel::Error, "There is no sun because its shaders failed to build\n");
         return;
-    }
     glUniformBlockBinding(SunProgram, glGetUniformBlockIndex(SunProgram, "uConfig"), 0);
     glUseProgram(SunProgram);
     glUniform1i(glGetUniformLocation(SunProgram, "TexMem"), 0);

@@ -72,6 +72,8 @@ The DS has light for its 3D models, but no shadows between them. The other three
 
 They need OpenGL ES 3.1. If the software renderer is set for all games, each choice also switches this game to OpenGL with 4×, as sharper textures do.
 
+If the graphics chip of a device refuses one of the new shaders, the game goes on without that part. At the end of the System tab, **Last problem** then has the reason, in the words of the chip's driver.
+
 ## Soft shadows
 
 Where two surfaces meet, less light arrives. A DS does not know that, so a crate looks as if it hangs over the floor. This part darkens the corners of rooms, the foot of walls and the ground under things. Strong is about one and a half times as dark as Soft.
