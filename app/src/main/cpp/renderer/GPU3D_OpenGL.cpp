@@ -42,14 +42,14 @@ namespace Gl = Twinleaf::Gl;
 
 namespace
 {
-// Other core files share the class layout in GPU3D_OpenGL.h, so what a pack adds to a
+// Other core files share the class layout in GPU3D_OpenGL.h, so what better textures add to a
 // renderer is kept here. Only the emulation thread uses it.
 struct PackState
 {
     TextureReplacer Textures;
     GLuint Shader[16] {};
     bool ShadersTried = false, ShadersReady = false;
-    // Whether this frame can use pack textures, and what each polygon in PolygonList binds.
+    // Whether this frame can use better textures, and what each polygon in PolygonList binds.
     bool Active = false;
     u32 Bindings[2048] {};
 };
@@ -1226,7 +1226,7 @@ void GLRenderer::RenderFrame(GPU& gpu)
             (Packs->Shader[RenderFlag_Trans] = BuildPackShader(kRenderVS_Z, kRenderFS_ZT)) &&
             (Packs->Shader[RenderFlag_Trans | RenderFlag_WBuffer] = BuildPackShader(kRenderVS_W, kRenderFS_WT));
         if (!Packs->ShadersReady)
-            Platform::Log(Platform::LogLevel::Error, "Pack textures are off because their shaders failed to build\n");
+            Platform::Log(Platform::LogLevel::Error, "Better textures are off because their shaders failed to build\n");
     }
     Packs->Active = Packs->Active && Packs->ShadersReady;
 
@@ -1395,7 +1395,7 @@ void GLRenderer::RenderFrame(GPU& gpu)
 
             SetupPolygon(&PolygonList[npolys], gpu.GPU3D.RenderPolygonRAM[i]);
             Packs->Bindings[npolys] = Packs->Active && (gpu.GPU3D.RenderDispCnt & (1<<0))
-                ? Packs->Textures.Resolve(gpu.GPU3D.RenderPolygonRAM[i]->TexParam, gpu.GPU3D.RenderPolygonRAM[i]->TexPalette)
+                ? Packs->Textures.Resolve(*gpu.GPU3D.RenderPolygonRAM[i])
                 : 0;
             if (firsttrans < 0 && gpu.GPU3D.RenderPolygonRAM[i]->Translucent)
                 firsttrans = npolys;

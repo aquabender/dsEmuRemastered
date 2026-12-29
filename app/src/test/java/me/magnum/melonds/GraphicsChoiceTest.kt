@@ -3,6 +3,7 @@ package me.magnum.melonds
 import me.magnum.melonds.domain.model.RendererConfiguration
 import me.magnum.melonds.domain.model.VideoFiltering
 import me.magnum.melonds.domain.model.VideoRenderer
+import me.magnum.melonds.profiles.Field
 import me.magnum.melonds.profiles.GameKey
 import me.magnum.melonds.profiles.GameProfile
 import me.magnum.melonds.profiles.GraphicsChoice
@@ -45,8 +46,33 @@ class GraphicsChoiceTest {
         }
     }
 
+    @Test fun texturesBringOpenGlAndStayOutOfOriginal() {
+        val global = base.copy(renderer = VideoRenderer.OPENGL, internalResolutionScaling = 2)
+        for ((style, name) in listOf("Original", "Smooth", "Sharp").withIndex()) {
+            val saved = GameProfile.decode(GameProfile.empty(key).with(Field.textures, style).encode(), key)
+            assertEquals(name, Field.textures.describe(saved[Field.textures]))
+            val choice = GraphicsChoice.from(saved, true)
+            assertEquals(style, choice.textures)
+            // Their detail needs more pixels than the DS had. Who already has OpenGL keeps the own scale.
+            assertEquals(if (style == 0) base else base.copy(renderer = VideoRenderer.OPENGL, internalResolutionScaling = 4), choice.renderer(base))
+            assertEquals(global, choice.renderer(global))
+            assertEquals(3, GraphicsChoice.from(saved.with(Field.scale3d, 3), true).renderer(base).resolutionScaling)
+
+            val original = choice.copy(original = true)
+            assertEquals(0, original.textures)
+            assertEquals(VideoRenderer.SOFTWARE, original.renderer(global).renderer)
+            assertEquals(style, original.copy(original = false).textures)
+            // The choice stays in the profile of a device that cannot do it.
+            val unsupported = GraphicsChoice.from(saved, false)
+            assertEquals(0, unsupported.textures)
+            assertEquals(base, unsupported.renderer(base))
+        }
+        assertEquals(0, GraphicsChoice.from(profile, true).textures)
+        assertEquals(0, GraphicsChoice.from(null, true).textures)
+    }
+
     @Test fun invalidImportsAreRejectedAndOldProfilesInheritGlobalChoices() {
-        for ((name, bad) in listOf("scale3d" to 9, "touchFilter" to -1, "topFilter" to 4)) {
+        for ((name, bad) in listOf("scale3d" to 9, "touchFilter" to -1, "topFilter" to 4, "textures" to 3, "textures" to -1)) {
             assertTrue(runCatching { profile.copy(overrides = mapOf(name to bad)).encode() }.isFailure)
         }
         val old = GraphicsChoice.from(GameProfile(2, key, mapOf("steering" to 1)), true)

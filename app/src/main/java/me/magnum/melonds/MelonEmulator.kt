@@ -63,6 +63,12 @@ object MelonEmulator {
 
     external fun getWideWorldState(): Int
 
+    /** Draws textures without their coarse pixels, by a value of [me.magnum.melonds.profiles.Field.textures]. Needs the OpenGL renderer. */
+    external fun setTextures(style: Int)
+
+    /** How many textures the last frame had to show as they were, because the better ones are still being drawn. */
+    external fun getMissingTextures(): Int
+
     external fun setupCheats(cheats: Array<Cheat>)
 
     external fun setupAchievements(achievements: Array<RASimpleAchievement>, leaderboards: Array<RASimpleLeaderboard>, richPresenceScript: String?)

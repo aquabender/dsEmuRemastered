@@ -1,4 +1,5 @@
-// Finds DS textures in video memory by content and binds the pack's version of them.
+// Finds DS textures in video memory by content and binds a better version of them: the image of a
+// pack, or else the same picture without its coarse pixels, see TextureFilter.h.
 // Lives on the emulation thread, beside one GLRenderer.
 #pragma once
 
@@ -9,9 +10,10 @@
 #include <vector>
 
 #include "PlatformOGL.h"
+#include "TextureFilter.h"
 #include "TexturePack.h"
 
-namespace melonDS { class GPU; }
+namespace melonDS { class GPU; struct Polygon; }
 
 namespace Twinleaf
 {
@@ -19,7 +21,7 @@ namespace Twinleaf
 class TextureReplacer
 {
 public:
-    /// The texture unit pack images use. The core uses 0 and 1.
+    /// The texture unit these images use. The core uses 0 and 1.
     static constexpr int Unit = 2;
 
     /// Set in the first polygon attribute, whose low bits the DS leaves unused.
@@ -31,12 +33,12 @@ public:
     TextureReplacer& operator=(const TextureReplacer&) = delete;
     ~TextureReplacer();
 
-    /// Picks up the current pack, video memory changes and finished images.
+    /// Picks up the current pack and style, video memory changes and finished images.
     /// Returns false when nothing can be replaced this frame.
     bool BeginFrame(melonDS::GPU& gpu);
 
     /// What to bind for a polygon, or 0 to draw the original art.
-    u32 Resolve(u32 textureParam, u32 texturePalette);
+    u32 Resolve(const melonDS::Polygon& polygon);
 
     /// Binds a value from Resolve. Zero leaves the last image bound.
     void Bind(u32 binding);
@@ -54,6 +56,8 @@ private:
         const std::vector<TexturePack::Option>* Options = nullptr;
         /// Palette entries the texels can show, in hashing order. Filled in when first needed.
         std::vector<u16> Colors;
+        /// The first and the last of them in memory.
+        u16 LowestColor = 0, HighestColor = 0;
         bool Fresh = false, ColorsKnown = false;
     };
 
@@ -72,10 +76,58 @@ private:
         int Image = -1;
     };
 
+    /// All that makes a difference for the filter.
+    struct Content
+    {
+        u64 Texels = 0, Colors = 0;
+        /// The register without the address.
+        u32 Attributes = 0;
+
+        bool operator==(const Content& other) const
+        {
+            return Texels == other.Texels && Colors == other.Colors && Attributes == other.Attributes;
+        }
+    };
+
+    struct ContentHash
+    {
+        size_t operator()(const Content& content) const
+        {
+            return size_t(content.Texels ^ (content.Colors * 0x9E3779B97F4A7C15ull) ^ content.Attributes);
+        }
+    };
+
+    /// A texture that the filter draws again. Its image comes after those of the pack.
+    struct Picture
+    {
+        u32 LastSeen = 0;
+        u32 FramesSeen = 0;
+        /// See LargeTexture.
+        u8 Apart = 0;
+    };
+
+    /// A place in video memory with the texture that is there now.
+    struct Place
+    {
+        u32 Epoch = 0;
+        u32 LastChecked = 0;
+        int Picture = -1;
+        u64 Texels = 0;
+        /// Rises with every new picture and falls with time.
+        float Unrest = 0;
+        u32 LastChanged = 0;
+    };
+
     void Clear();
-    void Upload(int index, const PackImage& pixels);
-    bool MakeRoom(size_t bytes);
+    void ClearPictures();
+    void ForgetOldPictures();
+    void Upload(size_t index, const PackImage& pixels);
+    bool MakeRoom(size_t bytes, bool forPack);
+    u32 ResolvePack(u32 textureParam, u32 texturePalette, bool& waiting);
+    u32 ResolvePicture(const melonDS::Polygon& polygon);
     int FindImage(u32 textureParam, u32 texturePalette);
+    void FindPicture(Place& place, u32 textureParam, u32 texturePalette);
+    Texels& Load(u32 textureParam);
     void Hash(Texels& texels, u32 textureParam);
     void ListColors(Texels& texels);
     u64 HashColors(const Texels& texels, u32 paletteBase);
@@ -83,18 +135,32 @@ private:
     GLuint Sampler(u32 index, bool smooth);
 
     std::shared_ptr<TexturePack> Pack;
+    TextureStyle Style = TextureStyle::Original;
+    /// Exists while a style is chosen.
+    std::unique_ptr<TextureFilter> Filter;
     melonDS::GPU* Gpu = nullptr;
 
     std::unordered_map<u32, Texels> TexelCache;
     std::unordered_map<u64, Lookup> LookupCache;
+    /// First those of the pack, then one for each picture.
     std::vector<Image> Images;
+    size_t PackImages = 0;
+    std::unordered_map<u64, Place> Places;
+    std::unordered_map<Content, int, ContentHash> PictureNumbers;
+    std::vector<Picture> Pictures;
+    /// For every 512 bytes of palette memory, the frame of the last change.
+    std::array<u32, 256> ColorsChanged {};
     std::array<GLuint, 32> Samplers {};
 
     u32 Epoch = 0;
     u32 Frame = 0;
-    size_t UsedBytes = 0;
+    u32 LastCleanup = 0;
+    size_t PackBytes = 0, PictureBytes = 0;
     u32 Bound = 0;
     int Seen = 0, Replaced = 0;
+    /// Texels that were prepared for the filter in this frame, and pictures that are still missing.
+    size_t Decoded = 0;
+    int Missing = 0;
 };
 
 }

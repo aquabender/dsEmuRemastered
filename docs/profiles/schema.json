@@ -115,6 +115,11 @@
           "type": "integer",
           "minimum": 0,
           "maximum": 3
+        },
+        "textures": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2
         }
       },
       "additionalProperties": false,
@@ -202,6 +207,11 @@
           "type": "integer",
           "minimum": 0,
           "maximum": 3
+        },
+        "textures": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2
         }
       },
       "additionalProperties": false,

@@ -977,15 +977,27 @@ class EmulatorViewModel @Inject constructor(
         val world = choice.wideWorld && emulatorSession.areCheatsEnabled()
         if (world != wideWorld) MelonEmulator.setWideWorld(world)
         wideWorld = world
+        val otherTextures = old.textures != choice.textures
+        if (otherTextures) MelonEmulator.setTextures(choice.textures)
         graphics.value = choice
         // Final filters use the presentation shader only. Native settings are applied
         // by the emulator thread on the next frame when the 3D choice changes.
         val otherRenderer = old.scale != choice.scale || old.original != choice.original ||
             old.packReady != choice.packReady || old.wideWorld != choice.wideWorld
-        if (otherRenderer || otherView) sessionCoroutineScope.launch {
+        if (otherRenderer || otherView || otherTextures) sessionCoroutineScope.launch {
             if (otherRenderer) emulatorManager.updateRomEmulatorConfiguration(rom, graphics.value)
             // The game needs a few frames until it uses the numbers of another view.
             drawWhilePaused(6)
+            showTexturesWhilePaused()
+        }
+    }
+
+    /** Better textures are drawn beside the game, so a paused one shows them a little later. */
+    private suspend fun showTexturesWhilePaused() {
+        repeat(12) {
+            delay(150)
+            if (graphics.value.textures == 0 || MelonEmulator.getMissingTextures() == 0) return
+            drawWhilePaused(2)
         }
     }
 

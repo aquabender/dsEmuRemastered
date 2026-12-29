@@ -28,6 +28,7 @@
 #include "performancehint/ThreadSafePerformanceHintSession.h"
 #include "performancehint/PerformanceHintManagerFactory.h"
 #include "renderer/Widescreen.h"
+#include "renderer/TextureFilter.h"
 #include "renderer/WideView.h"
 #include "MelonInstance.h"
 #include "StateFit.h"
@@ -235,6 +236,18 @@ Java_me_magnum_melonds_MelonEmulator_getWideWorldState(JNIEnv*, jobject)
 }
 
 JNIEXPORT void JNICALL
+Java_me_magnum_melonds_MelonEmulator_setTextures(JNIEnv*, jobject, jint style)
+{
+    Twinleaf::TextureFilter::Choose(style);
+}
+
+JNIEXPORT jint JNICALL
+Java_me_magnum_melonds_MelonEmulator_getMissingTextures(JNIEnv*, jobject)
+{
+    return Twinleaf::TextureFilter::Missing;
+}
+
+JNIEXPORT void JNICALL
 Java_me_magnum_melonds_MelonEmulator_setupEmulator(JNIEnv* env, jobject thiz, jobject emulatorConfiguration, jobject cameraManager, jobject screenshotBuffer)
 {
     MelonDSAndroid::EmulatorConfiguration finalEmulatorConfiguration = MelonDSAndroidConfiguration::buildEmulatorConfiguration(env, emulatorConfiguration);
@@ -254,6 +267,7 @@ Java_me_magnum_melonds_MelonEmulator_setupEmulator(JNIEnv* env, jobject thiz, jo
     }
     Twinleaf::Widescreen::Reset();
     Twinleaf::WideView::Reset();
+    Twinleaf::TextureFilter::Choose(0);
     queueConfiguration(nullptr);
     MelonDSAndroid::setConfiguration(std::move(finalEmulatorConfiguration));
     {

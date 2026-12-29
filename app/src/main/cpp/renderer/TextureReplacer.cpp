@@ -6,6 +6,8 @@
 #include "GPU.h"
 #include "GlCompat.h"
 #include "Platform.h"
+// Every texture that a game loads goes through this, so it gets the options of this file.
+#define XXH_INLINE_ALL
 #include "xxhash/xxhash.h"
 
 namespace Twinleaf
@@ -19,9 +21,22 @@ constexpr u32 PaletteMask = sizeof(melonDS::GPU::VRAMFlat_TexPal) - 1;
 /// Size, format and the color 0 rule. The rest of the register is address and wrapping.
 constexpr u32 ShapeMask = 0x3FF00000;
 
-constexpr size_t UploadBytesPerFrame = 8 * 1024 * 1024;
-constexpr size_t MaxTextureBytes = 512 * 1024 * 1024;
+constexpr size_t PackBytesPerFrame = 8 * 1024 * 1024;
+constexpr size_t MaxPackBytes = 512 * 1024 * 1024;
 constexpr u32 FramesBeforeEviction = 120;
+
+// The filter can make its pictures again at any time, so they get less.
+constexpr size_t PictureBytesPerFrame = 4 * 1024 * 1024;
+constexpr size_t MaxPictureBytes = 256 * 1024 * 1024;
+constexpr size_t DecodedTexelsPerFrame = 256 * 1024;
+constexpr size_t MaxPictures = 4096;
+constexpr u32 FramesBeforeForgetting = 600;
+
+// A place in memory that got this many unknown pictures in a short time shows a film or something
+// similar. Half a second without one makes up for one of them.
+constexpr float Restless = 3, MostUnrest = 6, FramesToCalm = 30;
+// There, only a picture that comes back or stays for so many frames is worth the work.
+constexpr u32 FramesToTrust = 8;
 
 u32 Format(u32 textureParam) { return (textureParam >> 26) & 7; }
 
@@ -41,6 +56,36 @@ u32 WrapMode(u32 textureParam, int axis)
     if (!(textureParam >> (16 + axis) & 1)) return 0;
     return (textureParam >> (18 + axis) & 1) ? 2 : 1;
 }
+
+/// Whether a game draws a picture flat and in its own size, such as the numbers of a score. One pixel of
+/// it is one pixel of the DS then, and it is meant to look like the 2D layers.
+bool IsFlat(const melonDS::Polygon& polygon)
+{
+    const melonDS::s32 w = polygon.Vertices[0]->Position[3];
+    // Without perspective W is the same everywhere, and a round number. With it, W is the distance.
+    if (w <= 0 || (w & (w - 1))) return false;
+    bool upright = true, turned = true;
+    for (u32 i = 0; i < polygon.NumVertices; i++)
+    {
+        const melonDS::Vertex& one = *polygon.Vertices[i];
+        const melonDS::Vertex& other = *polygon.Vertices[i + 1 < polygon.NumVertices ? i + 1 : 0];
+        if (one.Position[3] != w) return false;
+        // Texture coordinates have sixteenths. Positions are rounded to whole pixels.
+        const int x = abs(one.FinalPosition[0] - other.FinalPosition[0]) * 16, y = abs(one.FinalPosition[1] - other.FinalPosition[1]) * 16;
+        const int s = abs(one.TexCoords[0] - other.TexCoords[0]), t = abs(one.TexCoords[1] - other.TexCoords[1]);
+        upright = upright && abs(x - s) <= 16 && abs(y - t) <= 16;
+        turned = turned && abs(x - t) <= 16 && abs(y - s) <= 16;
+    }
+    return upright || turned;
+}
+
+/// Whether a polygon shows a texture only once along an axis.
+bool ShowsOnce(const melonDS::Polygon& polygon, int axis, int size)
+{
+    for (u32 i = 0; i < polygon.NumVertices; i++)
+        if (const int at = polygon.Vertices[i]->TexCoords[axis]; at < 0 || at > size * 16) return false;
+    return true;
+}
 }
 
 TextureReplacer::~TextureReplacer()
@@ -51,38 +96,104 @@ TextureReplacer::~TextureReplacer()
 
 void TextureReplacer::Clear()
 {
+    ClearPictures();
     for (Image& image : Images)
         if (image.Texture) glDeleteTextures(1, &image.Texture);
     Images.clear();
+    PackImages = 0;
+    PackBytes = 0;
     TexelCache.clear();
     LookupCache.clear();
-    UsedBytes = 0;
+    Bound = 0;
+}
+
+void TextureReplacer::ClearPictures()
+{
+    if (Filter) Filter->Forget();
+    for (size_t i = PackImages; i < Images.size(); i++)
+        if (Images[i].Texture) glDeleteTextures(1, &Images[i].Texture);
+    Images.resize(PackImages);
+    PictureBytes = 0;
+    Pictures.clear();
+    PictureNumbers.clear();
+    Places.clear();
+    Bound = 0;
+}
+
+/// A long game shows more pictures than anybody will see again.
+void TextureReplacer::ForgetOldPictures()
+{
+    LastCleanup = Frame;
+    // The numbers change, so what is being worked on has to be asked for again.
+    Filter->Forget();
+    std::vector<int> moved(Pictures.size(), -1);
+    int kept = 0;
+    for (size_t i = 0; i < Pictures.size(); i++)
+    {
+        Image image = Images[PackImages + i];
+        if (Pictures[i].LastSeen + FramesBeforeForgetting < Frame)
+        {
+            if (image.Texture) glDeleteTextures(1, &image.Texture);
+            PictureBytes -= image.Bytes;
+            continue;
+        }
+        if (image.State == Image::Waiting) image.State = Image::Idle;
+        moved[i] = kept;
+        Images[PackImages + kept] = image;
+        Pictures[kept++] = Pictures[i];
+    }
+    Images.resize(PackImages + kept);
+    Pictures.resize(kept);
+    for (auto entry = PictureNumbers.begin(); entry != PictureNumbers.end();)
+    {
+        entry->second = moved[entry->second];
+        entry = entry->second < 0 ? PictureNumbers.erase(entry) : std::next(entry);
+    }
+    Places.clear();
     Bound = 0;
 }
 
 bool TextureReplacer::BeginFrame(melonDS::GPU& gpu)
 {
+    const bool wasActive = PackImages || Filter;
     auto pack = TexturePack::Current();
     if (pack != Pack)
     {
         Clear();
         Pack = std::move(pack);
-        if (Pack) Images.resize(Pack->ImageCount());
-        // Without a pack nobody reads these trackers, so start again from a full copy.
+        if (Pack) PackImages = Pack->ImageCount();
+        Images.resize(PackImages);
+    }
+    if (const TextureStyle style = TextureFilter::Chosen; style != Style)
+    {
+        ClearPictures();
+        Style = style;
+        if (Style == TextureStyle::Original) Filter.reset();
+        else if (!Filter) Filter = std::make_unique<TextureFilter>();
+    }
+    if (!PackImages && !Filter) return false;
+    if (!wasActive)
+    {
+        // Nobody has read these trackers for a while, so start again from a full copy.
+        TexelCache.clear();
+        LookupCache.clear();
+        Places.clear();
         gpu.VRAMDirty_Texture.Reset();
         gpu.VRAMDirty_TexPal.Reset();
     }
-    if (!Pack || Images.empty()) return false;
 
     Gpu = &gpu;
     Frame++;
     Seen = Replaced = 0;
+    Decoded = 0;
+    Missing = 0;
 
     // Games that stream textures leave many stale addresses behind.
-    if (TexelCache.size() > 4096 || LookupCache.size() > 16384)
+    if (TexelCache.size() > 4096 || LookupCache.size() > 16384 || Places.size() > 16384)
     {
         TexelCache.clear();
         LookupCache.clear();
+        Places.clear();
     }
 
     auto texels = gpu.VRAMDirty_Texture.DeriveState(gpu.VRAMMap_Texture, gpu);
@@ -96,19 +207,34 @@ bool TextureReplacer::BeginFrame(melonDS::GPU& gpu)
                               || Touches(texels, cached.Start[1], cached.Size[1])))
                 cached.Fresh = false;
     }
+    if (colorsChanged)
+    {
+        for (u32 block = 0; block < ColorsChanged.size(); block++)
+            if (colors[block]) ColorsChanged[block] = Frame;
+    }
     if (texelsChanged || colorsChanged) Epoch++;
 
-    for (size_t uploaded = 0; uploaded < UploadBytesPerFrame;)
+    if (Pictures.size() > MaxPictures && Frame - LastCleanup > FramesBeforeForgetting) ForgetOldPictures();
+
+    for (size_t uploaded = 0; PackImages && uploaded < PackBytesPerFrame;)
     {
         const auto done = Pack->Take();
         if (!done) break;
         Upload(done->first, done->second);
         uploaded += done->second.Pixels.size();
     }
+    for (size_t uploaded = 0; Filter && uploaded < PictureBytesPerFrame;)
+    {
+        const auto done = Filter->Take();
+        if (!done) break;
+        Pictures[done->first].Apart = done->second.Apart;
+        Upload(PackImages + done->first, done->second.Image);
+        uploaded += done->second.Image.Pixels.size();
+    }
     return true;
 }
 
-void TextureReplacer::Upload(int index, const PackImage& pixels)
+void TextureReplacer::Upload(size_t index, const PackImage& pixels)
 {
     Image& image = Images[index];
     if (!pixels.Valid())
@@ -118,10 +244,10 @@ void TextureReplacer::Upload(int index, const PackImage& pixels)
     }
 
     const size_t bytes = pixels.Pixels.size() * 4 / 3;
-    if (!MakeRoom(bytes))
+    if (!MakeRoom(bytes, index < PackImages))
     {
         // Everything on screen already fills the budget. This one keeps its original art.
-        melonDS::Platform::Log(melonDS::Platform::LogLevel::Warn, "Pack textures use all of their memory budget\n");
+        melonDS::Platform::Log(melonDS::Platform::LogLevel::Warn, "Textures use all of their memory budget\n");
         image.State = Image::Failed;
         return;
     }
@@ -140,30 +266,41 @@ void TextureReplacer::Upload(int index, const PackImage& pixels)
     image.State = Image::Ready;
     image.LastUsed = Frame;
     image.Bytes = bytes;
-    UsedBytes += bytes;
+    (index < PackImages ? PackBytes : PictureBytes) += bytes;
 }
 
-bool TextureReplacer::MakeRoom(size_t bytes)
+bool TextureReplacer::MakeRoom(size_t bytes, bool forPack)
 {
-    while (UsedBytes + bytes > MaxTextureBytes)
+    size_t& used = forPack ? PackBytes : PictureBytes;
+    const auto begin = forPack ? Images.begin() : Images.begin() + PackImages;
+    const auto end = forPack ? Images.begin() + PackImages : Images.end();
+    while (used + bytes > (forPack ? MaxPackBytes : MaxPictureBytes))
     {
         Image* oldest = nullptr;
-        for (Image& image : Images)
-            if (image.State == Image::Ready && image.LastUsed + FramesBeforeEviction < Frame
-                && (!oldest || image.LastUsed < oldest->LastUsed))
-                oldest = &image;
+        for (auto image = begin; image != end; ++image)
+            if (image->State == Image::Ready && image->LastUsed + FramesBeforeEviction < Frame
+                && (!oldest || image->LastUsed < oldest->LastUsed))
+                oldest = &*image;
         if (!oldest) return false;
         glDeleteTextures(1, &oldest->Texture);
-        UsedBytes -= oldest->Bytes;
+        used -= oldest->Bytes;
         *oldest = Image();
     }
     return true;
 }
 
-u32 TextureReplacer::Resolve(u32 textureParam, u32 texturePalette)
+u32 TextureReplacer::Resolve(const melonDS::Polygon& polygon)
 {
-    if (!Format(textureParam)) return 0;
+    if (!Format(polygon.TexParam)) return 0;
 
+    // While a pack image is on its way, the original stays. So there is only one change to see.
+    bool waiting = false;
+    const u32 image = PackImages ? ResolvePack(polygon.TexParam, polygon.TexPalette, waiting) : 0;
+    return image || waiting || !Filter ? image : ResolvePicture(polygon);
+}
+
+u32 TextureReplacer::ResolvePack(u32 textureParam, u32 texturePalette, bool& waiting)
+{
     Lookup& lookup = LookupCache[u64(texturePalette) << 32 | (textureParam & (ShapeMask | 0xFFFF))];
     const bool first = lookup.LastSeen != Frame;
     lookup.LastSeen = Frame;
@@ -182,6 +319,7 @@ u32 TextureReplacer::Resolve(u32 textureParam, u32 texturePalette)
         image.State = Image::Waiting;
         Pack->Request(lookup.Image);
     }
+    waiting = image.State == Image::Waiting;
     if (image.State != Image::Ready) return 0;
 
     if (first) Replaced++;
@@ -189,15 +327,87 @@ u32 TextureReplacer::Resolve(u32 textureParam, u32 texturePalette)
     return u32(lookup.Image + 1) | sampler << 24;
 }
 
+u32 TextureReplacer::ResolvePicture(const melonDS::Polygon& polygon)
+{
+    // The upper two bits only say how the game moves the texture.
+    const u32 textureParam = polygon.TexParam & 0x3FFFFFFF, texturePalette = polygon.TexPalette;
+    const int width = 8 << ((textureParam >> 20) & 7), height = 8 << ((textureParam >> 23) & 7);
+    if (Enlargement(width, height) < 2 || IsFlat(polygon)) return 0;
+
+    Place& place = Places[u64(texturePalette) << 32 | textureParam];
+    if (place.Epoch != Epoch || place.Picture < 0)
+    {
+        place.Epoch = Epoch;
+        FindPicture(place, textureParam, texturePalette);
+    }
+
+    Picture& picture = Pictures[place.Picture];
+    Image& image = Images[PackImages + place.Picture];
+    const bool first = picture.LastSeen != Frame;
+    picture.LastSeen = image.LastUsed = Frame;
+    if (first) picture.FramesSeen++;
+    if (image.State == Image::Idle && Decoded < DecodedTexelsPerFrame
+        && (place.Unrest < Restless || picture.FramesSeen >= FramesToTrust))
+    {
+        image.State = Image::Waiting;
+        Decoded += size_t(width) * height;
+        Filter->Request(place.Picture, DecodeTexture(textureParam, texturePalette, Gpu->VRAMFlat_Texture, Gpu->VRAMFlat_TexPal), Style);
+    }
+    if (image.State != Image::Ready)
+    {
+        if (first && image.State != Image::Failed) Missing++;
+        return 0;
+    }
+
+    const auto wrap = [&](int axis) {
+        const bool once = picture.Apart >> axis & 1 && ShowsOnce(polygon, axis, axis ? height : width);
+        return once ? 0 : WrapMode(textureParam, axis);
+    };
+    return u32(PackImages + place.Picture + 1) | (wrap(0) + 3 * wrap(1) + 9) << 24;
+}
+
+/// Looks up which picture is at a place now, as far as something there has changed.
+void TextureReplacer::FindPicture(Place& place, u32 textureParam, u32 texturePalette)
+{
+    const u32 format = Format(textureParam), paletteBase = texturePalette << (format == 2 ? 3 : 4);
+    Texels& texels = Load(textureParam);
+    const bool known = place.Picture >= 0 && place.Texels == texels.Shape.Texels;
+    if (!texels.ColorsKnown) ListColors(texels);
+    const auto recolored = [&] {
+        if (texels.Colors.empty()) return false;
+        const u32 last = (paletteBase + texels.HighestColor * 2) / melonDS::VRAMDirtyGranularity;
+        for (u32 block = (paletteBase + texels.LowestColor * 2) / melonDS::VRAMDirtyGranularity; block <= last; block++)
+            if (ColorsChanged[block % ColorsChanged.size()] > place.LastChecked) return true;
+        return false;
+    };
+    if (known && !recolored())
+    {
+        place.LastChecked = Frame;
+        return;
+    }
+
+    const Content content {texels.Shape.Texels, HashColors(texels, paletteBase), textureParam & 0x3FFF0000};
+    const auto [found, isNew] = PictureNumbers.try_emplace(content, int(Pictures.size()));
+    if (isNew)
+    {
+        Pictures.emplace_back();
+        Images.emplace_back();
+    }
+    if (place.Picture >= 0 && place.Picture != found->second && Images[PackImages + found->second].State == Image::Idle)
+    {
+        place.Unrest = std::max(0.f, place.Unrest - (Frame - place.LastChanged) / FramesToCalm) + 1;
+        place.Unrest = std::min(place.Unrest, MostUnrest);
+        place.LastChanged = Frame;
+    }
+    place.Picture = found->second;
+    place.Texels = texels.Shape.Texels;
+    place.LastChecked = Frame;
+}
+
 int TextureReplacer::FindImage(u32 textureParam, u32 texturePalette)
 {
     const u32 format = Format(textureParam);
-    u32 address = textureParam & (ShapeMask | 0xFFFF);
-    // The color 0 rule means nothing to the other formats.
-    if (format < 2 || format > 4) address &= ~(1u << 29);
-
-    Texels& texels = TexelCache[address];
-    if (!texels.Fresh) Hash(texels, address);
+    Texels& texels = Load(textureParam);
     if (!texels.Options) return -1;
 
     int fallback = -1;
@@ -214,6 +424,19 @@ int TextureReplacer::FindImage(u32 textureParam, u32 texturePalette)
     for (const auto& option : *texels.Options)
         if (option.Rule == TexturePack::Colors::Exact && option.Palette == colors) return option.Image;
     return fallback;
+}
+
+/// The texels at an address, up to date.
+TextureReplacer::Texels& TextureReplacer::Load(u32 textureParam)
+{
+    const u32 format = Format(textureParam);
+    u32 address = textureParam & (ShapeMask | 0xFFFF);
+    // The color 0 rule means nothing to the other formats.
+    if (format < 2 || format > 4) address &= ~(1u << 29);
+
+    Texels& texels = TexelCache[address];
+    if (!texels.Fresh) Hash(texels, address);
+    return texels;
 }
 
 /// Points into the flat copy of texture memory, or into a buffer if the range wraps around.
@@ -246,7 +469,7 @@ void TextureReplacer::Hash(Texels& texels, u32 textureParam)
     if (texels.Size[1])
         texels.Shape.Texels = XXH64(Bytes(texels.Start[1], texels.Size[1], wrapped), texels.Size[1], texels.Shape.Texels);
 
-    texels.Options = Pack->Find(texels.Shape);
+    texels.Options = Pack ? Pack->Find(texels.Shape) : nullptr;
     texels.Fresh = true;
     texels.ColorsKnown = false;
 }
@@ -257,6 +480,7 @@ void TextureReplacer::ListColors(Texels& texels)
     std::vector<u8> wrapped;
     texels.Colors.clear();
     texels.ColorsKnown = true;
+    texels.LowestColor = texels.HighestColor = 0;
 
     if (format == 5)
     {
@@ -269,6 +493,9 @@ void TextureReplacer::ListColors(Texels& texels)
             for (u32 entry = 0; entry < Entries[info >> 14]; entry++)
                 texels.Colors.push_back(u16(((info & 0x3FFF) << 1) + entry));
         }
+        const auto [lowest, highest] = std::minmax_element(texels.Colors.begin(), texels.Colors.end());
+        texels.LowestColor = *lowest;
+        texels.HighestColor = *highest;
         return;
     }
 
@@ -289,6 +516,9 @@ void TextureReplacer::ListColors(Texels& texels)
     if (texels.Shape.Attributes & (1u << 29)) used[0] = false;
     for (u32 entry = 0; entry < 256; entry++)
         if (used[entry]) texels.Colors.push_back(u16(entry));
+    if (texels.Colors.empty()) return;
+    texels.LowestColor = texels.Colors.front();
+    texels.HighestColor = texels.Colors.back();
 }
 
 u64 TextureReplacer::HashColors(const Texels& texels, u32 paletteBase)
@@ -333,8 +563,12 @@ void TextureReplacer::Bind(u32 binding)
 
 void TextureReplacer::EndFrame()
 {
-    Pack->TexturesSeen = Seen;
-    Pack->TexturesReplaced = Replaced;
+    if (Pack)
+    {
+        Pack->TexturesSeen = Seen;
+        Pack->TexturesReplaced = Replaced;
+    }
+    if (Filter) TextureFilter::Missing = Missing;
     Bound = 0;
     glBindSampler(Unit, 0);
     // The core leaves unit 1 active here.

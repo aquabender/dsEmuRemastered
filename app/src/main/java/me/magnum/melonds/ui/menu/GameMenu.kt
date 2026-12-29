@@ -358,6 +358,8 @@ internal abstract class GameMenu(
         if (canScale) choice("3D resolution", "Auto follows the video settings for all games", listOf("Auto") + (1..8).map { "$it×" },
             profile[Field.scale3d]) { set(Field.scale3d, it) }
         else info("3D resolution", "1×. More needs OpenGL ES 3.1")
+        if (canScale) choice("Textures", "Smooth and Sharp draw the surfaces of the 3D world without coarse pixels", Field.textures.labels.asList(),
+            profile[Field.textures]) { set(Field.textures, it) }
         val filters = listOf("Auto", "Pixels", "Smooth", "Sharp")
         choice("Top screen filter", "How the picture is enlarged", filters, profile[Field.topFilter]) { set(Field.topFilter, it) }
         choice("Touch screen filter", null, filters, profile[Field.touchFilter]) { set(Field.touchFilter, it) }
