@@ -24,7 +24,7 @@ import menu_test
 import resume_test as states
 import twinpack
 from menu_test import (A, APP, B, DIGEST, DOWN, FOLDER, L1, L3, LEFT, PAIR, R1, RIGHT, SAVES, SWITCH, UP, XBOX, Capture, Screen, adb,
-                       check, gamepad, on_lower, press, profile, setting, shell, stored, until, write)
+                       check, gamepad, in_front, on_lower, press, profile, setting, shell, stored, until, write)
 from resume_test import HOME, close, palette, place, running, shows, stop
 
 LIBRARY = f'{APP}/me.magnum.melonds.ui.romlist.RomListActivity'
@@ -605,7 +605,8 @@ def lower_part(rows, columns=range(20, 600, 3)):
     return Capture().area(columns, rows)
 
 
-NAME, HINT = range(4, 36, 2), range(518, 536, 1)
+# The upper panel shines through. Its clock is higher up, and it would change the picture once a minute.
+GAME_ID, HINT = range(42, 56, 1), range(518, 536, 1)
 
 
 def panels():
@@ -616,11 +617,11 @@ def panels():
         library(PAIR)
         check('two panels: the tabs are on the lower one', until(on_lower) and not Screen().has('Back to the games'))
         press(RIGHT, wait=1)
-        first = lower_part(NAME)
+        first = lower_part(GAME_ID)
         press(RIGHT, wait=1.2)
-        second = lower_part(NAME)
+        second = lower_part(GAME_ID)
         press(LEFT, wait=1.2)
-        check('two panels: they belong to the chosen card', first != second and lower_part(NAME) == first and chosen() == GAMES[0])
+        check('two panels: they belong to the chosen card', first != second and lower_part(GAME_ID) == first and chosen() == GAMES[0])
         to('Prism Isle')
         time.sleep(1)
         outside = lower_part(HINT)
@@ -634,7 +635,7 @@ def panels():
         check('two panels: B takes it back to the cards', same and chosen() == 'Prism Horizon', same, chosen())
         press(RIGHT, wait=1)
         press(BACK, wait=1)
-        check('two panels: Back on the cards leaves the app', 'RomListActivity' not in shell('dumpsys window | grep mCurrentFocus'))
+        check('two panels: Back on the cards leaves the app', 'RomListActivity' not in in_front())
         shell(f'am start -W -n {LIBRARY}')
         until(on_lower)
 

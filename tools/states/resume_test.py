@@ -16,7 +16,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'tools/menu'))
 import menu_test
-from menu_test import A, APP, B, DOWN, FOLDER, L3, RIGHT, SAVES, Capture, Screen, adb, check, gamepad, has_sound, press, shell, until
+from menu_test import (A, APP, B, DOWN, FOLDER, L3, RIGHT, SAVES, Capture, Screen, adb, check, gamepad, has_sound, in_front, press,
+                       shell, until)
 
 BESIDE = '--beside' in sys.argv
 if BESIDE:
@@ -54,7 +55,7 @@ def plays(name):
 
 
 def running():
-    return 'EmulatorActivity' in shell('dumpsys window | grep mCurrentFocus')
+    return 'EmulatorActivity' in in_front()
 
 
 def start(game='Gallery', options='-W', before='', after=''):
@@ -450,6 +451,7 @@ def timing():
         return shell(f'ls {SAVES}/Off.ml9 2>/dev/null || true')
     start('Off')
     until(has_sound)
+    time.sleep(.3)  # The game begins a moment after its sound, and before that it has no place to save.
     press(HOME, wait=2)
     before = left()
     shell(f'am start -W -n {ACTIVITY}')

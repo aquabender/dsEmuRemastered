@@ -43,6 +43,11 @@ def press(*keys, wait=.35):
     time.sleep(wait)
 
 
+def in_front():
+    """The window that gets the keys. Without "displays", Android would add the one from the last time an app hung."""
+    return shell('dumpsys window displays | grep mCurrentFocus')
+
+
 def write(name, content):
     shell(f"run-as {APP} sh -c 'cat > shared_prefs/{name}.xml'", input=f'<map>{content}</map>')
 
@@ -187,7 +192,7 @@ def games_and_states():
     press(L1, DOWN, RIGHT, A)
     check('Stop asks first', Screen().has('Stop the game?'))
     press(A)
-    check('the second press ends the game', until(lambda: 'EmulatorActivity' not in shell('dumpsys window | grep mCurrentFocus')))
+    check('the second press ends the game', until(lambda: 'EmulatorActivity' not in in_front()))
 
 
 def settings():
