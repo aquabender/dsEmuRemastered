@@ -35,10 +35,11 @@ A texture is the picture on a 3D surface. DS textures are small, mostly 16 to 12
 
 **How a new picture is made**
 
-1. For every spot, the filter finds out which way the borders run there. Then it mixes colors along the border and hardly across it, so that stairs become lines. Where there is no direction, as at a single dot, it only looks at the closest pixels, so that dots and small letters stay.
-2. Colors stay between those of the four pixels around a spot. So there are no bright rims, and a plain surface keeps its exact color.
-3. Sharp then makes the way from one color to the next short again. It leaves gradients and very small differences alone, because they would turn into stripes.
-4. Transparency is treated apart from color. The outline of a tree or a fence gets as clean as the borders inside, and no color of hidden pixels shows up.
+1. Old art often mixes two colors with a chessboard or a net of single pixels. Such an area gets the mixed color. Stripes stay stripes, and a pattern of holes stays one.
+2. For every spot, the filter finds out which way the borders run there. Then it mixes colors along the border and hardly across it, so that stairs become lines. It looks further along a border that runs straight on. Where there is no direction, as at a single dot, it only looks at the closest pixels, so that dots and small letters stay.
+3. Colors stay between those of the pixels around a spot. So there are no bright rims, and a plain surface keeps its exact color.
+4. Sharp then makes the way from one color to the next short again. It leaves gradients and very small differences alone, because they would turn into stripes.
+5. Transparency is treated apart from color. The outline of a tree or a fence gets as clean as the borders inside, and no color of hidden pixels shows up.
 
 **Edges of a texture.** Ground and walls often repeat one small picture. The filter looks across its edge to where the picture goes on, so that no seam appears. If the opposite edges do not belong together, as with a tree whose trunk ends at the lower edge, it stays on its own side.
 
@@ -46,7 +47,7 @@ A texture is the picture on a 3D surface. DS textures are small, mostly 16 to 12
 
 **What keeps its squares**
 
-- Textures that show something new all the time, such as a film. They would never be ready in time.
+- Textures that show something new all the time, such as a film. They would never be ready in time. A picture that comes back again and again gets its new version after a moment.
 - Textures wider or higher than 512 pixels. From 256 on, the new picture only has twice the size.
 - Flat pictures in their own size, see the rules above.
 

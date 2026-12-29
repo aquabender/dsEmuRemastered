@@ -16,7 +16,7 @@ TARGETS = {'x86_64': 'x86_64-linux-android24', 'arm64-v8a': 'aarch64-linux-andro
 PROGRAMS = {'widescreen_test': ['ViewShape.cpp'], 'wideview_test': ['WideGeometry.cpp', 'SideLines.cpp']}
 
 
-def main(programs=PROGRAMS, tests=ROOT / 'tools/widescreen', sources=ROOT / 'app/src/main/cpp/renderer'):
+def main(programs=PROGRAMS, tests=ROOT / 'tools/widescreen', sources=ROOT / 'app/src/main/cpp/renderer', options=()):
     adb = [str(SDK / 'platform-tools/adb'), *(['-s', sys.argv[1]] if len(sys.argv) > 1 else [])]
     abi = subprocess.run([*adb, 'shell', 'getprop', 'ro.product.cpu.abi'], capture_output=True, text=True, check=True).stdout.strip()
     ndk = next((SDK / 'ndk/28.0.13004108/toolchains/llvm/prebuilt').iterdir())
@@ -26,7 +26,7 @@ def main(programs=PROGRAMS, tests=ROOT / 'tools/widescreen', sources=ROOT / 'app
             program = Path(folder, name)
             subprocess.run([
                 str(ndk / 'bin/clang++'), f'--target={TARGETS[abi]}', '-std=c++17', '-O2', '-Wall', '-static-libstdc++',
-                '-fsanitize=undefined', '-fno-sanitize-recover', '-static-libsan',
+                '-fsanitize=undefined', '-fno-sanitize-recover', '-static-libsan', *options,
                 '-I', str(sources), '-isystem', str(ROOT / 'melonDS-android-lib/src'),
                 str(tests / f'{name}.cpp'), *(str(sources / part) for part in parts),
                 '-o', str(program)], check=True)
