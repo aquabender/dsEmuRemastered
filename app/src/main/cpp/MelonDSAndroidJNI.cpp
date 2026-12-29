@@ -160,6 +160,10 @@ bool loadState(const std::string& path) {
 /// Held while the emulator starts or stops. The app can be closed during a start.
 std::mutex lifeMutex;
 
+/// The drawing thread holds this from the wait for a picture until the picture is on the panels. The picture belongs to
+/// the emulator, so nobody may free or replace the emulator in between.
+std::mutex presentMutex;
+
 /// How a game starts. The emulator thread gets this and loads the state before the first frame.
 struct Start {
     std::string state;
@@ -248,7 +252,10 @@ Java_me_magnum_melonds_MelonEmulator_setupEmulator(JNIEnv* env, jobject thiz, jo
     Twinleaf::WideView::Reset();
     queueConfiguration(nullptr);
     MelonDSAndroid::setConfiguration(std::move(finalEmulatorConfiguration));
-    MelonDSAndroid::setup(androidCameraHandler, std::move(androidEventMessenger), screenshotBufferPointer, 0);
+    {
+        std::lock_guard<std::mutex> lock(presentMutex);
+        MelonDSAndroid::setup(androidCameraHandler, std::move(androidEventMessenger), screenshotBufferPointer, 0);
+    }
     paused = false;
 }
 
@@ -456,6 +463,7 @@ Java_me_magnum_melonds_MelonEmulator_presentFrame(JNIEnv* env, jobject thiz, jlo
         deadlineTime = std::nullopt;
     }
 
+    std::lock_guard<std::mutex> present(presentMutex);
     Frame* presentationFrame = MelonDSAndroid::getPresentationFrame(deadlineTime);
     EGLDisplay currentDisplay = eglGetCurrentDisplay();
 
@@ -698,8 +706,8 @@ Java_me_magnum_melonds_MelonEmulator_stopEmulation(JNIEnv* env, jobject thiz)
     }
 
     {
-        // A state may still be on the way to its file.
-        std::lock_guard<std::mutex> lock(frameMutex);
+        // A state may still be on the way to its file, and a picture on the way to the panels.
+        std::scoped_lock lock(frameMutex, presentMutex);
         MelonDSAndroid::cleanup();
     }
 

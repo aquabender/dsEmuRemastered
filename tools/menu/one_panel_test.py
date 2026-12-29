@@ -686,18 +686,13 @@ def stuck():
 
 
 def endless():
-    """Android can name a time for the next picture that never comes. While the game is paused, no picture ends that wait either.
+    """Android can name a time for the next picture that never comes. While the menu pauses the game, no picture ends that wait either.
     On a Thor, this ended part 4 when the owner went back to both panels."""
+    import library_test as lib
     place = 'me.magnum.melonds.ui.emulator.render.FrameRenderCoordinator$FrameRenderThread.renderFrame'
-    shell('settings put global hide_error_dialogs 1; settings put global overlay_display_devices 1240x1080/320')
-    time.sleep(2)
-    try:
-        play(more=m.PAIR + '<boolean name="single" value="true" />', kind=LARGE, large=1)
-        running = app()
-        press(L3, wait=1)
-        press(R1, R1, wait=.8)
-        box = Screen().place('Panels: Both')
-        with debugger(running) as (say, said):
+
+    def never():
+        with debugger(app()) as (say, said):
             # Only when everything stops, the debugger knows the variables of the thread.
             say(f'stop in {place}')
             time.sleep(1.5)
@@ -705,15 +700,47 @@ def endless():
             time.sleep(1)
             say(f'clear {place}', 'resume')
             time.sleep(1)
-        shell(f'input tap {(box[0] + box[2]) // 2} {(box[1] + box[3]) // 2}')
-        check('endless: a finger brings the second panel back', 'MAX_VALUE = 9223372036854775807' in said[0] and answers(running) and until(m.on_lower),
-              said[0][-300:], app() == running)
+        return 'MAX_VALUE = 9223372036854775807' in said[0]
+
+    shell(f'run-as {m.APP} rm -f files/last_problem.txt')
+    shell('settings put global hide_error_dialogs 1; settings put global overlay_display_devices 1240x1080/320')
+    time.sleep(2)
+    try:
+        play(more=m.PAIR + '<boolean name="single" value="true" />', kind=LARGE, large=1)
+        running = app()
+        press(L3, wait=1)
+        press(R1, R1, wait=.8)
+        set_, pictures, before = never(), drawn(), picture().screens()
+        check('endless: the paused game is still drawn', set_ and len(pictures) == 1 and pictures[0] > 20, set_, pictures)
+        press(RIGHT, wait=.8)
+        check('endless: a choice in the menu shows at once', picture().screens() != before, before)
+        Screen().tap('Panels: Both', wait=1)
+        check('endless: a finger brings the second panel back', answers(running) and until(m.on_lower), app() == running)
         if app() == running:
+            # After a finger, the first press only shows where the pad is.
+            press(UP)
+            set_, start = never(), time.time()
+            press(RIGHT, wait=0)
+            took, problem = time.time() - start, shell(f'run-as {m.APP} cat files/last_problem.txt 2>/dev/null || true')
+            check('endless: the second panel goes away without a pause', set_ and took < 1 and not problem, set_, took, problem[:200])
+            press(LEFT, wait=.8)
             press(B, wait=1)
             pictures = drawn()
             check('endless: and the game goes on on both', len(pictures) == 2 and min(pictures) > 20, pictures)
+        # Saving the place would draw one more picture.
+        shell(f'settings delete global overlay_display_devices; am force-stop {m.APP}')
+        lib.states.switch(False)
+        play(kind=LARGE, large=1)
+        running = app()
+        press(L3, wait=1)
+        set_ = never()
+        press(DOWN, RIGHT, A, A, wait=1.5)
+        shell(f'am start -n {m.APP}/me.magnum.melonds.ui.romlist.RomListActivity')
+        opened = until(lambda: 'RomListActivity' in m.in_front())
+        check('endless: Stop leads back to the library', set_ and opened and answers(running), set_, m.in_front(), app() == running)
     finally:
-        shell('settings delete global overlay_display_devices; settings delete global hide_error_dialogs')
+        shell(f'settings delete global overlay_display_devices; settings delete global hide_error_dialogs; am force-stop {m.APP}')
+        lib.states.switch(True)
 
 
 def library():

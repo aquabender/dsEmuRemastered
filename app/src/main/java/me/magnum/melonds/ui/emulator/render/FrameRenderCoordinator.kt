@@ -12,6 +12,15 @@ import me.magnum.melonds.ui.emulator.EmulatorSurfaceView
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
+/** Two pictures of a DS. */
+private const val LONGEST_WAIT_NS = 2 * 1_000_000_000L / 60
+
+/**
+ * Until when the next picture of the game may take. Android can name a time that never comes, and a paused game has no
+ * picture that would end such a wait. A running game has one every 1/60 seconds, so it does not notice the limit.
+ */
+internal fun limitWait(deadlineNanos: Long, now: Long): Long = minOf(deadlineNanos, now + LONGEST_WAIT_NS)
+
 class FrameRenderCoordinator {
 
     internal val frameSamples = FrameSamples()
@@ -124,7 +133,7 @@ class FrameRenderCoordinator {
             val deadline = if (frameDeadlineNanos > 0) {
                 // Use 2 times the average render duration to be safe. A large margin is required because only the CPU time is being measured and the GPU is performing
                 // additional work, which is not being measured. As a future improvement, GPU time can be taken into account as well to obtain a more accurate deadline
-                frameDeadlineNanos - (renderStatistics.getMeanRenderDurationNs() * 2f).toLong()
+                limitWait(frameDeadlineNanos, System.nanoTime()) - (renderStatistics.getMeanRenderDurationNs() * 2f).toLong()
             } else {
                 0L
             }
