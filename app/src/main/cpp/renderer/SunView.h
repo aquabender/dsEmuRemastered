@@ -4,6 +4,7 @@
 #pragma once
 
 #include "ViewDepth.h"
+#include "ViewSamples.h"
 
 namespace melonDS
 {
@@ -28,6 +29,8 @@ public:
     float End = 0;
     /// Half of the view at a distance of 1, to the side and down.
     float Lens[2] {};
+    /// How much of the shadows there is at the moment, from 0 to 1. Without sun in the picture, there are none.
+    float Strength = 1;
 
     /// One corner of a surface that throws a shadow: where it is in front of the player, its place in the texture, and
     /// what the shaders of the core want to know about the surface.
@@ -56,8 +59,8 @@ public:
 
     /// Looks for the ground of a frame, and keeps the sun at the same height over it. The picture of the frame has this
     /// many pixels of the DS on both axes. False if there is no ground. The first polygon in the memory gives all others
-    /// their numbers.
-    bool Find(const melonDS::Polygon* const* polygons, int count, const melonDS::Polygon* memory, int width, int height);
+    /// their numbers. The samples are new afterwards, with the lens of the frame.
+    bool Find(const melonDS::Polygon* const* polygons, int count, const melonDS::Polygon* memory, ViewSamples& samples, int width, int height);
 
     /// Everything that throws a shadow into the picture, with four corners for each surface. Runs after Find, whose
     /// lines get room for what stands between the sun and the picture. Returns how many surfaces there are.
@@ -87,6 +90,12 @@ private:
     /// those turned.
     float Ground[3] {}, Together = 0, Apart = 0;
     bool Known = false, Moves = false;
+    /// What the player sees of the ground and of other surfaces that face the sun, seen from there.
+    float Spots[ViewSamples::Count][3] {};
+    int SpotCount = 0;
+    /// Whether this is the first frame of a scene, and whether the sun shines through walls that it only sees from the
+    /// outside.
+    bool Fresh = true, Passes = false;
 };
 
 }

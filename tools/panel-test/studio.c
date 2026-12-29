@@ -167,6 +167,12 @@ static void solids(void) {
     }
 }
 
+// Beside the room. Some games let a floor end in the dark, and nobody should see where that is.
+static void dark(void) {
+    plain(RGB(28,26,22)); at(FX(5.6),FLOOR,FX(-6)); at(FX(7.6),FLOOR,FX(-6));
+    plain(0); at(FX(7.6),FLOOR,FX(-4)); at(FX(5.6),FLOOR,FX(-4));
+}
+
 static void lens(int flat) {
     static const int matrix[16] = {5120,0,0,0, 0,6827,0,0, 0,0,-4360,-4096, 0,0,-4228,0};
     GX(0x10) = 0;
@@ -193,6 +199,7 @@ static void studio(int cx, int cy, int cz, unsigned step, int alive, int labels)
     quads(0,31);
     room();
     solids();
+    dark();
     shade(31);
     bind(blink<4 ? blink : blink<8 ? 7-blink : EYE0, 0);
     picture(FX(-2.6),FX(1.2),wall, FX(.65),FX(.65), 32,32);
@@ -243,8 +250,8 @@ static void studio(int cx, int cy, int cz, unsigned step, int alive, int labels)
 
 static const int views[][3] = {{0,FX(.35),0}, {FX(-2.6),FX(1.2),FX(-4.7)}, {FX(-.85),FX(1.2),FX(-4.7)},
     {FX(.9),FX(1.2),FX(-4.7)}, {FX(2.05),FX(-.1),FX(-4.8)}, {FX(.7),FX(-.3),FX(-4.95)}, {FX(-1.9),FX(-.5),FX(-2.5)},
-    {FX(1.8),FX(-.95),FX(-2.4)}, {FX(-1.3),FX(-.9),FX(-2.2)}, {FX(-.6),FX(-.2),FX(-4.5)}, {FX(2.4),FX(1.2),FX(-4)}};
-static const char *const names[] = {"ROOM","EYE","SIGN","DOTS","SKY","FILM","TREE","SHEET","FLOOR","GLASS","LAMP"};
+    {FX(1.8),FX(-.95),FX(-2.4)}, {FX(-1.3),FX(-.9),FX(-2.2)}, {FX(-.6),FX(-.2),FX(-4.5)}, {FX(2.4),FX(1.2),FX(-4)}, {FX(6.6),FX(-.8),FX(-2.4)}};
+static const char *const names[] = {"ROOM","EYE","SIGN","DOTS","SKY","FILM","TREE","SHEET","FLOOR","GLASS","LAMP","DARK"};
 #define VIEWS (sizeof(names)/sizeof(*names))
 
 static void caption(int view, int moved) {

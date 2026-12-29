@@ -56,6 +56,8 @@ private:
     GLuint Program[Programs] {};
     /// Shadow and depth, in fewer pixels than the picture. They take turns.
     GLuint Texture[2] {}, Framebuffer[2] {};
+    /// What the picture shows before it gets light.
+    GLuint Color = 0;
     int Width = 0, Height = 0, Step = 1;
     bool Tried = false, Ready = false;
 
@@ -63,6 +65,7 @@ private:
     ViewDepth Depth;
     /// Half of the view at a distance of 1, to the side and down.
     float View[2] {};
+    ViewSamples Samples;
 
     SunView FromSun;
     GLuint SunProgram = 0, SunMap = 0, SunFramebuffer = 0;

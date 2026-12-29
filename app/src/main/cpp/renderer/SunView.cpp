@@ -1,10 +1,8 @@
 #include "SunView.h"
 
-#include <algorithm>
-#include <cmath>
 #include <cstring>
 
-#include "GPU3D.h"
+#include "Space.h"
 
 namespace Twinleaf
 {
@@ -19,19 +17,6 @@ namespace
 {
 /// How far the sun stands above the ground, to the left of the player and behind them.
 constexpr float High = 1, Left = 0.8f, Behind = 0.45f;
-/// Shadows end at this many times the usual distance. Beyond that, one texel would be larger than what throws them.
-constexpr float Reach = 3;
-
-struct Place { float X, Y, Z; };
-
-Place operator-(const Place& a, const Place& b) { return {a.X - b.X, a.Y - b.Y, a.Z - b.Z}; }
-Place operator+(const Place& a, const Place& b) { return {a.X + b.X, a.Y + b.Y, a.Z + b.Z}; }
-Place operator*(const Place& a, float by) { return {a.X * by, a.Y * by, a.Z * by}; }
-float dot(const Place& a, const Place& b) { return a.X * b.X + a.Y * b.Y + a.Z * b.Z; }
-Place cross(const Place& a, const Place& b) { return {a.Y * b.Z - a.Z * b.Y, a.Z * b.X - a.X * b.Z, a.X * b.Y - a.Y * b.X}; }
-Place unit(const Place& a) { return a * (1 / std::sqrt(std::max(dot(a, a), 1e-20f))); }
-Place read(const float (&a)[3]) { return {a[0], a[1], a[2]}; }
-void write(float (&to)[3], const Place& a) { to[0] = a.X, to[1] = a.Y, to[2] = a.Z; }
 
 /// The memory of the DS has room for two frames: one is drawn while the game sends the next one.
 constexpr int Half = 2048, Most = 512, None = 0xFFFF;
@@ -59,7 +44,13 @@ bool Watching = false, Whole[2];
 
 /// A surface that the sun can shine on, and how much of the picture it would fill if the player saw it from the front.
 struct Surface { Place Faces; float Area; };
-struct Distance { float Away, Pixels; };
+
+/// A place in front of the player, seen from the sun.
+Place turned(const float (&lines)[3][4], const Place& at)
+{
+    const auto line = [&](int axis) { return dot(at, {lines[axis][0], lines[axis][1], lines[axis][2]}) + lines[axis][3]; };
+    return {line(0), line(1), line(2)};
+}
 
 /// The direction that most surfaces around the given one have in common, and how large they are together.
 float gather(const Surface* surfaces, int count, Place& up)
@@ -77,11 +68,6 @@ float gather(const Surface* surfaces, int count, Place& up)
     }
     if (area > 0) up = unit(sum);
     return area;
-}
-
-bool counts(const Polygon& polygon)
-{
-    return !polygon.Degenerate && !polygon.Translucent && !polygon.IsShadowMask && polygon.NumVertices >= 3 && !ViewDepth::IsFlat(polygon);
 }
 
 float pixels(const Polygon& polygon)
@@ -178,14 +164,19 @@ bool SunView::Knows() { return Whole[Sending ^ 1]; }
 
 int SunView::Throw(const ViewDepth& depth, Corner* corners)
 {
+    // Only the thread that draws comes here.
+    static bool outside[MostSurfaces];
     const int shown = Sending ^ 1;
     const Place sun = read(Sun);
-    float nearest = -1;
+    // How near to the sun something is, and which of the places in the picture lie in a shadow. The first is without the
+    // walls that the sun only sees from the outside, the second for them alone.
+    float nearest[2] = {-1, -1};
+    bool dark[2][ViewSamples::Count] {};
     int count = 0;
     for (int i = 0; i < ThingCount[shown]; i++)
     {
         const Thing& thing = Things[shown][i];
-        Place at[4];
+        Place at[4], seen[4];
         float low[3] = {1e9f, 1e9f, 1e9f}, high[3] = {-1e9f, -1e9f, -1e9f};
         bool close = false, here = true;
         for (int k = 0; k < thing.Corners; k++)
@@ -196,22 +187,38 @@ int SunView::Throw(const ViewDepth& depth, Corner* corners)
             // A sky or a figure in front of everything can have a lens of its own. Then its depth does not fit.
             if (!depth.Straight && depth.Slope != 0 && from[3] > 0)
                 here = here && std::abs(from[2] / from[3] / 2 + .5f - (1 / from[3] - depth.Start) / depth.Slope) < .005f + .002f / from[3];
+            seen[k] = turned(Lines, at[k]);
+            const float place[3] = {seen[k].X, seen[k].Y, seen[k].Z};
             for (int axis = 0; axis < 3; axis++)
             {
-                const float seen = Lines[axis][0] * at[k].X + Lines[axis][1] * at[k].Y + Lines[axis][2] * at[k].Z + Lines[axis][3];
-                low[axis] = std::min(low[axis], seen);
-                high[axis] = std::max(high[axis], seen);
+                low[axis] = std::min(low[axis], place[axis]);
+                high[axis] = std::max(high[axis], place[axis]);
             }
         }
         if (!close || !here || low[0] > 1 || high[0] < -1 || low[1] > 1 || high[1] < -1 || low[2] > 1) continue;
-        if (!thing.Thin)
+        // Most walls of a room only have an inner side. If the sun does not see that side, it shines through.
+        Place front {};
+        for (int k = 2; k < thing.Corners; k++) front = front + cross(at[k - 1] - at[0], at[k] - at[0]);
+        const bool facing = dot(front, sun) > 0;
+        if (!thing.Thin && facing != bool(thing.Attributes[0] & 0x80)) continue;
+        // Others have both, and then the player can see the other side than the sun.
+        const bool other = (thing.Attributes[0] & 0xC0) == 0xC0 && facing == (dot(front, at[0]) > 0);
+        nearest[other] = std::min(nearest[other], low[2]);
+        for (int spot = 0; spot < SpotCount; spot++)
         {
-            // The walls of a room only have an inner side. If the sun does not see that side, it shines through.
-            Place front {};
-            for (int k = 2; k < thing.Corners; k++) front = front + cross(at[k - 1] - at[0], at[k] - at[0]);
-            if ((dot(front, sun) > 0) != bool(thing.Attributes[0] & 0x80)) continue;
+            const float (&place)[3] = Spots[spot];
+            if (place[0] < low[0] || place[0] > high[0] || place[1] < low[1] || place[1] > high[1] || place[2] < low[2] || dark[other][spot]) continue;
+            for (int k = 2; k < thing.Corners; k++)
+            {
+                const Place second = seen[k - 1] - seen[0], third = seen[k] - seen[0];
+                float a, b;
+                if (!isInside(place[0] - seen[0].X, place[1] - seen[0].Y, second.X, second.Y, third.X, third.Y, a, b)) continue;
+                // A surface does not lie in its own shadow.
+                dark[other][spot] = seen[0].Z + second.Z * a + third.Z * b < place[2] - .01f;
+                break;
+            }
         }
-        nearest = std::min(nearest, low[2]);
+        outside[count] = other;
         for (int k = 0; k < 4; k++)
         {
             const int from = std::min(k, thing.Corners - 1);
@@ -222,10 +229,36 @@ int SunView::Throw(const ViewDepth& depth, Corner* corners)
         }
         count++;
     }
-    if (nearest < -1)
+
+    // If those walls take nearly all sun away from the picture, this is a room or a sky, and the sun shines through them.
+    // That must not happen at once, so the shadows fade away before and come back after it. If the sun is gone for
+    // another reason, there are no shadows either. The picture would only get darker as a whole.
+    int open = 0, closed = 0;
+    for (int spot = 0; spot < SpotCount; spot++) open += dark[0][spot], closed += dark[0][spot] || dark[1][spot];
+    if (SpotCount >= 8)
+    {
+        const float without = float(open) / SpotCount, with = float(closed) / SpotCount;
+        const bool next = Passes && !Fresh ? with > .5f && with > without + .05f : with > .75f && with > without + .1f;
+        // Nobody sees it if the walls have no shadow in the picture at the moment.
+        if (Fresh || with < without + .02f) Passes = next;
+        const float wanted = next == Passes ? std::clamp((.95f - (Passes ? without : with)) * 5, 0.f, 1.f) : 0;
+        Strength = Fresh ? wanted : std::clamp(wanted, Strength - .1f, Strength + .1f);
+        if (Strength <= 0) Passes = next;
+        Fresh = false;
+    }
+    if (Passes)
+    {
+        const int sent = count;
+        count = 0;
+        for (int i = 0; i < sent; i++)
+            if (!outside[i]) std::copy_n(corners + i * 4, 4, corners + count++ * 4);
+    }
+
+    const float first = Passes ? nearest[0] : std::min(nearest[0], nearest[1]);
+    if (first < -1)
     {
         // There is room for things up to 25 times as far away as the picture is deep.
-        const float start = std::max(nearest * 1.01f, -50.f), scale = 2 / (1 - start);
+        const float start = std::max(first * 1.01f, -50.f), scale = 2 / (1 - start);
         for (float& value : Lines[2]) value *= scale;
         Lines[2][3] -= 1 + start * scale;
     }
@@ -289,18 +322,17 @@ float SunView::FindTurn(const Turn* turns, int count, float (&turn)[3][3]) const
     return best;
 }
 
-bool SunView::Find(const Polygon* const* polygons, int count, const Polygon* memory, int width, int height)
+bool SunView::Find(const Polygon* const* polygons, int count, const Polygon* memory, ViewSamples& samples, int width, int height)
 {
     // Only the thread that draws comes here.
     static const Polygon* shown[Half];
     static float areas[Half], weights[Most];
     static Surface surfaces[Half];
-    static Distance distances[Half];
     int all = 0, half = 0;
     std::fill_n(weights, Most, 0);
     for (int i = 0; i < count && all < Half; i++)
     {
-        if (!counts(*polygons[i])) continue;
+        if (!isSolid(*polygons[i])) continue;
         shown[all] = polygons[i];
         areas[all] = pixels(*polygons[i]);
         const auto number = polygons[i] - memory;
@@ -346,6 +378,8 @@ bool SunView::Find(const Polygon* const* polygons, int count, const Polygon* mem
         if (most > 0 && std::abs(found[axis] / Narrow[axis] - 1) > .005f) Narrow[axis] = found[axis];
     Lens[0] = Narrow[0] * width / 256;
     Lens[1] = Narrow[1] * height / 192;
+    samples.Find(polygons, count, Lens, width, height);
+    End = samples.End;
 
     int known = 0;
     for (int i = 0; i < kinds; i++)
@@ -389,10 +423,7 @@ bool SunView::Find(const Polygon* const* polygons, int count, const Polygon* mem
     std::copy_n(turns, known, Last);
     LastCount = known;
 
-    const auto place = [&](const Vertex& corner) {
-        const float away = corner.Position[3] / 4096.f;
-        return Place {(corner.HiresPosition[0] / (8.f * width) - 1) * Lens[0] * away, (corner.HiresPosition[1] / (8.f * height) - 1) * Lens[1] * away, away};
-    };
+    const auto place = [&](const Vertex& corner) { return placeOf(corner, Lens, width, height); };
     int facing = 0;
     for (int i = 0; i < all; i++)
     {
@@ -406,7 +437,6 @@ bool SunView::Find(const Polygon* const* polygons, int count, const Polygon* mem
             last = next;
             middle = middle + start + next;
         }
-        distances[i] = {middle.Z / polygon.NumVertices, areas[i]};
         if (dot(normal, normal) <= 0) continue;
         normal = unit(normal);
         float front = -dot(normal, unit(middle));
@@ -505,12 +535,6 @@ bool SunView::Find(const Polygon* const* polygons, int count, const Polygon* mem
     write(Sun, sun);
     const Place across = unit(cross(sun, ahead)), along = cross(sun, across);
 
-    // Half of the picture is closer than the usual distance.
-    std::sort(distances, distances + all, [](const Distance& a, const Distance& b) { return a.Away < b.Away; });
-    float rest = 0;
-    for (int i = 0; i < all; i++) rest += distances[i].Pixels;
-    for (int i = 0; i < all && rest > 0; i++) End = distances[i].Away * Reach, rest -= distances[i].Pixels * 2;
-
     float low[3] = {1e9f, 1e9f, 1e9f}, high[3] = {-1e9f, -1e9f, -1e9f};
     for (int i = 0; i < all; i++)
         for (u32 k = 0; k < shown[i]->NumVertices; k++)
@@ -538,6 +562,11 @@ bool SunView::Find(const Polygon* const* polygons, int count, const Polygon* mem
         Lines[axis][2] = ways[axis].Z * scale;
         Lines[axis][3] = -1 - start * scale;
     }
+
+    SpotCount = 0;
+    for (const ViewSamples::Sample& sample : samples.All)
+        if (sample.Place[2] < End && dot(read(sample.Faces), sun) > .1f) write(Spots[SpotCount++], turned(Lines, read(sample.Place)));
+    Fresh = Fresh || !held;
     return true;
 }
 

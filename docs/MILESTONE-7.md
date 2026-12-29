@@ -1,17 +1,17 @@
 # Milestone 7 · Sharper textures and light
 
-**Status: the owner gave the go-ahead on 2026-12-29. Part 1, sharper textures, is built and tested in the simulator. Part 2, soft shadows, is being built. Nothing of this milestone is published yet.**
+**Status: the owner gave the go-ahead on 2026-12-29. All four parts are built and tested in the simulator. Nothing of this milestone is published yet, and nothing of it has been tried on a Thor.**
 
 ## What it adds
 
 | Part | What you see | State |
 | --- | --- | --- |
 | 1. Sharper textures | Coarse pictures on 3D surfaces get clean edges and curves, without an HD pack | Built, no release yet |
-| 2. Soft shadows in corners | Places where surfaces meet get a little darker, also known as ambient occlusion | Being built |
-| 3. Rim light | A thin light along the edges of figures and objects | Planned |
-| 4. Sun shadows | Things throw a shadow on the ground. The hardest part, and it may not look right in every game | Planned |
+| 2. Soft shadows in corners | Places where surfaces meet get a little darker, also known as ambient occlusion | Built, no release yet |
+| 3. Rim light | A thin light along the edges of figures and objects | Built, no release yet |
+| 4. Sun shadows | Things throw a shadow on the ground. It may not look right in every game | Built, no release yet |
 
-Each part gets its own switch in the Graphics tab, and each one can be released by itself.
+Each part has its own switch in the Graphics tab.
 
 ## Rules
 
@@ -68,6 +68,7 @@ The DS has light for its 3D models, but no shadows between them. The other three
 - The 2D layers, and what a game draws flat with the 3D hardware, such as numbers and letters. That is drawn after the light, so it does not throw a shadow either.
 - See-through surfaces, and the parts of a figure that use a see-through picture.
 - A scene without perspective. There is no distance in it.
+- What is very far away. The light ends at four times the distance of most of the ground, and at three times for something upright, such as a painted sky.
 
 They need OpenGL ES 3.1. If the software renderer is set for all games, each choice also switches this game to OpenGL with 4×, as sharper textures do.
 
@@ -84,8 +85,9 @@ Where two surfaces meet, less light arrives. A DS does not know that, so a crate
 A thin line of light along the edges sets figures and objects off from what is behind them. Strong is twice as bright as Soft.
 
 1. The light comes from above and a little from the left. The app looks up to two pixels of the DS that way. If the surface ends there and something further away follows, the pixel gets light.
-2. A floor also gets further away from pixel to pixel, but evenly, so it gets none. Blades of grass and leaves get none either, because they would be nothing but edge.
+2. A floor also gets further away from pixel to pixel, but evenly, so it gets none. Neither does water where it meets the horizon. Blades of grass and leaves get none either, because they would be nothing but edge.
 3. The brighter a color already is, the less light it gets. So white stays white and nothing turns into a glare.
+4. A very dark surface gets hardly any light, and a black one gets none. Some games let a floor end in the dark, and a bright line would show where that is.
 
 ## Sun shadows
 
@@ -105,14 +107,14 @@ A sun stands over the scene, and things throw a shadow on the ground and on each
 1. The app keeps every surface that a game sends for a frame, before the DS leaves out what the player does not see. So a tree beside the picture still throws its shadow into it.
 2. These surfaces are drawn once more as the sun sees them. Leaves and fences keep their holes.
 3. What the sun does not see from there lies in the shadow. Surfaces that face away from the sun stay as the game shows them, because games have their own light for that.
+4. Most walls of a room only have an inner side, and the sun shines through them. If walls with two sides keep nearly all of it out, it shines through those as well. If other things do that, as in a scene below a deck, the shadows fade away, because the whole picture would only get darker.
 
 **What it cannot do.** This is why it may not fit every game:
 
-- The app does not know about night, houses and caves. The sun shines there too. It passes through a wall that it sees from the outside, so that a room does not get dark.
+- The app does not know about night, houses and caves. The sun shines there too.
 - What a game does not send throws no shadow. Many games leave things out as soon as they are outside of the picture. Then their shadow goes with them.
 - The round shadows that many games put under their figures stay, next to the new ones.
 - A figure or a tree that is a flat picture throws the shadow of a flat picture.
-- Shadows end where the scene is far away, at three times its usual distance.
 
 ## Steps
 
@@ -120,8 +122,8 @@ A sun stands over the scene, and things throw a shadow on the ground and on each
 2. **Filter,** with tests for each promise above.
 3. **Textures in Graphics,** in a running game and in the library.
 4. **Tests** of pictures, speed and everything that worked before. Then the owner's two games in the simulator.
-5. **Part 1 to the owner,** if they approve a release. Their Thor decides about speed.
-6. **Soft shadows, rim light, sun shadows,** one after the other, each with the same steps.
+5. **Soft shadows, rim light, sun shadows,** one after the other, each with the same steps.
+6. **One build with all four parts to the owner,** if they approve a release. Their Thor decides about speed.
 
 ## Done when
 

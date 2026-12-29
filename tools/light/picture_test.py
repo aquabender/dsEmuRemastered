@@ -1,7 +1,7 @@
-"""Plays Prism Studio in the simulator and checks what the light changes, and what it must not touch.
+"""Plays Prism Studio and other scenes in the simulator and checks what the light changes, and what it must not touch.
 
 Usage: python -B tools/light/picture_test.py <adb serial of a simulator> [part ...]
-Parts: shadows, rim, sun, menu. All of them without a choice. Every part takes about a minute.
+Parts: shadows, rim, sun, places, others, menu. All of them without a choice. Every part takes about a minute.
 Needs what tools/textures/scene_test.py needs. It refuses to run on a real device for the same reasons.
 """
 import re
@@ -119,6 +119,73 @@ def sun():
     check('all of it works together', drop(old[0], together, 236, 164, 6, 4).mean() > .2 and (part(together, 178, 129, 18, 5) - part(old[0], 178, 129, 18, 5)).max() > 10)
 
 
+def places():
+    """What a game can have at the end of its world: a sky, a horizon, closed walls, or a floor that gets dark."""
+    def look(rom, values, times=0):
+        start(rom, values)
+        press(VIEW if rom == 'Studio' else scene.FILM, times)
+        time.sleep(.5)
+        return capture()
+
+    def like(picture, column):
+        """Where a row has the same color as in one column of the DS. The sky and the water only change from row to row."""
+        return (picture == picture[:, column * scene.SCALE][:, None]).all(2)
+
+    everything = {'shadows': STRONG, 'rim': STRONG, 'sun': STRONG}
+    old, new = look('Road', {}), look('Road', everything)
+    sky = like(old, 157)[:75 * scene.SCALE]
+    change = np.abs(new - old)[:75 * scene.SCALE][sky]
+    check('a sky far behind everything keeps its color', sky.mean() > .4 and change.max() <= 8 and (change > 2).mean() < .001, (sky.mean(), change.max(), (change > 2).mean()))
+    check('while the trees throw shadows on the ground', drop(old, new, 150, 137, 12, 3).mean() > .45, drop(old, new, 150, 137, 12, 3).mean())
+
+    old, new = (look('Isle', {'large': 1, **values}, 1) for values in ({}, everything))
+    water = like(old, 108)[114 * scene.SCALE:126 * scene.SCALE]
+    more = (new - old)[114 * scene.SCALE:126 * scene.SCALE][water]
+    check('the horizon gets no line of light', water.mean() > .1 and more.max() <= 2, (water.mean(), more.max()))
+    # One half of each tree stands a little in front of the other one, nearly in line with the sun.
+    shade = part(new, 14, 80, 1, 40).sum(axis=(1, 2)) / part(old, 14, 80, 1, 40).sum(axis=(1, 2))
+    check('a shadow on a surface that is nearly in line with the sun has no stripes', shade.max() < .8 and np.abs(np.diff(shade)).max() < .02, (shade.max(), np.abs(np.diff(shade)).max()))
+
+    # Every wall of this room has two sides, so the sun would never get in.
+    old, new = look('Gallery', {}), look('Gallery', {'sun': STRONG})
+    check('a closed room does not get darker as a whole', 1 - new.sum() / old.sum() < .03, 1 - new.sum() / old.sum())
+    check('but the things in it throw shadows', drop(old, new, 102, 174, 8, 3).mean() > .1, drop(old, new, 102, 174, 8, 3).mean())
+
+    old, new = (look('Studio', values, len(scene.VIEWS) - 1) for values in ({}, {'rim': STRONG}))
+    light = [(part(new, x, y, w, h) - part(old, x, y, w, h)).max() for x, y, w, h in ((66, 134, 16, 6), (26, 160, 14, 6))]
+    check('a floor that ends in the dark has a bright edge, but not in the dark', light[0] > 40 and light[1] <= 20, light)
+
+
+def others():
+    """The light together with a wide picture and with the images of an HD pack."""
+    side = 43  # so many more pixels of the DS on both sides are 16:9
+
+    def look(values):
+        start('Isle', {'large': 1, **values})
+        return capture(side)
+
+    everything = {'shadows': STRONG, 'rim': STRONG, 'sun': STRONG}
+    lit, wide, both = look(everything), look({'widescreen': 3}), look({'widescreen': 3, **everything})
+    # Without the last pixels, because the light does not know what goes on behind the border of a picture.
+    middle = np.abs(part(lit, side + 16, 0, 224, 192) - part(both, side + 16, 0, 224, 192)).max(2)
+    check('the middle of a wide picture gets the same light', (middle > 12).mean() < .005, ((middle > 12).mean(), middle.max()))
+    for x, name in ((0, 'left'), (side + 256, 'right')):
+        dark = (part(both, x, 0, side, 192).sum(2) < part(wide, x, 0, side, 192).sum(2) * .6).mean()
+        check(f'its {name} side has shadows too', .01 < dark < .3, dark)
+
+    folder, name = scene.install_pack()
+    pictures = {}
+    for pack in (None, name):
+        for values in ({}, {'shadows': STRONG, 'sun': STRONG}):
+            start('Gallery', values, pack, wait=4)
+            pictures[pack, len(values)] = capture().sum(2)
+    clear = np.minimum(pictures[None, 0], pictures[name, 0]) > 120
+    check('the images of a pack show up under the light', (np.abs(pictures[None, 2] - pictures[name, 2]) > 48).mean() > .05)
+    apart = np.abs(pictures[None, 2] / np.maximum(pictures[None, 0], 1) - pictures[name, 2] / np.maximum(pictures[name, 0], 1))[clear]
+    check('and get the same shadows as those of the game', clear.mean() > .5 and (apart > .1).mean() < .02, (clear.mean(), (apart > .1).mean()))
+    shell(f'am force-stop {APP}; run-as {APP} rm -rf {folder}')
+
+
 def menu():
     """The menu lies on the lower panel, and the game stands still above it."""
     def choice():
@@ -185,4 +252,4 @@ def menu():
 if __name__ == '__main__':
     if len(sys.argv) < 2 or sys.argv[1].startswith('-'):
         sys.exit(__doc__)
-    scene.main({'shadows': shadows, 'rim': rim, 'sun': sun, 'menu': menu})
+    scene.main({'shadows': shadows, 'rim': rim, 'sun': sun, 'places': places, 'others': others, 'menu': menu})

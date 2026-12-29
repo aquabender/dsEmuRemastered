@@ -35,7 +35,7 @@ PAIR = '<string name="upper">Built-in Screen|true|2280x1080</string><string name
 # The upper LCD fills the display in whole steps, and the 3D world has the same size. So one pixel of it
 # is one pixel of the display.
 SCALE, ACROSS, BELOW = 5, 320, 60
-VIEWS = ['ROOM', 'EYE', 'SIGN', 'DOTS', 'SKY', 'FILM', 'TREE', 'SHEET', 'FLOOR', 'GLASS', 'LAMP']
+VIEWS = ['ROOM', 'EYE', 'SIGN', 'DOTS', 'SKY', 'FILM', 'TREE', 'SHEET', 'FLOOR', 'GLASS', 'LAMP', 'DARK']
 passed = failed = 0
 
 
@@ -60,14 +60,14 @@ def step(*keys):
         time.sleep(.2)
 
 
-def capture():
-    """The upper LCD, 960 rows of 1280 pixels."""
+def capture(sides=0):
+    """The upper LCD, 960 rows of 1280 pixels. A wide picture has more of them on both sides, given in pixels of the DS."""
     raw = adb('exec-out', 'screencap')
     width, height = struct.unpack_from('<II', raw)
     if (width, height) != (1920, 1080):
         sys.exit(f'The display has {width}x{height} pixels, not 1920x1080.')
     pixels = np.frombuffer(raw[len(raw) - width * height * 4:], np.uint8).reshape(height, width, 4)
-    return pixels[BELOW:BELOW + 192 * SCALE, ACROSS:ACROSS + 256 * SCALE, :3].astype(int)
+    return pixels[BELOW:BELOW + 192 * SCALE, ACROSS - sides * SCALE:ACROSS + (256 + sides) * SCALE, :3].astype(int)
 
 
 def check(name, good, more=''):
@@ -138,7 +138,8 @@ def styles():
     check('Original shows the squares of the DS', coarse(eye(old[1])), slanted(eye(old[1])))
     for style, name in ((SMOOTH, 'Smooth'), (SHARP, 'Sharp')):
         new = pictures[style]
-        check(f'{name} changes every view', all((np.abs(a - b).max(2) > 24).mean() > .002 for a, b in zip(old, new)))
+        # Nothing in the last view has a texture.
+        check(f'{name} changes every other view', all((np.abs(a - b).max(2) > 24).mean() > .002 for a, b in zip(old[:-1], new)))
         check(f'{name} makes curves of them', clean(eye(new[1])), slanted(eye(new[1])))
         check(f'{name}: a flat label in its own size keeps its pixels', (part(old[0], 8, 8, 64, 16) == part(new[0], 8, 8, 64, 16)).all())
         check(f'{name}: the same label twice as large does not', (np.abs(part(old[0], 8, 152, 128, 32) - part(new[0], 8, 152, 128, 32)).max(2) > 24).mean() > .02)
@@ -146,7 +147,7 @@ def styles():
         names = [[(part(view, 160, 176, 96, 10) == (8, 24, 56)).all(2) for view in views] for views in (old, new)]
         check(f'{name}: the 2D layer keeps its pixels', all((a == b).all() for a, b in zip(*names)) and sum(map(np.sum, names[0])) > 20000)
         # Walls, ball and column have no texture. At the left border of the eye's view, one sees only wall.
-        check(f'{name}: surfaces without a texture stay the same', (part(old[1], 0, 0, 44, 190) == part(new[1], 0, 0, 44, 190)).all())
+        check(f'{name}: surfaces without a texture stay the same', (part(old[1], 0, 0, 44, 190) == part(new[1], 0, 0, 44, 190)).all() and (old[-1] == new[-1]).all())
         # One side of the crate shows a red picture up to the floor. Below it, the texture goes on with a white one.
         side, clearer = part(old[7], 160, 162, 44, 30), part(new[7], 160, 162, 44, 30)
         red = (side[..., 0] > 180) & (side[..., 1] < 80) & (side[..., 2] < 80)
@@ -266,8 +267,8 @@ def menu():
         time.sleep(1)
 
 
-def packs():
-    """The images of a pack come first. The filter only gets what the pack leaves out."""
+def install_pack():
+    """The pack of Prism Gallery. Returns the folder of the game and the name of the pack."""
     digest = hashlib.sha256((SCENES / 'Gallery.nds').read_bytes()).hexdigest()
     with tempfile.TemporaryDirectory() as folder:
         pack, files = Path(folder, 'pack.zip'), Path(folder, 'files')
@@ -279,6 +280,12 @@ def packs():
         adb('push', str(files), '/data/local/tmp/pack')
         shell(f"run-as {APP} sh -c 'rm -rf files/packs/{digest}; mkdir -p files/packs/{digest}; cp -r /data/local/tmp/pack files/packs/{digest}/{name}'")
         shell('rm -r /data/local/tmp/pack')
+    return f'files/packs/{digest}', name
+
+
+def packs():
+    """The images of a pack come first. The filter only gets what the pack leaves out."""
+    folder, name = install_pack()
     pictures = {}
     for used, style in ((None, ORIGINAL), (name, ORIGINAL), (name, SHARP)):
         start('Gallery', {'textures': style}, used, wait=4)
@@ -288,7 +295,7 @@ def packs():
     check('the pack shows its images', of_pack.mean() > .05, of_pack.mean())
     check('the filter gets what the pack leaves out', of_filter.mean() > .002, of_filter.mean())
     check('and nothing else', (of_pack & of_filter).sum() < .02 * of_filter.sum(), (of_pack & of_filter).sum() / max(of_filter.sum(), 1))
-    shell(f'am force-stop {APP}; run-as {APP} rm -rf files/packs/{digest}')
+    shell(f'am force-stop {APP}; run-as {APP} rm -rf {folder}')
 
 
 def main(parts):

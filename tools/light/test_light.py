@@ -11,4 +11,4 @@ sys.path.insert(0, str(ROOT / 'tools/widescreen'))
 import test_widescreen
 
 if __name__ == '__main__':
-    test_widescreen.main({'light_test': ['ViewDepth.cpp', 'SunView.cpp']}, ROOT / 'tools/light')
+    test_widescreen.main({'light_test': ['ViewDepth.cpp', 'ViewSamples.cpp', 'SunView.cpp']}, ROOT / 'tools/light')
