@@ -14,6 +14,7 @@ namespace Twinleaf
 using namespace melonDS;
 
 std::atomic<int> SceneLight::Shadows = 0;
+std::atomic<int> SceneLight::Rim = 0;
 
 namespace
 {
@@ -23,6 +24,9 @@ constexpr float Reach = 14;
 /// lens from a wide to a narrow one gives nearly the same shadows.
 constexpr float Lens = 0.4f;
 constexpr int Places = 12;
+/// Where the rim light comes from, seen by the player: from above and a little from the left. Its width is in pixels of
+/// the DS. The renderer has the upper line of the picture first.
+constexpr float RimWay[2] = {-0.5f, -0.87f}, RimWidth = 1.5f;
 
 const char* Header = R"(#version 320 es
 precision highp float;
@@ -149,11 +153,33 @@ void main()
 )";
 
 const char* ApplyShader = R"(
+uniform vec4 uRim;  // the way to the light, as long as the rim is wide, its strength, and whether there are shadows
 out vec4 oColor;
 
-void main()
+float NearAt(ivec2 at)
 {
-    float near = Near(texelFetch(Depth, ivec2(gl_FragCoord.xy), 0).r);
+    return Near(texelFetch(Depth, clamp(at, ivec2(0), uSize.xy - 1), 0).r);
+}
+
+// How much of the way from a place leads out of the surface, to something far behind it.
+float Open(ivec2 at, float near, vec2 way)
+{
+    // A blade of grass or a leaf is all rim, so it gets none.
+    float solid = clamp(2.0 - (near - NearAt(at - ivec2(round(way * 1.5)))) / (near * 0.05), 0.0, 1.0);
+    if (solid == 0.0) return 0.0;
+    float open = 0.0;
+    for (int i = 1; i <= 4; i++)
+    {
+        ivec2 far = ivec2(round(way * float(i) * 0.25));
+        // A floor goes on into the distance too, but evenly.
+        float expected = min(near * 2.0 - NearAt(at - far), near);
+        open += clamp((expected - NearAt(at + far)) / (near * 0.08) - 0.5, 0.0, 1.0);
+    }
+    return open * 0.25 * solid;
+}
+
+float Shadows(float near)
+{
     // The second pass took one pixel before and two after each one, so its result lies half a pixel further.
     vec2 place = gl_FragCoord.xy / float(uSize.z) - 1.0;
     ivec2 corner = ivec2(floor(place)), last = textureSize(Shadow, 0) - 1;
@@ -169,7 +195,21 @@ void main()
         sum += texel.r * weight;
         weights += weight;
     }
-    oColor = vec4(vec3(sum / weights), 1.0);
+    return sum / weights;
+}
+
+void main()
+{
+    ivec2 at = ivec2(gl_FragCoord.xy);
+    float depth = texelFetch(Depth, at, 0).r, near = Near(depth), rim = 0.0;
+    if (uRim.z > 0.0 && depth < 0.9999998)
+    {
+        // From three sides, so that an edge gets less light the more it turns away.
+        const mat2 turn = mat2(0.574, 0.819, -0.819, 0.574);
+        rim = Open(at, near, uRim.xy) * 0.4 + (Open(at, near, turn * uRim.xy) + Open(at, near, uRim.xy * turn)) * 0.3;
+    }
+    // The light is added to the color and the shadow multiplies it, see the blending.
+    oColor = vec4(vec3(1.0, 0.97, 0.9) * rim * uRim.z, uRim.w > 0.0 ? Shadows(near) : 1.0);
 }
 )";
 }
@@ -184,8 +224,9 @@ SceneLight::~SceneLight()
 
 bool SceneLight::BeginFrame(const melonDS::Polygon* const* polygons, int count)
 {
-    Strength = Shadows;
-    if (Strength <= 0) return false;
+    Dark = Shadows;
+    Bright = Rim;
+    if (Dark <= 0 && Bright <= 0) return false;
     const auto found = ViewDepth::Find(polygons, count);
     if (!found) return false;
     Depth = *found;
@@ -265,12 +306,37 @@ void SceneLight::Draw(GLuint framebuffer, GLuint depth, int width, int height)
     glBindTexture(GL_TEXTURE_2D, depth);
     glActiveTexture(GL_TEXTURE1);
 
-    glViewport(0, 0, (width + Step - 1) / Step, (height + Step - 1) / Step);
+    if (Dark > 0) DrawShadows();
+
+    // The last pass reads the depth of the picture that it draws into, so that must not be attached meanwhile.
+    glViewport(0, 0, width, height);
+    glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
+    Gl::Attach(GL_DEPTH_STENCIL_ATTACHMENT, 0);
+    glBindTexture(GL_TEXTURE_2D, Texture[0]);
+    Gl::ColorMaski(0, GL_TRUE, GL_TRUE, GL_TRUE, GL_FALSE);
+    Gl::ColorMaski(1, GL_FALSE, GL_FALSE, GL_FALSE, GL_FALSE);
+    // Light is added where there is still room for it, so that nothing gets brighter than white.
+    glEnable(GL_BLEND);
+    glBlendEquation(GL_FUNC_ADD);
+    glBlendFuncSeparate(GL_ONE_MINUS_DST_COLOR, GL_SRC_ALPHA, GL_ZERO, GL_ONE);
+    Use(Apply);
+    const float rim = RimWidth * height / 192;
+    glUniform4f(glGetUniformLocation(Program[Apply], "uRim"), RimWay[0] * rim, RimWay[1] * rim, Bright > 1 ? 0.5f : Bright > 0 ? 0.25f : 0.f, Dark > 0 ? 1.f : 0.f);
+    glDrawArrays(GL_TRIANGLES, 0, 3);
+    Gl::Attach(GL_DEPTH_STENCIL_ATTACHMENT, depth);
+    glDisable(GL_BLEND);
+    glEnable(GL_DEPTH_TEST);
+    glEnable(GL_STENCIL_TEST);
+}
+
+void SceneLight::DrawShadows()
+{
+    glViewport(0, 0, (Width + Step - 1) / Step, (Height + Step - 1) / Step);
     glBindFramebuffer(GL_FRAMEBUFFER, Framebuffer[0]);
     Gl::FullColorMask();
     glBindTexture(GL_TEXTURE_2D, 0);
     Use(Shade);
-    glUniform4f(glGetUniformLocation(Program[Shade], "uView"), Lens * width / height, Lens, Reach * height / 192, Strength > 1 ? 1.6f : 0.9f);
+    glUniform4f(glGetUniformLocation(Program[Shade], "uView"), Lens * Width / Height, Lens, Reach * Height / 192, Dark > 1 ? 1.6f : 0.9f);
     glDrawArrays(GL_TRIANGLES, 0, 3);
 
     Use(Smooth);
@@ -281,23 +347,6 @@ void SceneLight::Draw(GLuint framebuffer, GLuint depth, int width, int height)
         glUniform4i(glGetUniformLocation(Program[Smooth], "uSize"), Width, Height, Step, axis);
         glDrawArrays(GL_TRIANGLES, 0, 3);
     }
-
-    // The last pass reads the depth of the picture that it draws into, so that must not be attached meanwhile.
-    glViewport(0, 0, width, height);
-    glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
-    Gl::Attach(GL_DEPTH_STENCIL_ATTACHMENT, 0);
-    glBindTexture(GL_TEXTURE_2D, Texture[0]);
-    Gl::ColorMaski(0, GL_TRUE, GL_TRUE, GL_TRUE, GL_FALSE);
-    Gl::ColorMaski(1, GL_FALSE, GL_FALSE, GL_FALSE, GL_FALSE);
-    glEnable(GL_BLEND);
-    glBlendEquation(GL_FUNC_ADD);
-    glBlendFunc(GL_ZERO, GL_SRC_COLOR);
-    Use(Apply);
-    glDrawArrays(GL_TRIANGLES, 0, 3);
-    Gl::Attach(GL_DEPTH_STENCIL_ATTACHMENT, depth);
-    glDisable(GL_BLEND);
-    glEnable(GL_DEPTH_TEST);
-    glEnable(GL_STENCIL_TEST);
 }
 
 }

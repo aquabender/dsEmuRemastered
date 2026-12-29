@@ -1,4 +1,5 @@
-// Adds light to the 3D world that a DS does not have: soft shadows where surfaces meet, also known as ambient occlusion.
+// Adds light to the 3D world that a DS does not have: soft shadows where surfaces meet, also known as ambient occlusion,
+// and a thin rim of light along the edges of things.
 // It works with the depth of the opaque surfaces of a frame, before the see-through ones and before what a game draws flat.
 
 #pragma once
@@ -21,6 +22,8 @@ class SceneLight
 public:
     /// How strong the soft shadows are: 0 is off, 1 soft and 2 strong. Any thread may change it.
     static std::atomic<int> Shadows;
+    /// The same for the rim light.
+    static std::atomic<int> Rim;
 
     ~SceneLight();
 
@@ -36,6 +39,7 @@ private:
 
     bool Prepare(int width, int height);
     void Use(int program) const;
+    void DrawShadows();
 
     GLuint Program[Programs] {};
     /// Shadow and depth, in fewer pixels than the picture. They take turns.
@@ -43,7 +47,7 @@ private:
     int Width = 0, Height = 0, Step = 1;
     bool Tried = false, Ready = false;
 
-    int Strength = 0;
+    int Dark = 0, Bright = 0;
     ViewDepth Depth;
 };
 

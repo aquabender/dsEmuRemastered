@@ -24,6 +24,7 @@ data class GraphicsChoice(
     private val anyGame: Boolean = false,
     private val textureStyle: Int = 0,
     private val softShadows: Int = 0,
+    private val rimLight: Int = 0,
 ) {
     val wide get() = horizon && !original
     /** The numbers that a wider view needs in the memory of this game, if any. */
@@ -34,6 +35,8 @@ data class GraphicsChoice(
     val textures get() = if (original) 0 else textureStyle
     /** How dark the places get where surfaces meet, as a value of [Field.shadows]. */
     val shadows get() = if (original) 0 else softShadows
+    /** How bright the edges of things are, as a value of [Field.rim]. */
+    val rim get() = if (original) 0 else rimLight
 
     companion object {
         fun from(profile: GameProfile?, canScale: Boolean, widescreen: WidePatch? = null) = if (profile == null) GraphicsChoice() else GraphicsChoice(
@@ -45,6 +48,7 @@ data class GraphicsChoice(
             anyGame = canScale && profile[Field.widescreen] == Widescreen.ANY_GAME && !HorizonCamera.enabled(profile),
             textureStyle = if (canScale) profile[Field.textures] else 0,
             softShadows = if (canScale) profile[Field.shadows] else 0,
+            rimLight = if (canScale) profile[Field.rim] else 0,
         )
     }
 
@@ -53,7 +57,7 @@ data class GraphicsChoice(
         original -> base.copy(renderer = VideoRenderer.SOFTWARE, internalResolutionScaling = 1)
         scale in 1..8 -> base.copy(renderer = VideoRenderer.OPENGL, internalResolutionScaling = scale)
         // Better textures and light need OpenGL, and more pixels than the DS had to show their detail.
-        (packReady || textures > 0 || shadows > 0) && base.renderer != VideoRenderer.OPENGL ->
+        (packReady || textures > 0 || shadows > 0 || rim > 0) && base.renderer != VideoRenderer.OPENGL ->
             base.copy(renderer = VideoRenderer.OPENGL, internalResolutionScaling = 4)
         wideWorld && base.renderer != VideoRenderer.OPENGL ->
             base.copy(renderer = VideoRenderer.OPENGL, internalResolutionScaling = 1)
