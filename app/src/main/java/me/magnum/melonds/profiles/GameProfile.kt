@@ -58,7 +58,8 @@ enum class Field(val title: String, val default: Int, val range: IntRange, varar
     textures("Textures", 0, 0..2, "Original", "Smooth", "Sharp"),
     shadows("Soft shadows", 0, 0..2, "Off", "Soft", "Strong"),
     rim("Rim light", 0, 0..2, "Off", "Soft", "Strong"),
-    sun("Sun shadows", 0, 0..2, "Off", "Soft", "Strong");
+    sun("Sun shadows", 0, 0..2, "Off", "Soft", "Strong"),
+    letters("Letters", 0, 0..1, "Original", "Smooth");
 
     fun describe(value: Int) = labels.getOrNull(value) ?: value.toString()
 }

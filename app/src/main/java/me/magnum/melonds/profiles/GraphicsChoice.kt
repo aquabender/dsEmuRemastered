@@ -26,6 +26,7 @@ data class GraphicsChoice(
     private val softShadows: Int = 0,
     private val rimLight: Int = 0,
     private val sunShadows: Int = 0,
+    private val letterStyle: Int = 0,
 ) {
     val wide get() = horizon && !original
     /** The numbers that a wider view needs in the memory of this game, if any. */
@@ -40,6 +41,8 @@ data class GraphicsChoice(
     val rim get() = if (original) 0 else rimLight
     /** How dark the shadows of the sun are, as a value of [Field.sun]. */
     val sun get() = if (original) 0 else sunShadows
+    /** How the emulator should draw the letters of the game, as a value of [Field.letters]. */
+    val letters get() = if (original) 0 else letterStyle
 
     companion object {
         fun from(profile: GameProfile?, canScale: Boolean, widescreen: WidePatch? = null) = if (profile == null) GraphicsChoice() else GraphicsChoice(
@@ -53,6 +56,7 @@ data class GraphicsChoice(
             softShadows = if (canScale) profile[Field.shadows] else 0,
             rimLight = if (canScale) profile[Field.rim] else 0,
             sunShadows = if (canScale) profile[Field.sun] else 0,
+            letterStyle = if (canScale) profile[Field.letters] else 0,
         )
     }
 
@@ -60,8 +64,8 @@ data class GraphicsChoice(
     fun renderer(base: RendererConfiguration): RendererConfiguration = when {
         original -> base.copy(renderer = VideoRenderer.SOFTWARE, internalResolutionScaling = 1)
         scale in 1..8 -> base.copy(renderer = VideoRenderer.OPENGL, internalResolutionScaling = scale)
-        // Better textures and light need OpenGL, and more pixels than the DS had to show their detail.
-        (packReady || textures > 0 || shadows > 0 || rim > 0 || sun > 0) && base.renderer != VideoRenderer.OPENGL ->
+        // Better textures, letters and light need OpenGL, and more pixels than the DS had to show their detail.
+        (packReady || textures > 0 || letters > 0 || shadows > 0 || rim > 0 || sun > 0) && base.renderer != VideoRenderer.OPENGL ->
             base.copy(renderer = VideoRenderer.OPENGL, internalResolutionScaling = 4)
         wideWorld && base.renderer != VideoRenderer.OPENGL ->
             base.copy(renderer = VideoRenderer.OPENGL, internalResolutionScaling = 1)

@@ -46,11 +46,12 @@ class GraphicsChoiceTest {
         }
     }
 
-    @Test fun texturesAndLightBringOpenGlAndStayOutOfOriginal() {
+    @Test fun texturesLettersAndLightBringOpenGlAndStayOutOfOriginal() {
         bringsOpenGlAndStaysOutOfOriginal(Field.textures, "Original", "Smooth", "Sharp") { it.textures }
         bringsOpenGlAndStaysOutOfOriginal(Field.shadows, "Off", "Soft", "Strong") { it.shadows }
         bringsOpenGlAndStaysOutOfOriginal(Field.rim, "Off", "Soft", "Strong") { it.rim }
         bringsOpenGlAndStaysOutOfOriginal(Field.sun, "Off", "Soft", "Strong") { it.sun }
+        bringsOpenGlAndStaysOutOfOriginal(Field.letters, "Original", "Smooth") { it.letters }
     }
 
     private fun bringsOpenGlAndStaysOutOfOriginal(field: Field, vararg names: String, used: (GraphicsChoice) -> Int) {

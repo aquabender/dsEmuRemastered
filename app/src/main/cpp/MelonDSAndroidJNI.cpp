@@ -30,6 +30,7 @@
 #include "renderer/GlCompat.h"
 #include "renderer/Widescreen.h"
 #include "renderer/SceneLight.h"
+#include "renderer/SmoothLetters.h"
 #include "renderer/TextureFilter.h"
 #include "renderer/WideView.h"
 #include "MelonInstance.h"
@@ -264,6 +265,24 @@ Java_me_magnum_melonds_MelonEmulator_setSunShadows(JNIEnv*, jobject, jint streng
     Twinleaf::SceneLight::Sun = strength;
 }
 
+JNIEXPORT void JNICALL
+Java_me_magnum_melonds_MelonEmulator_setLetters(JNIEnv*, jobject, jint style)
+{
+    Twinleaf::SmoothLetters::Wanted = style > 0;
+}
+
+JNIEXPORT jint JNICALL
+Java_me_magnum_melonds_MelonEmulator_getKnownLetters(JNIEnv*, jobject)
+{
+    return Twinleaf::SmoothLetters::Known;
+}
+
+JNIEXPORT jint JNICALL
+Java_me_magnum_melonds_MelonEmulator_getDrawnLetters(JNIEnv*, jobject)
+{
+    return Twinleaf::SmoothLetters::Drawn;
+}
+
 JNIEXPORT jstring JNICALL
 Java_me_magnum_melonds_MelonEmulator_takeShaderProblem(JNIEnv* env, jobject)
 {
@@ -305,6 +324,7 @@ Java_me_magnum_melonds_MelonEmulator_setupEmulator(JNIEnv* env, jobject thiz, jo
     Twinleaf::SceneLight::Shadows = 0;
     Twinleaf::SceneLight::Rim = 0;
     Twinleaf::SceneLight::Sun = 0;
+    Twinleaf::SmoothLetters::Reset();
     queueConfiguration(nullptr);
     MelonDSAndroid::setConfiguration(std::move(finalEmulatorConfiguration));
     {

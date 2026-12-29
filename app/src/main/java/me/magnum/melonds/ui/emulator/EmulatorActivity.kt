@@ -606,6 +606,7 @@ class EmulatorActivity : AppCompatActivity() {
                             applyProfile()
                             // The pages of the menu need to know which game this is.
                             mountMenu()
+                            rememberLetters()
                         }
                         is EmulatorState.RomLoadError -> {
                             binding.viewLayoutControls.isInvisible = true
@@ -680,6 +681,13 @@ class EmulatorActivity : AppCompatActivity() {
     }
 
     private fun profile() = game?.key?.let { runCatching { gameData.profiles.read(this, it) }.getOrNull() }
+
+    /** The library shows what the app can do with the letters of a game, but only the running game tells. */
+    private suspend fun rememberLetters() {
+        val key = game?.key ?: return
+        while (MelonEmulator.getKnownLetters() < 0) delay(1.seconds)
+        gameData.profiles.saveLetters(this, key, MelonEmulator.getKnownLetters())
+    }
 
     internal fun applyControls() {
         // This cancels an existing stroke before it arms the steering again.
@@ -1111,7 +1119,13 @@ class EmulatorActivity : AppCompatActivity() {
             "${viewModel.packName}: ${it.textures} of ${it.seen} textures replaced" +
                 if (it.letters > 0) ", ${it.letters} letters" else ""
         }
-        return listOfNotNull(picture, playCost.summary(), pack).joinToString("\n")
+        val letters = MelonEmulator.getDrawnLetters()
+        return listOfNotNull(
+            picture,
+            playCost.summary(),
+            pack,
+            if (letters > 0) "Smooth letters: $letters on the screens" else null,
+        ).joinToString("\n")
     }
 
     private fun disableScreenTimeOut() {

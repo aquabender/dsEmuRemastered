@@ -65,6 +65,7 @@ internal class EmulatorMenu(private val activity: EmulatorActivity) : GameMenu(a
     }
 
     override val game get() = activity.game
+    override val letters get() = MelonEmulator.getKnownLetters().takeIf { it >= 0 }
     override val two get() = activity.hasPeer
     override val canLoadStates get() = model.canLoadStates
     override val canCheat get() = model.canCheat

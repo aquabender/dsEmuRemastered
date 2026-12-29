@@ -70,6 +70,8 @@ internal abstract class GameMenu(
     /** Null as long as the file of the game has not been read. */
     protected abstract val game: GameIdentity?
     protected abstract val menu: TabbedMenu
+    /** How many letters of the game the app can draw again. Null as long as it does not know that. */
+    protected abstract val letters: Int?
 
     // Hardcore mode allows neither.
     protected abstract val canLoadStates: Boolean
@@ -360,6 +362,12 @@ internal abstract class GameMenu(
         else info("3D resolution", "1×. More needs OpenGL ES 3.1")
         if (canScale) choice("Textures", "Smooth and Sharp draw the surfaces of the 3D world without coarse pixels", Field.textures.labels.asList(),
             profile[Field.textures]) { set(Field.textures, it) }
+        if (canScale) when (letters) {
+            null -> info("Letters", "The app looks for letters that it can draw smooth when the game starts")
+            0 -> info("Letters", "They stay as they are, because the app cannot read them in the file of this game")
+            else -> choice("Letters", "Smooth draws text without stairs. It needs a 3D resolution of 2× or more", Field.letters.labels.asList(),
+                profile[Field.letters]) { set(Field.letters, it) }
+        }
         if (canScale) choice("Soft shadows", "Darkens the corners and edges where surfaces meet", Field.shadows.labels.asList(),
             profile[Field.shadows]) { set(Field.shadows, it) }
         if (canScale) choice("Rim light", "A thin light along the edges of figures and objects", Field.rim.labels.asList(),

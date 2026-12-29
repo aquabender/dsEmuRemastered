@@ -78,6 +78,7 @@ internal class LibraryMenu(
         private set
     override var game: GameIdentity? = null
         private set
+    override val letters get() = game?.let { data.profiles.letters(host, it.key) }
     override val two get() = library.two
     private var icon: Bitmap? = null
     private var cart = data.profiles.knownCart(rom)

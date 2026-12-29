@@ -17,6 +17,8 @@ import javax.inject.Singleton
 @Singleton
 class ProfileStore @Inject constructor(private val processors: RomFileProcessorFactory) {
     private fun prefs(context: Context) = context.getSharedPreferences("game_profiles", Context.MODE_PRIVATE)
+    /** What only a running game can tell. The app finds it out again each time. */
+    private fun facts(context: Context) = context.getSharedPreferences("game_facts", Context.MODE_PRIVATE)
 
     /** What was in a file of [size] bytes from [date]. */
     private class Known(val size: Long, val date: Long, val game: GameIdentity)
@@ -60,11 +62,22 @@ class ProfileStore @Inject constructor(private val processors: RomFileProcessorF
         runCatching { context.contentResolver.openInputStream(rom.uri)?.use(CartInfo::read) }.getOrNull()?.also { carts[rom.uri] = it }
     }
 
+    /** How many letters of a game the app can draw again, or null if the game never ran long enough to find out. */
+    fun letters(context: Context, key: GameKey): Int? = facts(context).getInt(LETTERS + key.sha256, -1).takeIf { it >= 0 }
+
+    fun saveLetters(context: Context, key: GameKey, count: Int) {
+        if (letters(context, key) != count) facts(context).edit { putInt(LETTERS + key.sha256, count) }
+    }
+
     fun read(context: Context, key: GameKey): GameProfile? =
         prefs(context).getString(key.sha256, null)?.let { GameProfile.decode(it, key) }
 
     fun save(context: Context, key: GameKey, profile: GameProfile?) {
         val encoded = profile?.validated(key)?.encode()
         prefs(context).edit { putString(key.sha256, encoded) }
+    }
+
+    private companion object {
+        const val LETTERS = "letters:"
     }
 }
