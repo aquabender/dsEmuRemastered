@@ -1124,3 +1124,75 @@ Nobody knows how often the Android of a Thor names such a limit. So a private bu
 3. Switch **Display → Panels** to **One** and back to **Both** a few times by touch. Is it quick, and does the game go on?
 4. Save in the game first, because the next step does not keep the place. Then switch **System → Continue where you left off** off, and stop the game from the menu. Does the library come back? Then switch it on again.
 5. Look at the end of **L3 → System**. Is there a new **Last problem** or **Last crash**? Then please send the text. The old crash can stay there for a week.
+
+## Milestone 7, part 1 · sharper textures
+
+App code [6ff7fe07](https://github.com/aquabender/dsEmuRemastered/commit/6ff7fe07). Not released yet. Every number in this section comes from the PC and the simulator. Nothing of it has been tried on a Thor.
+
+**Graphics → Textures** draws coarse textures again with clean edges, see [the method](MILESTONE-7.md#sharper-textures). These tests are new:
+
+| Test | What it checks | Result |
+| --- | --- | --- |
+| `tools/textures/test_textures.py <serial>` | The filter and the ends of pictures without a game: all seven texture formats, repeated, mirrored and cut-out pictures, seams, letters, dots, lines, gradients, threads | 2649 of 2649 |
+| `tools/textures/scene_test.py <serial>` | The picture on the display with [Prism Studio](../tools/panel-test/README.md#prism-studio): what gets clean, what must not change, moving textures, the menu, a restart, the software renderer and HD packs | 41 of 41 |
+| `tools/check_shaders.py` | Every shader that is new or changed, for OpenGL ES 3.1 and 3.2, with the compiler of the NDK. The simulator only has 3.1, and a Thor has 3.2 | 42 of 42 |
+
+### Do the tests notice a fault?
+
+Copies of the code got one fault each, and the native test had to notice it.
+
+| Part | Broken copies | Noticed | The others |
+| --- | --- | --- | --- |
+| The filter | 28 | 25 | Two draw the very same pictures. One needs a rare mix of holes and patterns |
+| The ends of pictures | 41 | 39 | They only cost time or memory |
+
+One copy that slipped through at first led to a real fault. A surface that takes its color from one single spot of a texture got a mix of the texels around it. If some of them were transparent, the surface vanished. In Animal Crossing about a fifth of all surfaces work like that, and an owl had no shoulders. Prism Studio has two plates for it now. The build before the fix fails that check in both styles, and this one passes.
+
+### The owner's games
+
+Both ran in the simulator from the owner's own copies, with Original, Smooth and Sharp, in 12 saved places: villages, houses, a cave, beaches, a shop and a museum. No run crashed. The pictures were compared by eye, and they showed what the own scene had missed:
+
+| What was wrong | Why | Now |
+| --- | --- | --- |
+| Thin lines of another color at the ends of surfaces | Several pictures side by side on one texture | Gone |
+| Fine hard lines in the ground | Ground pieces that belong together do not fit exactly | Gone |
+| A gray wedge in a black doorway | One half of a surface only touches the end of its picture with a corner | Gone |
+| Missing shoulders of a figure | See above | Gone |
+
+One thing stays: where a game puts two ground pieces with different pictures side by side, the break of the DS can stand out more than before.
+
+### Speed
+
+`python -B tools/textures/speed.py <serial>` measures it with Prism Studio at 4× resolution. The games were measured in the same way:
+
+| What | Original | Smooth | Sharp |
+| --- | --- | --- | --- |
+| Pictures per second, Prism Studio and five places in the games | 60 | 60 | 60 |
+| Processor time per second, Prism Studio, 3 or 4 runs each | 0.42 to 0.52 s | 0.40 to 0.53 s | 0.41 to 0.54 s |
+| Processor time per second, Phantom Hourglass, village | 0.72 s | 0.69 to 0.75 s | 0.72 to 0.73 s |
+| Processor time per second, Animal Crossing, in front of the house | 0.62 s | 0.66 s | 0.63 s |
+| One time work for all new textures of a place, beside the game | None | 0.02 to 0.20 s | 0.04 to 0.43 s |
+
+The differences between the choices are smaller than those between two runs of the same one. The comparison of the surfaces takes about 0.09 ms for a picture with 500 surfaces and 1.7 ms in the worst case, 2048 surfaces in one place. **The graphics chip of the PC draws the pictures here, so none of this predicts the Thor.**
+
+### Everything that worked before
+
+- The app builds for arm64-v8a, armeabi-v7a and x86_64 from 6ff7fe07. APK SHA-256 `ccfda8c731d8f4f015a36162dd2ba0f10c916debfe3ef1bebfb136924fd47c59`, same signer and same permissions as the newest release. The tests used a build for x86_64 alone from the same code. Only its test mark in the manifest differs.
+- All 80 JVM tests and all 21 instrumentation tests passed. One JVM test is new.
+- Every older check passed on this build with Textures on Original: 137 of `tools/menu/one_panel_test.py`, 19 of `tools/widescreen/scene_test.py`, 54 of `tools/menu/menu_test.py`, 93 of `tools/menu/library_test.py` and 140 of `tools/states/resume_test.py`, the last ones with the saves in the app's own folder and next to the games.
+- 15 views of the test scenes were compared with the newest release pixel by pixel, once with one panel and once with two. With two panels all 15 are identical. With one, 14 are, and the last one, the panel test, only differs in its white dot, which always moves.
+
+### Not tested
+
+- Speed, heat and battery on the Thor. The new shaders compile for its OpenGL ES version, but they have not run on its graphics chip.
+- Other commercial games than these two.
+- Input latency.
+
+### Thor verification
+
+Open. This is what only the Thor can show:
+
+1. Open **L3 → Graphics → Textures** in a game and switch between Original, Smooth and Sharp. Does every change show at once?
+2. Play for ten minutes with Sharp and your usual 3D resolution. Does it stay as smooth as with Original? If not, does a lower 3D resolution help?
+3. Look for faults: missing parts of figures, thin lines, wrong colors, flicker. Please note the game and the place.
+4. Is the text in menus and dialogs still as crisp as before?

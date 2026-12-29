@@ -1,13 +1,13 @@
 # Milestone 7 · Sharper textures and light
 
-**Status: the owner gave the go-ahead on 2026-12-29. Part 1, sharper textures, is being built. Nothing of this milestone is published yet.**
+**Status: the owner gave the go-ahead on 2026-12-29. Part 1, sharper textures, is built and tested in the simulator. Part 2, soft shadows, is being built. Nothing of this milestone is published yet.**
 
 ## What it adds
 
 | Part | What you see | State |
 | --- | --- | --- |
-| 1. Sharper textures | Coarse pictures on 3D surfaces get clean edges and curves, without an HD pack | Being built |
-| 2. Soft shadows in corners | Places where surfaces meet get a little darker, also known as ambient occlusion | Planned |
+| 1. Sharper textures | Coarse pictures on 3D surfaces get clean edges and curves, without an HD pack | Built, no release yet |
+| 2. Soft shadows in corners | Places where surfaces meet get a little darker, also known as ambient occlusion | Being built |
 | 3. Rim light | A thin light along the edges of figures and objects | Planned |
 | 4. Sun shadows | Things throw a shadow on the ground. The hardest part, and it may not look right in every game | Planned |
 
@@ -63,7 +63,7 @@ The DS has light for its 3D models, but no shadows between them. The renderer ha
 
 | Part | What the renderer has | What is missing |
 | --- | --- | --- |
-| Soft shadows in corners | The depth of every pixel | The lens of the game, to turn depth into distance. It should be in the numbers that the game sends for its view. Water and other see-through surfaces have to be drawn after the shadows |
+| Soft shadows in corners | The depth of every pixel | How depth turns into distance. No game says it, but the corners of its surfaces show it. The lens hardly matters, any one gives nearly the same shadows. Water and other see-through surfaces have to be drawn after the shadows |
 | Rim light | Depth, and a number for the polygon of every pixel | The direction of a surface. It has to be worked out from the depth |
 | Sun shadows | The corners of every polygon in the picture | Where the sun is, because no game says that. Things outside of the picture cannot throw a shadow into it |
 

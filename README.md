@@ -2,6 +2,20 @@
 
 An Android 13 handheld fork of [melonDS Android 2.0.1](UPSTREAM.md). It keeps the upstream native core, JNI namespace, emulator clock, audio, library and storage picker. The Thor Dual preset adds independent physical display assignment, shared-frame rendering on two panels, configurable scaling and stylus handling. See [progress](docs/PROGRESS.md) and the [test report](docs/TESTS.md).
 
+## Milestone 7 · sharper textures
+
+This part is new and has no release yet. The [plan](docs/MILESTONE-7.md) shows what follows: soft shadows in corners, rim light and sun shadows.
+
+![A sign, a tree and an eye with Original, Smooth and Sharp textures](docs/avd/textures.jpg)
+
+DS games put small pictures on their 3D surfaces, and a DS shows their pixels as squares. **Graphics → Textures** draws them again with clean edges while you play. It needs no HD pack and works with every game.
+
+- **Original** keeps the squares of the DS. **Smooth** has soft borders, and **Sharp** has crisp ones.
+- Every game keeps its own choice, and all of them start with Original. A change shows at once behind the menu.
+- The images of an HD pack come first. Only what a pack leaves out is drawn again.
+- 2D menus and texts do not change. Films keep their squares too, because they show something new all the time.
+- It needs OpenGL ES 3.1. How much speed it costs on a Thor is not known yet.
+
 ## Milestone 6 · one menu with tabs
 
 Press **L3** in a game. One menu with nine tabs opens on the lower panel, and the game stays visible on the upper one. Every change counts at once. The [plan](docs/MILESTONE-6.md) shows what comes next. The owner of this project has confirmed it on a Thor.

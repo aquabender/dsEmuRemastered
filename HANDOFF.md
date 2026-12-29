@@ -23,9 +23,9 @@ Changed since the newest release (twinleaf-m6-part-4-update-2-debug, app code 5d
 
 ## 3. Build status
 
-Passing for x86_64 at 6ff7fe07, which is what the tests used. The build for all processor types is still to be made from the same code. Nothing of Milestone 7 is released.
+Passing. Part 1 is built for all processor types from 6ff7fe07, SHA-256 `ccfda8c731d8f4f015a36162dd2ba0f10c916debfe3ef1bebfb136924fd47c59`. The tests used a build for x86_64 alone from the same code. Nothing of Milestone 7 is released.
 
-Passing on this build: 80 JVM tests, 2649 checks of `tools/textures/test_textures.py`, 41 of `tools/textures/scene_test.py` and all 42 shaders of `tools/check_shaders.py`. 15 views of the older scenes with Textures on Original are identical to the newest release, pixel by pixel, except for a dot that moves. The older tests run last, and the newest section of `docs/TESTS.md` has their results as soon as they are through.
+Passing on this build: 80 JVM tests, 2649 checks of `tools/textures/test_textures.py`, 41 of `tools/textures/scene_test.py` and all 42 shaders of `tools/check_shaders.py`. 15 views of the older scenes with Textures on Original are identical to the newest release, pixel by pixel, except for a dot that moves. All older tests passed too, see the newest section of `docs/TESTS.md`.
 
 ## 4. Known bugs and open points
 
@@ -58,7 +58,7 @@ Passing on this build: 80 JVM tests, 2649 checks of `tools/textures/test_texture
 
 ## 5. Exact next step
 
-1. **Finish part 1 of Milestone 7.** If `docs/TESTS.md` has no section about it yet, run the older tests below on 6ff7fe07 and write it. Then build the APK for all processor types and ask the owner whether to publish it. Only their Thor can tell what sharper textures cost there. A yes counts for one build only.
+1. **Ask the owner whether to publish part 1 of Milestone 7,** if they have not answered yet. Only their Thor can tell what sharper textures cost there. A yes counts for one build only.
 2. **Then part 2, soft shadows in corners.** A sketch on the PC with recorded surfaces of the owner's two games worked at once. Both games let the DS sort by distance (`RenderPolygon.WBuffer`), so the depth of the picture is the distance itself. For the other games, `1/w` is a straight line over `z`, and the corners of the polygons (`FinalW`, `FinalZ`) give that line. The sketch works out the direction of each surface from the distances of its neighbors. Then it looks at 12 places around a pixel, within about 14 pixels of the DS, and smooths the result without crossing an edge. In `GPU3D_OpenGL.cpp` it belongs between the opaque surfaces and the see-through ones in `RenderSceneChunk`. What a game draws flat with the 3D hardware must neither get a shadow nor throw one.
 3. If the owner reports from the Thor, act on that first. For the library, start with `ui/romlist/LibraryPanels.kt` (panels, pad, which game is chosen) and `LibraryMenu.kt` (content of the tabs). For the menu in a game, start with `ui/menu/TabbedMenu.kt` and `EmulatorMenu.kt`. For the screens on one panel, start with `impl/layout/OnePanel.kt` and `EmulatorActivity.arrange`. For a panel that stays black, a picture that stands still or a crash while the panels change, start with `EmulatorSurfaceView.kt` and `FrameRenderCoordinator.kt`. For the sides, start with `SideLines.cpp`. For things that the game leaves out, start with `wide3d.txt` and `Widescreen.kt`. For going on after a game was left, start with `EmulatorViewModel.kt` and `FileSystemSaveStatesRepository.kt`.
 
