@@ -2,11 +2,11 @@
 
 ## 1. What changed and why
 
-[Milestone 7](docs/MILESTONE-7.md) is published as [twinleaf-m7-debug](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m7-debug), and the owner confirmed it on their Thor on 2026-12-29. After that they chose a faster build. **This update is published as [twinleaf-m7-update-1-debug](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m7-update-1-debug), the newest release. There is no report from the Thor on it yet.**
+[Milestone 7](docs/MILESTONE-7.md) is published as [twinleaf-m7-debug](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m7-debug), and the owner confirmed it on their Thor on 2026-12-29. After that they chose a faster build. **This update is published as [twinleaf-m7-update-1-debug](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m7-update-1-debug), the newest release.** The same code was measured on the owner's Thor in a test app. The owner has not reported on the update in their own app yet.
 
 - **The emulator inside the app is compiled like a finished app** (`RelWithDebInfo`). Every build before had it without any optimization, because Android's tools do that for debug apps. Menus and library stay a debug build, so the tests can still look into the app.
 - **Graphics → Speed has a second line:** processor time per picture, power and temperature of the battery, from the last minute of normal play.
-- At normal speed, the app needs 24 to 34 percent less processor time, measured in six places of Prism Studio and of the owner's two games. With fast forward on Max, it makes 1.5 to 2.1 times as many pictures. Only the Thor can tell what that means there.
+- At normal speed, the app needs 24 to 34 percent less processor time, measured in six places of Prism Studio and of the owner's two games. With fast forward on Max, it makes 1.5 to 2.1 times as many pictures. That was on the PC. [On the Thor](docs/TESTS.md#on-the-thor-in-the-test-app), the processor has 28 to 37 percent less to do, the whole device uses 22 to 33 percent less power in the two games, and fast forward is 2.7 to 3.6 times as fast. After 8 minutes in Phantom Hourglass with everything on, the processor is at 50 °C instead of 64 °C.
 
 **A rule of the owner since 2026-12-29:** ask them five questions about what you are going to code before you start anything new, and start after the answers. The [plan](docs/MILESTONE-7.md#update-1--a-faster-emulator) has the five answers for this update.
 
@@ -30,9 +30,8 @@ All 86 JVM tests, all 21 instrumentation tests and every older test in the simul
 
 ## 4. Known bugs and open points
 
-- **Nobody has measured what sharper textures and light cost on the Thor.** The owner reports that games stay as smooth as before with everything on, for ten minutes at their usual 3D resolution. They did not say which games or which resolution. Heat and battery are open.
-- **The app with the optimized code has not run on the Thor yet.** The simulator runs the one for the PC. On the Thor's processor, only four test programs ran, with this project's calculations for widescreen, states, light and textures. The core is compiled like this in every finished app of melonDS, and the files of this project went through two strict builds, see the test report.
-- What the Thor says in the second line of Speed is not known. Android reports the temperature of its battery, and the row leaves out what is missing.
+- **Sharper textures and light cost about 0.7 W on the Thor** when all of them are on Strong at 4×, measured in one place of each of the two games. The graphics chip is then busy for 33 to 40 percent of the time. Heavier places and the battery in daily use are open.
+- What the second line of Speed says on the Thor without the cable is not known. The row leaves out what is missing.
 - **Sun shadows cannot fit every game.** The sun also shines at night, in caves and in houses. What a game does not send throws no shadow, and the round shadows that games draw themselves stay. See the [list](docs/MILESTONE-7.md#sun-shadows).
 - With 3D on both screens, every second picture of a screen comes from the memory of the DS, in the small size of the DS. That was always so. The light is in both kinds of picture.
 - **Sharper textures:** films, textures above 512 pixels and flat pictures in their own size keep their squares on purpose. Where a game puts two ground pieces with different pictures side by side, the break of the DS stays and can stand out more.
@@ -63,7 +62,7 @@ All 86 JVM tests, all 21 instrumentation tests and every older test in the simul
 
 ## 5. Exact next step
 
-1. **Test on the owner's Thor,** but only after they say that it is free. Being plugged in is not enough. Speed and heat come first, with the test app and `tools/device/speed_test.py`. [DEVICE-TESTS.md](docs/DEVICE-TESTS.md) has the owner's five answers, the rules and the commands. The script works in the simulator and has not run on the Thor yet. After that, the published update can go into their own app over the cable, while it is not running.
+1. **Wait for the owner's report** on the update in normal play. The published build is in their own app since 2026-12-29. Tests on their Thor need their word each time that it is free, being plugged in is not enough. [DEVICE-TESTS.md](docs/DEVICE-TESTS.md) has their five answers, the rules and the commands. Speed and heat are measured.
 2. **Ask what comes next.** Nothing after that has a go-ahead. By the [table](docs/MILESTONE-6.md#what-the-video-shows) of what their video shows, Milestone 8 is next: a tab that shows and exports the textures of a game, and a tool that redraws letters. After a yes, look at the code, ask the five questions, write down the plan with the answers as `docs/MILESTONE-7.md` does it, and begin with a test scene of this project's own.
 3. If the owner reports from the Thor on the [list of checks](docs/TESTS.md#thor-verification-15), act on that first. For the library, start with `ui/romlist/LibraryPanels.kt` (panels, pad, which game is chosen) and `LibraryMenu.kt` (content of the tabs). For the menu in a game, start with `ui/menu/TabbedMenu.kt` and `EmulatorMenu.kt`. For the screens on one panel, start with `impl/layout/OnePanel.kt` and `EmulatorActivity.arrange`. For a panel that stays black, a picture that stands still or a crash while the panels change, start with `EmulatorSurfaceView.kt` and `FrameRenderCoordinator.kt`. For the sides, start with `SideLines.cpp`. For things that the game leaves out, start with `wide3d.txt` and `Widescreen.kt`. For wrong shadows, start with `SunView.cpp` (where the sun stands, what throws a shadow) and `SceneLight.cpp` (what the picture gets). For going on after a game was left, start with `EmulatorViewModel.kt` and `FileSystemSaveStatesRepository.kt`.
 

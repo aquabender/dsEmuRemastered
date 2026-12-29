@@ -7,7 +7,7 @@ for so many minutes with each build instead. Say "scenes" instead of a file with
 A place is {"name": ..., "game": <file.nds>, "state": <file or null>, "values": {<fields of a game profile>}}.
 
 "Twinleaf Test" is a second app beside the one that the owner plays with: gradlew :app:assembleGitHubProdDebug -PtestApp.
-This script never touches any other app and changes no setting of the device. It ends when another Twinleaf is running or
+This script never touches any other app and changes no setting of the device. It ends when another Twinleaf is open or
 when the device is locked. Games, states and saves go into the test app's private storage, which is emptied at the end.
 """
 import argparse
@@ -67,9 +67,10 @@ def write(name, content):
 
 def ready():
     """Ends the script if someone may be using the device."""
-    others = shell(f"ps -A -o NAME | grep '^io.github.aquabender.twinleaf' | grep -v '^{APP}' || true")
+    # A closed app can leave a process behind. An open one has a screen, also when another app is in front of it.
+    others = set(re.findall(r'ActivityRecord\S* \S+ (io\.github\.aquabender\.twinleaf[\w.]*)/', shell('dumpsys activity activities'))) - {APP}
     if others:
-        sys.exit(f'Another Twinleaf is running: {others}. Please close it first.')
+        sys.exit(f'Another Twinleaf is open: {", ".join(others)}. Please close it first.')
     if 'mWakefulness=Awake' not in shell('dumpsys power | grep mWakefulness=') or 'showing=true' in shell("dumpsys window | grep -A1 'KeyguardServiceDelegate' || true"):
         sys.exit('The device is off or locked. Please unlock it.')
 
@@ -149,25 +150,59 @@ def speeds(before, after):
     return found
 
 
-def warmth():
-    """Degrees of the battery and the mean of all processor sensors that Android tells about."""
-    battery = int(re.search(r'temperature: (\d+)', shell('dumpsys battery'))[1]) / 10
-    now = shell('dumpsys thermalservice').partition('Current temperatures from HAL')[2].partition('Current cooling')[0]
-    cores = [float(value) for value in re.findall(r'mValue=([\d.]+), mType=0,', now)]
-    return battery, round(statistics.mean(cores), 1) if cores else None
+def find_sensors():
+    """The files with numbers that this device lets us read, by what they are about. Not every device has all of them."""
+    found = {}
+    zones = shell('for z in /sys/class/thermal/thermal_zone*; do echo "$z/temp $(cat $z/type 2> /dev/null) $(cat $z/temp 2> /dev/null)"; done')
+    for path, kind in re.findall(r'^(\S+) (\S+) -?\d+$', zones, re.M):
+        for name, start in (('processor', 'cpu-'), ('graphics', 'gpuss-'), ('board', 'xo-therm'), ('battery', 'battery')):
+            if kind.startswith(start):
+                found.setdefault(name, []).append(path)
+    others = {'battery_a': '/sys/class/power_supply/battery/current_now', 'battery_v': '/sys/class/power_supply/battery/voltage_now',
+              'usb_a': '/sys/class/power_supply/usb/current_now', 'usb_v': '/sys/class/power_supply/usb/voltage_now',
+              'busy': '/sys/class/kgsl/kgsl-3d0/gpu_busy_percentage'}
+    for name, path in others.items():
+        if re.match(r'-?\d+', shell(f'cat {path} 2> /dev/null || true')):
+            found[name] = [path]
+    return found
+
+
+def read():
+    """What the sensors say now: degrees, the power that the whole device uses in W, and how busy the graphics chip is in percent."""
+    if not sensors:
+        return {}
+    values = [float(line.split()[0]) for line in shell('cat ' + ' '.join(path for paths in sensors.values() for path in paths)).split('\n')]
+    raw, at = {}, 0
+    for name, paths in sensors.items():
+        raw[name], at = statistics.mean(values[at:at + len(paths)]), at + len(paths)
+    now = {name: raw[name] / 1000 for name in ('processor', 'graphics', 'board', 'battery') if name in raw}
+    if all(name in raw for name in ('battery_a', 'battery_v', 'usb_a', 'usb_v')):
+        # What comes through the cable, without what goes into the battery. If the device needs more than that, the battery gives the rest.
+        now['power'] = (raw['usb_a'] * raw['usb_v'] - raw['battery_a'] * raw['battery_v']) / 1e12
+    if 'busy' in raw:
+        now['busy'] = raw['busy']
+    return now
+
+
+def told(seen):
+    """The mean of several readings, as text."""
+    names = {'power': '{:.2f} W', 'busy': 'graphics {:.0f} % busy', 'processor': 'processor {:.1f} °C', 'graphics': 'graphics {:.1f} °C',
+             'board': 'board {:.1f} °C', 'battery': 'battery {:.1f} °C'}
+    return ', '.join(text.format(statistics.mean(one[name] for one in seen)) for name, text in names.items() if seen and name in seen[0])
 
 
 def pictures(seconds):
-    """The times between two pictures on the display, in ms."""
+    """The times between two pictures on the display, in ms, and what the sensors said meanwhile."""
     layer = next(line for line in shell('dumpsys SurfaceFlinger --list').splitlines() if line.startswith('SurfaceView') and '(BLAST)' in line and APP in line)
     shell('dumpsys SurfaceFlinger --latency-clear')
-    stamps, end = set(), time.monotonic() + seconds
+    stamps, seen, end = set(), [], time.monotonic() + seconds
     while time.monotonic() < end:
         time.sleep(.8)  # Android keeps the last 128 pictures.
         rows = re.findall(r'^\d+\t(\d+)\t\d+$', shell(f"dumpsys SurfaceFlinger --latency '{layer}'"), re.M)
         stamps.update(int(shown) for shown in rows if 0 < int(shown) < 2 ** 62)
+        seen.append(read())
     ordered = sorted(stamps)
-    return [(b - a) / 1e6 for a, b in zip(ordered, ordered[1:])]
+    return [(b - a) / 1e6 for a, b in zip(ordered, ordered[1:])], seen
 
 
 def displays():
@@ -196,10 +231,10 @@ def look(place, name):
 
 def normal(seconds=10):
     speed, spent, began = clocks(), work(), time.monotonic()
-    times = pictures(seconds)
+    times, seen = pictures(seconds)
     share = (work() - spent) / (time.monotonic() - began)
     return (f'{1000 / statistics.mean(times):5.1f} pictures a second, 95 % within {statistics.quantiles(times, n=20)[18]:5.1f} ms, '
-            f'processor {share:4.0f} ms a second, cores at {speeds(speed, clocks()) or "?"} MHz')
+            f'processor {share:4.0f} ms a second, cores at {speeds(speed, clocks()) or "?"} MHz, {told(seen)}')
 
 
 def fast(readings=9):
@@ -222,7 +257,7 @@ def compare(places, builds):
             rows = []
             for place in places:
                 play(place)
-                print(f'{turn + 1} {name:8} {place["name"]:34} {normal()}, battery {warmth()[0]} °C', flush=True)
+                print(f'{turn + 1} {name:8} {place["name"]:34} {normal()}', flush=True)
                 look(place, f'{name}_{turn + 1}')
                 rows.append(fast())
             sheet = Image.new('RGB', (300 * len(rows[0]), 64 * len(rows)))
@@ -232,17 +267,32 @@ def compare(places, builds):
             sheet.save(given.pictures / f'fast_{name}_{turn + 1}.png')
 
 
+def wait_at_home(seconds):
+    for _ in range(seconds // 10):
+        press(SHIFT)
+        time.sleep(10)
+
+
+def settle():
+    """Waits until the device does not get cooler any more, but not forever."""
+    before = read()
+    for _ in range(8):
+        wait_at_home(60)
+        now = read()
+        if all(now[name] > before[name] - .5 for name in ('board', 'processor') if name in now):
+            return
+        before = now
+
+
 def cool(goal):
     """Waits until the device is as cool as it was, but not forever, because the cable charges it and that warms it too."""
     end = time.monotonic() + 15 * 60
     while time.monotonic() < end:
-        now = warmth()
-        if now[0] <= goal[0] + .3 and (not goal[1] or now[1] <= goal[1] + 2):
+        now = read()
+        if all(now[name] <= goal[name] + more for name, more in (('battery', .3), ('board', .7), ('processor', 2)) if name in goal):
             return
-        for _ in range(3):
-            press(SHIFT)
-            time.sleep(10)
-    print(f'  It did not get as cool as before: {warmth()} instead of {goal}', flush=True)
+        wait_at_home(30)
+    print(f'  It did not get as cool as before: {told([read()])} instead of {told([goal])}', flush=True)
 
 
 def heat(place, builds):
@@ -251,29 +301,30 @@ def heat(place, builds):
     for name, app in builds:
         install(app)
         shell('input keyevent HOME')
-        if goal:
-            cool(goal)
-        first = warmth()
+        cool(goal) if goal else settle()
+        first = read()
         goal = goal or first
         play(place)
         look(place, f'heat_{name}')
         speed, spent, began, seen = clocks(), work(), time.monotonic(), []
         while time.monotonic() - began < given.heat * 60:
-            time.sleep(10)
-            seen.append(warmth())
+            time.sleep(4)
+            seen.append(read())
         look(place, f'heat_{name}_end')
         share = (work() - spent) / (time.monotonic() - began)
-        last = seen[-6:]
-        print(f'{name:8} {place["name"]}, {given.heat} minutes: processor {share:4.0f} ms a second, cores at {speeds(speed, clocks()) or "?"} MHz, '
-              f'battery {first[0]} to {seen[-1][0]} °C, processor in the last minute '
-              f'{round(statistics.mean(x[1] for x in last), 1) if last[0][1] else "?"} °C', flush=True)
+        minute = len(seen) // max(1, round(given.heat))
+        print(f'{name:8} {place["name"]}, {given.heat} minutes: processor {share:4.0f} ms a second, cores at {speeds(speed, clocks()) or "?"} MHz\n'
+              f'         before:          {told([first])}\n         the whole time:  {told(seen)}\n         the last minute: {told(seen[-minute:])}', flush=True)
+        (given.pictures / f'heat_{name}.json').write_text(json.dumps(seen), 'utf-8')
 
 
 def main():
     builds = [build.split('=', 1) for build in given.builds]
     places = SCENES if given.places == 'scenes' else json.loads(Path(given.places).read_text('utf-8'))
+    global sensors
     ready()
-    print('Pictures go to', given.pictures)
+    sensors = find_sensors()
+    print('Pictures go to', given.pictures, '| at the start:', told([read()]))
     try:
         if given.heat:
             heat(places[0], builds)

@@ -1273,7 +1273,7 @@ One thing showed up beside this. The native code of every build so far is compil
 
 ## Milestone 7, update 1 · a faster emulator
 
-App code [17b1ae81](https://github.com/aquabender/dsEmuRemastered/commit/17b1ae81). It is [published](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m7-update-1-debug). Both files were read back from the public links, and their hashes match. The numbers in this section come from the PC and the simulator, except for [four tests on the Thor](#on-the-processor-of-the-thor). [What it is about](MILESTONE-7.md#update-1--a-faster-emulator).
+App code [17b1ae81](https://github.com/aquabender/dsEmuRemastered/commit/17b1ae81). It is [published](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m7-update-1-debug). Both files were read back from the public links, and their hashes match. The first numbers in this section come from the PC and the simulator. After the release, the same code was [measured on the owner's Thor](#on-the-thor-in-the-test-app). [What it is about](MILESTONE-7.md#update-1--a-faster-emulator).
 
 ### Does the faster code still do the same?
 
@@ -1342,15 +1342,56 @@ The owner connected their Thor with USB debugging on 2026-12-29. Four test progr
 
 In its first run, the texture test had 7 failures. It painted slanted borders with fractions, and up to 13 texels that lie exactly on the line got the other color on this processor. So it had another picture to work on. Now the test paints with whole numbers, and all 12 borders come out the same on the Thor and in the simulator, to two decimals. The app did not change for this.
 
+### On the Thor, in the test app
+
+The owner said on 2026-12-29 that their Thor was free for this. [Twinleaf Test](DEVICE-TESTS.md) is the same app beside their own one. It was built twice from the code of this update: once with the emulator compiled the old way, as in every build up to Milestone 7, and once the new way. `tools/device/speed_test.py` played six places with both, by turns and two times each, at 4× resolution where nothing else is said. Both displays were on, and the Thor was connected to the PC. "Everything on" means Sharp textures and all three kinds of light on Strong.
+
+| At normal speed | Processor time per second, old way | New way | Power of the whole Thor, old way | New way |
+| --- | --- | --- | --- | --- |
+| Prism Studio | 0.86 and 0.86 s | 0.61 and 0.63 s | 2.5 and 2.9 W | 2.4 and 2.5 W |
+| Phantom Hourglass, in the village | 1.01 and 1.02 s | 0.66 and 0.67 s | 3.9 and 4.3 W | 2.9 and 2.8 W |
+| The same place at 1× | 1.02 and 1.02 s | 0.66 and 0.66 s | 3.5 and 4.0 W | 2.5 and 2.6 W |
+| The same place with everything on | 1.02 and 1.00 s | 0.73 and 0.73 s | 4.8 and 5.0 W | 3.6 and 3.5 W |
+| Animal Crossing, in front of a house | 0.97 and 0.96 s | 0.62 and 0.61 s | 3.4 and 3.7 W | 2.8 and 2.8 W |
+| The same place with everything on | 0.98 and 0.97 s | 0.68 and 0.67 s | 4.4 and 4.5 W | 3.4 and 3.5 W |
+
+- **The processor has 28 to 37 percent less to do, and the whole Thor uses 22 to 33 percent less power** in the two games. In Prism Studio, a small scene, it is 10 percent. The home screen alone takes 1.6 to 2 W.
+- Every place ran at 59.6 or 59.7 pictures a second with both builds, and 95 percent of them came within 16.8 ms.
+- With the old way, the four middle cores ran at 2200 to 2500 MHz on average in the games, and with the new one at about 1650 MHz.
+- The graphics chip has the same work in both builds: 12 percent of its time in the village, and 40 percent with everything on.
+
+| Pictures per second with fast forward on Max | Old way | New way |
+| --- | --- | --- |
+| Prism Studio | 205 and 202 | 713 and 689 |
+| Phantom Hourglass, in the village | 92 and 91 | 316 and 311 |
+| The same place at 1× | 92 and 92 | 328 and 323 |
+| The same place with everything on | 87 and 84 | 243 and 238 |
+| Animal Crossing, in front of a house | 106 and 105 | 385 and 378 |
+| The same place with everything on | 104 and 99 | 277 and 277 |
+
+That is 2.7 to 3.6 times as many, more than on the PC. A game needs 60, so Phantom Hourglass had little left before when everything was on, and now it has four times what it needs. Each number is the middle one of nine.
+
+**Warmth.** Both builds then played one place for 8 minutes, the old way first. Before the second run, the script waited until the Thor was as cool as before the first one. The numbers at the end are from the last minute.
+
+| Phantom Hourglass in the village, everything on, 8 minutes | Old way | New way |
+| --- | --- | --- |
+| Processor at the start and at the end | 41.3 and 63.5 °C | 41.4 and 50.3 °C |
+| Graphics chip | 40.1 and 59.4 °C | 40.2 and 50.5 °C |
+| Board | 40.0 and 53.2 °C | 39.9 and 46.5 °C |
+| Battery | 28.0 and 29.0 °C | 28.0 and 28.2 °C |
+| Power on average | 5.1 W | 3.4 W |
+
+The power is what comes in through USB, without what goes into the battery. The Thor measures both itself. How exact it is, nobody has checked, but it is the same measurement for both builds. The test app was emptied after each run, so the copies of the games are gone from the Thor.
+
 ### Not tested
 
-- The app itself on the Thor. How much less power it needs, how warm it gets and how fast it is there is still open. The simulator runs on the processor of the PC.
-- What the second line of **Speed** says on the Thor. Android reports the temperature of its battery, the rest is still open.
+- What the second line of **Speed** in the menu says on the Thor without the cable.
+- How long the battery lasts, and how warm the outside of the Thor feels.
 - Other commercial games than Phantom Hourglass and Animal Crossing.
 
 ### Thor verification
 
-Open. The build was published on 2026-12-29, and the release notes have this list with the same numbers. The first two are for the installed Milestone 7, **before** the update:
+The build was published on 2026-12-29, and the release notes have this list with the same numbers. The comparison in 1 to 3 was made in the test app instead, see [above](#on-the-thor-in-the-test-app). The published build was then installed in the owner's own app over the cable, as a normal update, and not started there. 4 to 7 are open. The first two are for the installed Milestone 7, **before** the update:
 
 1. In the build that you have now, open **L3 → Controls → Buttons**, then **Key mapping**. Choose **Fast Forward (Toggle)** and press a button that your game does not use, for example L2. In **L3 → System**, set **Fast forward** to **Max** and **Speed display** to a corner.
 2. Go to a place in a game and save a state there. Press L2 and watch the number in the corner for ten seconds. It jumps, so note the usual one. Press L2 again to play on normally.

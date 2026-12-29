@@ -4,7 +4,7 @@ An Android 13 handheld fork of [melonDS Android 2.0.1](UPSTREAM.md). It keeps th
 
 ## Milestone 7 · sharper textures and light
 
-Install the APK from the [newest pre-release](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m7-update-1-debug) over the previous build. It has everything from the milestones below too. The owner of this project has confirmed this milestone on a Thor. Its [update 1](docs/MILESTONE-7.md#update-1--a-faster-emulator), the faster emulator, is new and has no report from a Thor yet. The [plan](docs/MILESTONE-7.md) says how each part works.
+Install the APK from the [newest pre-release](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m7-update-1-debug) over the previous build. It has everything from the milestones below too. The owner of this project has confirmed this milestone on a Thor. Its [update 1](docs/MILESTONE-7.md#update-1--a-faster-emulator), the faster emulator, needs 22 to 33 percent less power on that Thor in two games, [measured](docs/TESTS.md#on-the-thor-in-the-test-app) in a test app with the same code. The [plan](docs/MILESTONE-7.md) says how each part works.
 
 ### Sharper textures
 
@@ -43,11 +43,11 @@ Last 60 s: 8.3 ms processor time per picture  ·  4.5 W  ·  battery 34 °C
 ```
 
 - **Processor time per picture** is the work of all processor cores together for one picture of the game. Less is better for the battery.
-- **W** is the power that the whole device takes from its battery, with both displays. Nobody can tell it while the charger is connected.
+- **W** is the power that the whole device takes from its battery, with both displays. The app cannot tell it while the charger is connected.
 - Play for a minute and then open the menu, because the numbers come from the time since the menu was closed. Pauses and fast forward do not count.
 - What a device does not report is left out.
 
-Since [update 1](docs/MILESTONE-7.md#update-1--a-faster-emulator), the emulator inside the app is compiled like a finished app. Before that it was compiled without any optimization and needed more processor time for the same picture.
+Since [update 1](docs/MILESTONE-7.md#update-1--a-faster-emulator), the emulator inside the app is compiled like a finished app. Before that it was compiled without any optimization and needed more processor time for the same picture. On a Thor, that makes 22 to 33 percent less power in two games, and fast forward is 2.7 to 3.6 times as fast.
 
 ## Milestone 6 · one menu with tabs
 
