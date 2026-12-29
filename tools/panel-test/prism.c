@@ -139,6 +139,8 @@ static inline void init(void) {
 #include "road.c"
 #elif defined ISLE
 #include "isle.c"
+#elif defined STUDIO
+#include "studio.c"
 #else
 static void chart(void) {
     u16 bg=RGB(1,3,7), white=RGB(29,30,31), teal=RGB(11,30,26);

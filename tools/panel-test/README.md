@@ -125,6 +125,38 @@ The last eight effects and the last two views are what went wrong in real games 
 
 `python -B tools/widescreen/scene_test.py emulator-5554` plays these ten and the known limit in the simulator and checks the sides. It needs `ANDROID_HOME`, the debug app and a display of 1920×1080 pixels. The first version of Wide 3D fails eight of the first ten checks. The published part 2 of Milestone 6 fails the next six. The published update 2 of Milestone 5 fails only the check with the known limit.
 
+## Prism Studio
+
+Run `python tools/panel-test/build.py --studio` with the same NDK. Copy **Studio.nds** to the DS folder. This scene is for sharper textures and, later, for light. The other scenes are unchanged by it.
+
+The upper LCD is a room with small, coarse pictures, like the textures of many DS games. They have what filters for textures often get wrong:
+
+| Picture | What a filter has to get right |
+| --- | --- |
+| Eye | Curves, and a thin dark line above them |
+| Sign | Letters that are one pixel thick |
+| Dots | Single dots, thin lines at several angles, and a color mixed from two others like a chessboard |
+| Sky | A gradient must not turn into stripes |
+| Film | It can show something new in every frame |
+| Tree | Cut out, with thin branches. The trunk ends at the lower edge, and the picture is set to repeat, so nothing of the trunk may show up above the crown |
+| Crate | Each side shows one quarter of a sheet, right up to its edge |
+| Floor and carpet | Repeated and mirrored without seams |
+| Glass, lamp and its glow | Transparency, and colors that change |
+| The label "Flat 1:1" | Drawn with the 3D hardware, but flat and in its own size, like the numbers of a score. It must keep its pixels. The large one below is the same picture enlarged |
+
+The walls, the ball and the column have no texture. They are for shadows in corners and for light along edges.
+
+| Input | Effect |
+| --- | --- |
+| DS X | Starts and stops the film |
+| DS Y | Next view. Each one is close to one of the pictures |
+| DS B | The eye blinks and the lamp changes its colors |
+| DS Select | Rewrites every texture and palette at another VRAM address. The picture must not change |
+| D-pad, L, R | Moves the camera |
+| DS A | Returns to the starting frame |
+
+The art is original and drawn by `studio_art.py`, which needs NumPy and Pillow. `studio.bin` holds its DS versions so the ROM builds without them.
+
 ## Off Test
 
 Run `python tools/panel-test/build.py --off` with the same NDK. **Off.nds** is the panel test with one more rule: DS X switches the DS off, like a game that offers to save and switch off. `tools/states/resume_test.py` uses it to check that nothing continues after that.
