@@ -641,7 +641,10 @@ void borders()
         for (const auto& [across, down] : {std::pair {1, 1}, {2, 1}, {3, 1}, {1, 2}, {1, 3}, {5, 2}})
         {
             const double length = std::hypot(across, down), nx = down / length, ny = -across / length;
-            const LargeTexture large = enlarge(paint(32, 32, [&](int x, int y) { return (x - 15.5) * nx + (y - 15.5) * ny > 0 ? White : Black; }), style);
+            // In whole numbers, because some texels lie exactly on the border. With fractions, each processor rounds them its own way.
+            const LargeTexture large = enlarge(paint(32, 32, [&, across = across, down = down](int x, int y) {
+                return (2 * x - 31) * down > (2 * y - 31) * across ? White : Black;
+            }), style);
             double first = 9, last = -9, widest = 0;
             for (int i = -32; i <= 32; i++)
             {

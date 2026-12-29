@@ -315,7 +315,8 @@ def menu():
     check('menu: B brings the picture back to its full size', near(after[0], (0, 540, 720, 1080), 2) and near(after[1], (480, 0, 1920, 1080), 2), after)
     target = 1500, 300
     pen(target)
-    seen = middle(picture().box(WHITE, after[1]))
+    # Not where the small screen covers the touch screen, because the scene has a white dot there that always moves.
+    seen = middle(picture().box(WHITE, (after[0][2], *after[1][1:])))
     check('menu: and a finger reaches the game again', seen and all(abs(a - b) <= 14 for a, b in zip(seen, target)), seen)
     shell(f'am force-stop {m.APP}')
     start()
