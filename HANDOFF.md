@@ -1,37 +1,37 @@
-# Twinleaf DS · Milestone 7
+# Twinleaf DS · Milestone 7, update 1
 
 ## 1. What changed and why
 
-The owner gave the go-ahead for [Milestone 7](docs/MILESTONE-7.md) on 2026-12-29: sharper textures, soft shadows in corners, rim light and sun shadows, each with its own switch in Graphics. All four are built and tested in the simulator. The owner approved the build for a release the same day: "Publish it and tell me what to test". It was published as [twinleaf-m7-debug](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m7-debug), the newest release. **The owner confirmed it on their Thor:** "They all passed", about a [list of six checks](docs/TESTS.md#thor-verification-14).
+[Milestone 7](docs/MILESTONE-7.md) is published as [twinleaf-m7-debug](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m7-debug), the newest release, and the owner confirmed it on their Thor on 2026-12-29. After that they chose a faster build. **This update is built and tested in the simulator, and the owner asked for its release.**
 
-- **A filter draws coarse textures again with clean edges,** beside the game on up to three threads. **Graphics → Textures** has Original, Smooth and Sharp for each game. The images of an HD pack come first.
-- **Pictures on one texture stay apart.** The renderer compares all surfaces of a frame. Where one ends together with its picture, nothing of the next picture shows. A surface that takes its color from one single spot keeps exactly this color.
-- **Light:** soft shadows, rim light and sun shadows are drawn from the depth of the picture, after the opaque surfaces and before the see-through ones. The app finds the ground in each frame and puts a sun over it. The sun stays where it is in the world while the camera turns. Every surface that a game sends throws a shadow, also what lies beside the picture.
-- **Everything is off at first,** and then the picture is the same as before.
+- **The emulator inside the app is compiled like a finished app** (`RelWithDebInfo`). Every build before had it without any optimization, because Android's tools do that for debug apps. Menus and library stay a debug build, so the tests can still look into the app.
+- **Graphics → Speed has a second line:** processor time per picture, power and temperature of the battery, from the last minute of normal play.
+- At normal speed, the app needs 24 to 34 percent less processor time, measured in six places of Prism Studio and of the owner's two games. With fast forward on Max, it makes 1.5 to 2.1 times as many pictures. Only the Thor can tell what that means there.
 
-The [plan](docs/MILESTONE-7.md) says how it works, and `docs/PROGRESS.md` and `docs/TESTS.md` have what is tested.
+**A rule of the owner since 2026-12-29:** ask them five questions about what you are going to code before you start anything new, and start after the answers. The [plan](docs/MILESTONE-7.md#update-1--a-faster-emulator) has the five answers for this update.
 
 ## 2. Files
 
-Changed since the release before it (twinleaf-m6-part-4-update-2-debug, app code 5d0aad85):
+Changed since the release before it (twinleaf-m7-debug, app code 76d7065b), in 95afc406 and 17b1ae81:
 
-- **C/C++:** new in `app/src/main/cpp/renderer/`: `TextureFilter.h/.cpp` (the filter and its threads), `SurfaceBorders.h/.cpp` (where a surface ends together with its picture), `SceneLight.h/.cpp` (draws all three kinds of light), `SunView.h/.cpp` (the ground, the sun and what throws a shadow), `ViewSamples.h/.cpp` (the visible surface in 192 places), `ViewDepth.h/.cpp` (turns depth into distance), `Space.h` (small helpers for places), `EachLcd.h` (what each LCD keeps from frame to frame). Changed: `TextureReplacer.h/.cpp` (asks the filter, patches the shaders), `GPU3D_OpenGL.cpp` (one more vertex attribute with the limits of each surface, and the calls of the light), `GlCompat.h/.cpp` (builds the new shaders, and keeps the reason if the graphics chip refuses one).
-- **JNI:** `app/src/main/cpp/MelonDSAndroidJNI.cpp` (`setTextures`, `getMissingTextures`, `setShadows`, `setRimLight`, `setSunShadows`, `takeShaderProblem`).
-- **Kotlin:** `MelonEmulator.kt`, `profiles/GraphicsChoice.kt`, `profiles/GameProfile.kt` (`Field.textures`, `shadows`, `rim` and `sun`), `ui/emulator/EmulatorViewModel.kt` (`applyGraphics`), `ui/menu/GameMenu.kt` (the rows Textures, Soft shadows, Rim light and Sun shadows), `ui/emulator/EmulatorMenu.kt` and `impl/system/CrashReport.kt` (**Last problem** also has the reason of a refused shader).
-- **CMake:** `app/CMakeLists.txt` (the new files, `-O3` for what works on pixels and polygons, and three calls of `SunView` in the copy of the core's `GPU3D.cpp`). Gradle did not change.
-- **Tests and tools:** `tools/textures/` and `tools/light/` (new), `tools/check_shaders.py` (new), `tools/panel-test/studio.c` and `studio_art.py` (new scene Prism Studio), `tools/menu/menu_test.py`, `tools/menu/library_test.py`.
-- The core did not change.
+- **Gradle:** `app/build.gradle.kts` (`-DCMAKE_BUILD_TYPE=RelWithDebInfo` for the debug app).
+- **CMake:** `app/CMakeLists.txt`, only a comment.
+- **JNI:** `app/src/main/cpp/MelonDSAndroidJNI.cpp` (seven switches that two threads share are atomic, and `getPlayed` counts the pictures of normal play).
+- **C/C++:** `app/src/main/cpp/renderer/GPU3D_OpenGL.cpp` (`GetLine` turns one pixel at a time, with the same result). The core did not change.
+- **Kotlin:** new `ui/emulator/render/PlayCost.kt` (the numbers for the menu). Changed: `MelonEmulator.kt`, `ui/emulator/EmulatorActivity.kt` (reads them once a second and shows them).
+- **Tests and tools:** new `app/src/test/java/me/magnum/melonds/PlayCostTest.kt`, and the part `speed` in `tools/menu/menu_test.py`. Two older checks looked at the wrong thing and are corrected: one in `tools/menu/one_panel_test.py`, one in `tools/textures/texture_test.cpp`.
 
 ## 3. Build status
 
-Passing. The whole milestone is built for all processor types from 76d7065b, SHA-256 `292b41a55f0cc951c01f87597c0142778063c00e268fe92fc0965e8ece82c2b7`. The local package is `../Milestone-7/`. The files of the release were read back from the public links, and their hashes match.
+Passing. It is built for all processor types from 17b1ae81, SHA-256 `d6773d220e0aadd6717892c61002d63f174356cdc4f78b25bff2a27035a5a05d`. The local package is `../Milestone-7-update-1/`.
 
-Passing with this code, and on exactly this file where a test needs the app: 80 JVM tests, 21 instrumentation tests, 24679 checks of `tools/light/test_light.py`, 103 of `tools/light/picture_test.py`, 2649 of `tools/textures/test_textures.py`, 41 of `tools/textures/scene_test.py` and all 52 shaders of `tools/check_shaders.py`. 15 views of the older scenes with everything off are identical to the release before it, pixel by pixel, except for a dot in the panel test that always moves. The numbers of the older tests are in the newest section of `docs/TESTS.md`.
+All 86 JVM tests, all 21 instrumentation tests and every older test in the simulator passed, on exactly this file. One check of tools/menu/one_panel_test.py had a fault of its own and is corrected. The pictures are the same as in the released Milestone 7.
 
 ## 4. Known bugs and open points
 
 - **Nobody has measured what sharper textures and light cost on the Thor.** The owner reports that games stay as smooth as before with everything on, for ten minutes at their usual 3D resolution. They did not say which games or which resolution. Heat and battery are open.
-- **The native code is built without optimization** in every debug build (no `-O` option, except for the files with their own). A test build with `-DCMAKE_BUILD_TYPE=RelWithDebInfo` needed 24 to 38 percent less processor time in the simulator.
+- **The app with the optimized code has not run on the Thor yet.** The simulator runs the one for the PC. On the Thor's processor, only four test programs ran, with this project's calculations for widescreen, states, light and textures. The core is compiled like this in every finished app of melonDS, and the files of this project went through two strict builds, see the test report.
+- What the Thor says in the second line of Speed is not known. Android reports the temperature of its battery, and the row leaves out what is missing.
 - **Sun shadows cannot fit every game.** The sun also shines at night, in caves and in houses. What a game does not send throws no shadow, and the round shadows that games draw themselves stay. See the [list](docs/MILESTONE-7.md#sun-shadows).
 - With 3D on both screens, every second picture of a screen comes from the memory of the DS, in the small size of the DS. That was always so. The light is in both kinds of picture.
 - **Sharper textures:** films, textures above 512 pixels and flat pictures in their own size keep their squares on purpose. Where a game puts two ground pieces with different pictures side by side, the break of the DS stays and can stand out more.
@@ -62,8 +62,9 @@ Passing with this code, and on exactly this file where a test needs the app: 80 
 
 ## 5. Exact next step
 
-1. **Ask the owner what comes next,** if they have not answered yet. Milestone 7 is complete and confirmed on the Thor, and nothing after it has a go-ahead. By the [table](docs/MILESTONE-6.md#what-the-video-shows) of what their video shows, Milestone 8 is next: a tab that shows and exports the textures of a game, and a tool that redraws letters. After a yes, write down the plan first, as `docs/MILESTONE-7.md` does it, and begin with a test scene of this project's own. Ask before every release. A yes counts for one build only.
-2. **The optimized native code** can be a build of its own before that, if the owner wants it: `arguments("-DCMAKE_BUILD_TYPE=RelWithDebInfo")` in the `cmake` block of `app/build.gradle.kts`. It changes how the whole emulator is compiled, so every test has to run again.
+1. **Publish update 1,** if `twinleaf-m7-update-1-debug` does not exist yet. The owner said "publish it once the tests pass", and they passed. Publish exactly the files in `../Milestone-7-update-1/`, see [Publishing a release](#publishing-a-release), and give them the [list of checks](docs/TESTS.md#thor-verification-15). A yes counts for one build only.
+2. **Test on the owner's Thor.** It is connected with USB debugging, and they agreed to all of this: a separate test app beside their own, this project's scenes and copies of their two games in it (deleted after each session), only when they say that the Thor is free, speed and heat first, and published builds installed in their own app over the cable.
+3. **Ask what comes next.** Nothing after that has a go-ahead. By the [table](docs/MILESTONE-6.md#what-the-video-shows) of what their video shows, Milestone 8 is next: a tab that shows and exports the textures of a game, and a tool that redraws letters. After a yes, look at the code, ask the five questions, write down the plan with the answers as `docs/MILESTONE-7.md` does it, and begin with a test scene of this project's own.
 3. If the owner reports from the Thor, act on that first. For the library, start with `ui/romlist/LibraryPanels.kt` (panels, pad, which game is chosen) and `LibraryMenu.kt` (content of the tabs). For the menu in a game, start with `ui/menu/TabbedMenu.kt` and `EmulatorMenu.kt`. For the screens on one panel, start with `impl/layout/OnePanel.kt` and `EmulatorActivity.arrange`. For a panel that stays black, a picture that stands still or a crash while the panels change, start with `EmulatorSurfaceView.kt` and `FrameRenderCoordinator.kt`. For the sides, start with `SideLines.cpp`. For things that the game leaves out, start with `wide3d.txt` and `Widescreen.kt`. For wrong shadows, start with `SunView.cpp` (where the sun stands, what throws a shadow) and `SceneLight.cpp` (what the picture gets). For going on after a game was left, start with `EmulatorViewModel.kt` and `FileSystemSaveStatesRepository.kt`.
 
 For reports on the sides of a game:

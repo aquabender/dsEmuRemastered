@@ -1270,3 +1270,95 @@ One thing showed up beside this. The native code of every build so far is compil
 5. Set Textures to Original and switch the other three off. Does the game look the same as before?
 6. Look at the end of **L3 → System**. Is there a new **Last problem** or **Last crash**? Then please send the text. If your graphics chip refuses a part of this, the reason is there.
 6. Look at the end of **L3 → System**. Is there a new **Last problem** or **Last crash**? Then please send the text.
+
+## Milestone 7, update 1 · a faster emulator
+
+App code [17b1ae81](https://github.com/aquabender/dsEmuRemastered/commit/17b1ae81). Not released yet. The numbers in this section come from the PC and the simulator, except for [four tests on the Thor](#on-the-processor-of-the-thor). [What it is about](MILESTONE-7.md#update-1--a-faster-emulator).
+
+### Does the faster code still do the same?
+
+| Test | What it checks | Result |
+| --- | --- | --- |
+| 15 views of the older scenes, once with one panel and once with two | Every pixel, against the released Milestone 7 | Identical, except for the dot in the panel test that always moves and the number of the speed display. With the software renderer and two panels, that number was 46 and 48 in the old build and 60 in this one |
+| 19 views with sharper textures and all three kinds of light on | The same | Identical, all 19, with one of three runs of the released build. Two views of Prism Studio are not quite the same in every run of that build either: up to 332 of 1228800 pixels in the soft shadow on the wall differ from run to run, by one of the 64 color steps of the DS |
+| The compiler's own analysis | 41 files of this project, with all warnings | No fault. Three places that it pointed at always have their value before it is used |
+| A strict build | The app ends as soon as code of this project does something that the C++ language does not define: numbers that are too large, places outside of an array, shifts that are too wide. 2807 such traps are in it | It never ended, in 163 checks of pictures and in 4 places of the owner's games and of Prism Studio, also with fast forward |
+| A second strict build | The same for numbers that are not aligned in memory | It ended in one function that turns a line of a 3D picture around, for games with 3D on both screens. That is the core's own code, and ARM64 allows it. In the copy of this project it is corrected, with the same result for 400000 random lines. After that the build never ended, in 113 checks of pictures and in two places of the owner's games |
+
+The strict builds leave out the core. It is the unchanged melonDS core, and every finished app of melonDS is compiled in the way that this build now uses.
+
+### Speed
+
+Both builds ran by turns in the same places, two runs each, at 4× resolution where nothing else is said. "Everything on" means Sharp textures and all three kinds of light on Strong.
+
+| Processor time per second at normal speed | Milestone 7 | This build |
+| --- | --- | --- |
+| Prism Studio | 0.43 and 0.47 s | 0.32 and 0.33 s |
+| Phantom Hourglass, in the village | 0.69 and 0.71 s | 0.43 and 0.64 s |
+| The same place at 1× | 0.67 and 0.73 s | 0.44 and 0.48 s |
+| The same place with everything on | 0.82 and 0.89 s | 0.65 and 0.65 s |
+| Animal Crossing, in front of the town hall | 0.62 and 0.63 s | 0.44 and 0.48 s |
+| The same place with everything on | 0.83 and 0.86 s | 0.59 and 0.64 s |
+
+That is 24 to 34 percent less. The game ran at 60 pictures a second in both builds.
+
+| Pictures per second with fast forward on Max | Milestone 7 | This build |
+| --- | --- | --- |
+| Prism Studio | 216 and 200 | 397 and 455 |
+| Phantom Hourglass, in the village | 107 and 109 | 189 and 187 |
+| The same place at 1× | 101 and 102 | 201 and 224 |
+| The same place with everything on | 82 and 86 | 140 and 130 |
+| Animal Crossing, in front of the town hall | 116 and 118 | 235 and 233 |
+| The same place with everything on | 93 and 103 | 152 and 136 |
+
+That is 1.5 to 2.1 times as many. Each number is the middle one of nine that the speed display showed within seven seconds. It jumps a lot, because it only looks at the last 30 pictures.
+
+Other programs were running on the PC in all runs but the first one of Milestone 7. The display of the simulator then left out some pictures of both builds. **The PC draws the pictures and runs the game here, so none of this predicts the Thor.**
+
+### The numbers in the menu
+
+`PlayCostTest` has 6 new JVM tests: the first seconds, pauses and fast forward, the last minute, a slow game, a device that reports nothing, and batteries with other units. The part `speed` of `tools/menu/menu_test.py` has 5 new checks. It gives the simulator a battery with 34 °C and 4 V and reads the row in a running game, right after the start, after some seconds of play, after a pause and with the charger.
+
+### Everything that worked before
+
+- The app builds for arm64-v8a, armeabi-v7a and x86_64 from 17b1ae81. APK SHA-256 `d6773d220e0aadd6717892c61002d63f174356cdc4f78b25bff2a27035a5a05d`, same signer and same permissions as the release before it. All tests in this list that need the app ran on exactly this file.
+- All 86 JVM tests and all 21 instrumentation tests passed.
+- Light: 24679 of 24679 checks of `tools/light/test_light.py` and 103 of 103 of `tools/light/picture_test.py`. Textures: 2649 of 2649 of `tools/textures/test_textures.py` and 41 of 41 of `tools/textures/scene_test.py`. All 52 variants of the shaders compile.
+- Widescreen: 90895 of 90895 of `tools/widescreen/test_widescreen.py` and 19 of 19 of `tools/widescreen/scene_test.py`.
+- 60 of 60 of `tools/menu/menu_test.py`, 94 of 94 of `tools/menu/library_test.py`, 86 of 86 of `tools/states/test_states.py`, and 140 of 140 of `tools/states/resume_test.py` with the saves in the app's own folder and next to the games.
+- 136 of 137 of `tools/menu/one_panel_test.py`. The last one was a fault of the test. It looked for the mark of the finger where the small screen lies over the touch screen, and the scene has a white dot there that always moves. The finger had arrived in the right place. The test leaves out that area now, and this part passed four times in a row after that.
+- No crash in the log of the simulator.
+
+### On the processor of the Thor
+
+The owner connected their Thor with USB debugging on 2026-12-29. Four test programs ran there, without the app and only from the folder for temporary files. They contain calculations of this project, compiled for its processor with optimization. Nothing was installed or changed.
+
+| Test | Result |
+| --- | --- |
+| `tools/widescreen/test_widescreen.py` | 90895 of 90895 |
+| `tools/states/test_states.py` | 86 of 86 |
+| `tools/light/test_light.py` | 24679 of 24679 |
+| `tools/textures/test_textures.py` | 2649 of 2649 |
+
+In its first run, the texture test had 7 failures. It painted slanted borders with fractions, and up to 13 texels that lie exactly on the line got the other color on this processor. So it had another picture to work on. Now the test paints with whole numbers, and all 12 borders come out the same on the Thor and in the simulator, to two decimals. The app did not change for this.
+
+### Not tested
+
+- The app itself on the Thor. How much less power it needs, how warm it gets and how fast it is there is still open. The simulator runs on the processor of the PC.
+- What the second line of **Speed** says on the Thor. Android reports the temperature of its battery, the rest is still open.
+- Other commercial games than Phantom Hourglass and Animal Crossing.
+
+### Thor verification
+
+Open. The first two are for the installed Milestone 7, **before** the update:
+
+1. In the build that you have now, open **L3 → Controls → Buttons**, then **Key mapping**. Choose **Fast Forward (Toggle)** and press a button that your game does not use, for example L2. In **L3 → System**, set **Fast forward** to **Max** and **Speed display** to a corner.
+2. Go to a place in a game and save a state there. Press L2 and watch the number in the corner for ten seconds. It jumps, so note the usual one. Press L2 again to play on normally.
+
+After the update:
+
+3. Load the same state with the same settings and press L2. Is the number higher than before?
+4. Play for ten minutes without the charger. Is everything as it was: picture, sound, controls and speed?
+5. Then open **L3 → Graphics** and look at the end, at **Speed**. What does the second line say?
+6. Look at the end of **L3 → System**. Is there a new **Last crash** or **Last problem**? Then please send the text.
+7. After a few days: does the Thor stay cooler, or does the battery last longer?
