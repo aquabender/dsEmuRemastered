@@ -143,6 +143,33 @@ int LetterPen::Run(int x, int y, int direction) const
     return length;
 }
 
+/// Two slanted steps meet at a right angle. In a V that is a real corner. In an s it is a part of a curve, which turns on
+/// in the same way after it.
+bool LetterPen::RoundCorner(int corner, int a, int b) const
+{
+    enum { Straight, Turned, Curve };
+    const auto follow = [&](int from, int to) {
+        // 1 if the way turns to the right at the corner, and 7 if it turns to the left.
+        const int same = ((to - Opposite(from)) & 7) < 4 ? 1 : 7;
+        int found = Straight, way = to;
+        for (int place = Nodes[corner].Near[to], steps = 0; place != corner && steps < 40; place = Nodes[place].Near[way], steps++)
+        {
+            const Node& node = Nodes[place];
+            if (std::count(node.Near, node.Near + 8, -1) != 6) return found;
+            if (node.Near[way] >= 0) continue;
+            int next = 0;
+            while (node.Near[next] < 0 || next == Opposite(way)) next++;
+            if (((next - way) & 7) != same) return found == Turned ? int(Straight) : found;
+            if (found == Turned) return int(Curve);
+            found = Turned;
+            way = next;
+        }
+        return found;
+    };
+    const int one = follow(b, a), other = follow(a, b);
+    return one == Curve || other == Curve || (one == Turned) != (other == Turned);
+}
+
 /// Lists which places should lie on one line.
 void LetterPen::Straighten()
 {
@@ -176,6 +203,8 @@ void LetterPen::Straighten()
                 const int turn = b - a;
                 if (turn >= 3 && turn <= 5) line(node.Near[a], i, node.Near[b]);
                 else if (turn != 7 && Plain && joined == 2 && a % 2 == 0 && b % 2 == 0 && (stair(node, a, b) || stair(node, b, a)))
+                    line(node.Near[a], i, node.Near[b]);
+                else if (turn != 7 && Plain && joined == 2 && a % 2 == 1 && b % 2 == 1 && RoundCorner(i, a, b))
                     line(node.Near[a], i, node.Near[b]);
             }
         }
@@ -213,6 +242,24 @@ void LetterPen::Hold()
                 && (back >= 2 || RealEnd(node.X - StepX[direction] * back, node.Y - StepY[direction] * back, Opposite(direction))))
                 node.Held = true;
         }
+    if (!Plain) return;
+
+    // The hook at the end of a stroke, as in an f, points to the side and not half up.
+    const auto at = [this](const Node& node, int direction, int steps) {
+        return Numbers[(node.Y + StepY[direction] * steps + Border) * Across + node.X + StepX[direction] * steps + Border];
+    };
+    for (const Node& node : Nodes)
+    {
+        if (std::count(node.Near, node.Near + 8, -1) != 7) continue;
+        const int direction = int(std::find_if(node.Near, node.Near + 8, [](int near) { return near >= 0; }) - node.Near);
+        const int run = Run(node.X, node.Y, direction);
+        if (direction % 2 || run > 2) continue;
+        const Node& last = Nodes[at(node, direction, run)];
+        if (std::count(last.Near, last.Near + 8, -1) != 6) continue;
+        for (const int side : {1, -1})
+            if (const int next = last.Near[(direction + side) & 7]; next >= 0 && Run(Nodes[next].X, Nodes[next].Y, (direction + side * 2) & 7) >= run)
+                for (int i = 0; i <= run; i++) Nodes[at(node, direction, i)].Held = true;
+    }
 }
 
 void LetterPen::Relax()

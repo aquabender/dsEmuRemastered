@@ -1,5 +1,8 @@
 #include "SmoothLetters.h"
 
+#include <chrono>
+#include <future>
+
 #include "NDS.h"
 
 namespace Twinleaf
@@ -18,6 +21,8 @@ constexpr int SliceMicroseconds = 4000;
 const u8* Rom = nullptr;
 bool Started = false;
 std::unique_ptr<FontReader> Reader;
+/// A font with thousands of signs takes longer than a frame here, so this happens beside the game.
+std::future<std::shared_ptr<GameLetters>> Sorting;
 std::shared_ptr<GameLetters> Letters;
 }
 
@@ -25,6 +30,7 @@ void SmoothLetters::Reset()
 {
     Started = false;
     Reader = nullptr;
+    Sorting = {};
     Letters = nullptr;
     Wanted = false;
     Known = -1;
@@ -39,21 +45,28 @@ void SmoothLetters::OnVBlank(const melonDS::NDS& nds)
     {
         Started = true;
         Rom = rom;
+        Sorting = {};
         Letters = nullptr;
         Known = rom ? -1 : 0;
         Reader = rom ? std::make_unique<FontReader>(rom, cart->GetROMLength()) : nullptr;
     }
-    if (!Reader || !Reader->Continue(SliceMicroseconds)) return;
+    if (Reader && Reader->Continue(SliceMicroseconds))
+    {
+        Sorting = std::async(std::launch::async, [fonts = std::move(Reader->Fonts)] { return std::make_shared<GameLetters>(fonts); });
+        Reader = nullptr;
+    }
+    if (!Sorting.valid() || Sorting.wait_for(std::chrono::seconds(0)) != std::future_status::ready) return;
 
-    Letters = std::make_shared<GameLetters>(Reader->Fonts);
-    Reader = nullptr;
+    Letters = Sorting.get();
     if (Letters->GetFonts().empty()) Letters = nullptr;
     Known = Letters ? Letters->Count() : 0;
 }
 
 std::shared_ptr<GameLetters> SmoothLetters::Current()
 {
-    return Wanted ? Letters : nullptr;
+    if (!Wanted || !Letters) return nullptr;
+    Letters->Prepare();
+    return Letters;
 }
 
 }

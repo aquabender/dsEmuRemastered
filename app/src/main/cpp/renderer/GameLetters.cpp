@@ -2,10 +2,20 @@
 
 #include <algorithm>
 #include <string>
+#include <sys/resource.h>
+#include <unistd.h>
 #include <unordered_map>
 
 namespace Twinleaf
 {
+
+namespace
+{
+bool HasSoftEdge(const std::vector<u8>& cover)
+{
+    return std::any_of(cover.begin(), cover.end(), [](u8 shade) { return shade != 0 && shade != 255; });
+}
+}
 
 GameLetters::GameLetters(const std::vector<GameFont>& fonts)
 {
@@ -66,7 +76,29 @@ GameLetters::GameLetters(const std::vector<GameFont>& fonts)
         for (size_t cell = 0; cell < std::min(Fonts[font].Cells.size(), Enough) && IsSoft(font); cell++)
             pen.Learn(CoverOf(int(font), int(cell)).data(), Fonts[font].Cells[cell].Width, Fonts[font].Cells[cell].Height);
         Pens.push_back(pen.Usual());
+        Forms.emplace_back(IsSoft(font) ? Fonts[font].Cells.size() : 0);
     }
+}
+
+GameLetters::~GameLetters()
+{
+    Stop = true;
+    if (Ahead.joinable()) Ahead.join();
+}
+
+void GameLetters::Prepare()
+{
+    if (Ahead.joinable()) return;
+    Ahead = std::thread([this] {
+        setpriority(PRIO_PROCESS, gettid(), 5);
+        SoftPen pen;
+        for (int font = 0; font < int(Forms.size()); font++)
+            for (int cell = 0; cell < int(Forms[font].size()); cell++)
+            {
+                if (Stop) return;
+                if (const auto cover = CoverOf(font, cell); HasSoftEdge(cover)) StrokesOf(font, cell, cover, pen);
+            }
+    });
 }
 
 bool GameLetters::IsSoft(size_t font) const
@@ -191,14 +223,28 @@ bool GameLetters::SoftEdges(const GameFont& font)
     return beside * 100 >= shades * 90;
 }
 
+const std::vector<SoftPen::Part>* GameLetters::StrokesOf(int font, int cell, const std::vector<u8>& cover, SoftPen& pen)
+{
+    Form& form = Forms[font][cell];
+    u8 state = Form::Unknown;
+    if (form.State.compare_exchange_strong(state, Form::Busy))
+    {
+        const auto [width, height] = Fonts[font].Cells[cell];
+        form.Strokes = pen.Fit(cover.data(), width, height, Pens[font], 1 / float(Fonts[font].Cover.size() + 1));
+        form.State = state = Form::Known;
+    }
+    return state == Form::Known ? &form.Strokes : nullptr;
+}
+
 std::vector<u8> GameLetters::DrawInk(int font, int cell, int scale)
 {
     const auto [width, height] = Fonts[font].Cells[cell];
     std::vector<u8> cover = CoverOf(font, cell);
-    if (std::any_of(cover.begin(), cover.end(), [](u8 shade) { return shade != 0 && shade != 255; }))
+    if (IsSoft(font) && HasSoftEdge(cover))
     {
-        auto ink = Soft.Draw(cover.data(), width, height, scale, Pens[font], 1 / float(Fonts[font].Cover.size() + 1));
-        return ink.empty() ? Pen.Draw(cover.data(), width, height, scale) : ink;
+        const auto* strokes = StrokesOf(font, cell, cover, Soft);
+        if (!strokes) return {};
+        if (!strokes->empty()) return SoftPen::Paint(*strokes, width, height, scale);
     }
 
     // Some fonts have pictures of the buttons, with the letter cut out. It is a letter too, so both are drawn, one on the other.
@@ -213,12 +259,12 @@ std::vector<u8> GameLetters::DrawInk(int font, int cell, int scale)
     std::vector<u8> cut(cover.size());
     if (filled >= 4)
     {
-        // Everything clear is cut out, except for what can be reached from the edge.
+        // Everything without ink is cut out, except for what can be reached from the edge.
         std::vector<int> open;
         for (int i = 0; i < width * height; i++)
-            if (!cover[i])
+            if (cover[i] < 255)
             {
-                cut[i] = 255;
+                cut[i] = 255 - cover[i];
                 if (i % width == 0 || i % width == width - 1 || i < width || i >= width * (height - 1)) open.push_back(i), cut[i] = 0;
             }
         for (size_t i = 0; i < open.size(); i++)
@@ -227,10 +273,10 @@ std::vector<u8> GameLetters::DrawInk(int font, int cell, int scale)
                 const int toX = open[i] % width + x, toY = open[i] / width + y;
                 if (toX >= 0 && toY >= 0 && toX < width && toY < height && cut[toY * width + toX]) cut[toY * width + toX] = 0, open.push_back(toY * width + toX);
             }
-        for (size_t i = 0; i < cover.size(); i++) cover[i] |= cut[i];
+        for (size_t i = 0; i < cover.size(); i++) cover[i] += cut[i];
     }
     std::vector<u8> ink = Pen.Draw(cover.data(), width, height, scale);
-    if (std::find(cut.begin(), cut.end(), 255) == cut.end()) return ink;
+    if (std::all_of(cut.begin(), cut.end(), [](u8 shade) { return shade == 0; })) return ink;
     const std::vector<u8> holes = Pen.Draw(cut.data(), width, height, scale);
     for (size_t i = 0; i < ink.size(); i++) ink[i] = u8(ink[i] * (255 - holes[i]) / 255);
     return ink;
@@ -240,6 +286,7 @@ std::vector<u8> GameLetters::Draw(int font, int cell, int scale)
 {
     const auto [width, height] = Fonts[font].Cells[cell];
     const std::vector<u8> ink = DrawInk(font, cell, scale);
+    if (ink.empty()) return {};
 
     const int across = (width + LetterPen::Margin * 2) * scale, lines = (height + LetterPen::Margin * 2) * scale;
     std::vector<u8> picture(ink.size() * 2);

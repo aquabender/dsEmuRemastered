@@ -60,6 +60,7 @@ private:
     [[nodiscard]] bool Ink(int x, int y) const { return Cover(x, y) > 0; }
     [[nodiscard]] int Run(int x, int y, int direction) const;
     [[nodiscard]] bool RealEnd(int x, int y, int direction) const;
+    [[nodiscard]] bool RoundCorner(int corner, int a, int b) const;
     [[nodiscard]] bool Notch(int emptyX, int emptyY, int cornerX, int cornerY) const;
     [[nodiscard]] Point Beyond(int from, int to) const;
     void Place();

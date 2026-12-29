@@ -80,7 +80,7 @@ SoftPen::Size SoftPen::Usual() const
     return size;
 }
 
-std::vector<u8> SoftPen::Draw(const u8* cover, int width, int height, int scale, Size usual, float step)
+std::vector<SoftPen::Part> SoftPen::Fit(const u8* cover, int width, int height, Size usual, float step)
 {
     Width = width;
     Height = height;
@@ -114,7 +114,7 @@ std::vector<u8> SoftPen::Draw(const u8* cover, int width, int height, int scale,
     float wrong = 0;
     for (const float missing : Missing) wrong += missing * missing;
     if (sqrtf(wrong / (all + 4)) > 0.33f) return {};
-    return Paint(scale);
+    return ListParts();
 }
 
 /// Whether there is more ink in one spot than a pen of this size leaves, as in an arrow or a heart.
@@ -769,13 +769,60 @@ void SoftPen::Improve(Size usual, float tolerance)
     Pen.Y = std::clamp(Pen.Y + std::clamp(Vector[pen + 1], -0.08f, 0.08f), 0.3f, 3.f);
 }
 
-/// Draws the strokes as curves through all places.
-std::vector<u8> SoftPen::Paint(int scale) const
+/// Makes curves through all places.
+std::vector<SoftPen::Part> SoftPen::ListParts() const
+{
+    std::vector<Part> parts;
+    for (const Dot& dot : Dots) parts.push_back({dot.Center, dot.Center, dot.Radius});
+
+    // Which way the curve goes at a place, on the way to a neighbor.
+    const auto direction = [&](int place, int to, Point& result) {
+        const int back = Next(to, place);
+        if (back < 0 || Even[place] < 0.5f) return false;
+        const Point a = Places[place] - Places[back], b = Places[to] - Places[place];
+        const float lengthA = std::max(Length(a.X, a.Y), 1e-4f), lengthB = std::max(Length(b.X, b.Y), 1e-4f);
+        result = (a * (lengthB / lengthA) + b * (lengthA / lengthB)) * (1 / (lengthA + lengthB));
+        return true;
+    };
+    for (const Stroke stroke : Strokes)
+    {
+        const Point from = Places[stroke.A], to = Places[stroke.B], way = to - from;
+        const float length = Length(way.X, way.Y);
+        if (length < 1e-3f)
+        {
+            parts.push_back({from, from, Pen});
+            continue;
+        }
+        const Point straight = way * (1 / length);
+        const auto mirrored = [&](Point other) { return straight * (2 * (straight.X * other.X + straight.Y * other.Y)) - other; };
+        Point start, end;
+        const bool atStart = direction(stroke.A, stroke.B, start), atEnd = direction(stroke.B, stroke.A, end);
+        end = end * -1;
+        if (!atStart && !atEnd) start = end = straight;
+        else if (!atStart) start = mirrored(end);
+        else if (!atEnd) end = mirrored(start);
+        const Point bendA = start - straight, bendB = end - straight;
+        const int count = fabsf(bendA.X) + fabsf(bendA.Y) + fabsf(bendB.X) + fabsf(bendB.Y) < 0.02f ? 1 : 6;
+        Point last = from;
+        for (int part = 1; part <= count; part++)
+        {
+            const float t = float(part) / float(count), t2 = t * t, t3 = t2 * t;
+            const Point point = part == count ? to : from * (2 * t3 - 3 * t2 + 1) + start * (length * (t3 - 2 * t2 + t))
+                + to * (3 * t2 - 2 * t3) + end * (length * (t3 - t2));
+            parts.push_back({last, point, Pen});
+            last = point;
+        }
+    }
+    return parts;
+}
+
+std::vector<u8> SoftPen::Paint(const std::vector<Part>& parts, int width, int height, int scale)
 {
     const float size = float(scale), pixel = 1 / size;
-    const int across = (Width + 2) * scale, down = (Height + 2) * scale;
+    const int across = (width + 2) * scale, down = (height + 2) * scale;
     std::vector<float> depth(size_t(across) * down, -9.f);
-    const auto draw = [&](Point from, Point to, Point pen) {
+    for (const auto& [from, to, pen] : parts)
+    {
         const float wayX = (to.X - from.X) / pen.X, wayY = (to.Y - from.Y) / pen.Y;
         const float length = wayX * wayX + wayY * wayY, part = length > 1e-9f ? 1 / length : 0;
         const int left = std::max(0, int((std::min(from.X, to.X) + 1 - pen.X - pixel) * size)), right = std::min(across - 1, int((std::max(from.X, to.X) + 1 + pen.X + pixel) * size));
@@ -794,47 +841,6 @@ std::vector<u8> SoftPen::Paint(int scale) const
                 const float speed = sqrtf(offX * offX / (pen.X * pen.X) + offY * offY / (pen.Y * pen.Y)) / distance + 1e-4f;
                 line[x] = std::max(line[x], (1 - distance) / speed);
             }
-        }
-    };
-
-    for (const Dot& dot : Dots) draw(dot.Center, dot.Center, dot.Radius);
-
-    // Which way the curve goes at a place, on the way to a neighbor.
-    const auto direction = [&](int place, int to, Point& result) {
-        const int back = Next(to, place);
-        if (back < 0 || Even[place] < 0.5f) return false;
-        const Point a = Places[place] - Places[back], b = Places[to] - Places[place];
-        const float lengthA = std::max(Length(a.X, a.Y), 1e-4f), lengthB = std::max(Length(b.X, b.Y), 1e-4f);
-        result = (a * (lengthB / lengthA) + b * (lengthA / lengthB)) * (1 / (lengthA + lengthB));
-        return true;
-    };
-    for (const Stroke stroke : Strokes)
-    {
-        const Point from = Places[stroke.A], to = Places[stroke.B], way = to - from;
-        const float length = Length(way.X, way.Y);
-        if (length < 1e-3f)
-        {
-            draw(from, from, Pen);
-            continue;
-        }
-        const Point straight = way * (1 / length);
-        const auto mirrored = [&](Point other) { return straight * (2 * (straight.X * other.X + straight.Y * other.Y)) - other; };
-        Point start, end;
-        const bool atStart = direction(stroke.A, stroke.B, start), atEnd = direction(stroke.B, stroke.A, end);
-        end = end * -1;
-        if (!atStart && !atEnd) start = end = straight;
-        else if (!atStart) start = mirrored(end);
-        else if (!atEnd) end = mirrored(start);
-        const Point bendA = start - straight, bendB = end - straight;
-        const int parts = fabsf(bendA.X) + fabsf(bendA.Y) + fabsf(bendB.X) + fabsf(bendB.Y) < 0.02f ? 1 : 6;
-        Point last = from;
-        for (int part = 1; part <= parts; part++)
-        {
-            const float t = float(part) / float(parts), t2 = t * t, t3 = t2 * t;
-            const Point point = part == parts ? to : from * (2 * t3 - 3 * t2 + 1) + start * (length * (t3 - 2 * t2 + t))
-                + to * (3 * t2 - 2 * t3) + end * (length * (t3 - t2));
-            draw(last, point, Pen);
-            last = point;
         }
     }
 

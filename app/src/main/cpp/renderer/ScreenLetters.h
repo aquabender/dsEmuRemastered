@@ -2,6 +2,7 @@
 // letters that SmoothLetters has read from the game.
 #pragma once
 
+#include <future>
 #include <memory>
 #include <unordered_map>
 #include <vector>
@@ -66,12 +67,14 @@ private:
     bool Build();
     void Clear();
     void AddPackSheet(const PackFont& font);
-    /// Where a letter of the game lies in the last sheet. Draws it if there is still time in this frame.
+    /// Where a letter of the game lies in the last sheet. Draws it if there is still time in this frame. Null if not.
     const Place* FindPlace(const GlyphFinder::Letter& letter);
     void EmptyShelves();
 
     std::shared_ptr<TexturePack> Pack;
     std::shared_ptr<GameLetters> Game;
+    /// A font with thousands of signs takes longer than a frame to get ready, so the finder is made beside the game.
+    std::future<std::unique_ptr<GlyphFinder>> NextFinder;
     std::unique_ptr<GlyphFinder> Finder;
     std::vector<Sheet> Sheets;
     Screen Screens[2];

@@ -110,10 +110,11 @@ ScreenLetters::~ScreenLetters()
 
 void ScreenLetters::Clear()
 {
-    if (!Finder) return;
+    if (!Finder && !NextFinder.valid()) return;
     for (const Sheet& sheet : Sheets) glDeleteTextures(1, &sheet.Texture);
     Sheets.clear();
     EmptyShelves();
+    NextFinder = {};
     Finder = nullptr;
     Pack = nullptr;
     Game = nullptr;
@@ -151,7 +152,11 @@ bool ScreenLetters::Prepare(std::shared_ptr<TexturePack> pack, std::shared_ptr<G
 {
     if (State == Untried) State = Build() ? Ready : Broken;
     if (State != Ready) return false;
-    if (Finder && pack == Pack && game == Game) return true;
+    if (pack == Pack && game == Game)
+    {
+        if (NextFinder.valid() && NextFinder.wait_for(std::chrono::seconds(0)) == std::future_status::ready) Finder = NextFinder.get();
+        return Finder != nullptr;
+    }
 
     Clear();
     Pack = std::move(pack);
@@ -180,8 +185,8 @@ bool ScreenLetters::Prepare(std::shared_ptr<TexturePack> pack, std::shared_ptr<G
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
         Sheets.push_back(sheet);
     }
-    Finder = std::make_unique<GlyphFinder>(fonts);
-    return true;
+    NextFinder = std::async(std::launch::async, [fonts = std::move(fonts)] { return std::make_unique<GlyphFinder>(fonts); });
+    return false;
 }
 
 void ScreenLetters::AddPackSheet(const PackFont& font)
@@ -244,6 +249,7 @@ const ScreenLetters::Place* ScreenLetters::FindPlace(const GlyphFinder::Letter& 
         return nullptr;
     }
     const std::vector<u8> picture = Game->Draw(font, letter.Cell, DrawnScale);
+    if (picture.empty()) return nullptr;
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D, Sheets.back().Texture);
     glPixelStorei(GL_UNPACK_ALIGNMENT, 1);

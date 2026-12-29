@@ -317,21 +317,22 @@ bool GlyphFinder::Between(int font, u32 ink, const u32* others, const bool* pres
     return true;
 }
 
+std::tuple<int, int, u32> GlyphFinder::LineOf(const Match& match) const
+{
+    const Shape& shape = Shapes[match.Shape];
+    return std::make_tuple(shape.Font, match.Y - shape.AnchorY, match.Ink);
+}
+
 /// Decides which matches are letters. Larger glyphs come first, so the dot of an i is no period.
 void GlyphFinder::Settle()
 {
-    const auto lineOf = [this](const Match& match) {
-        const Shape& shape = Shapes[match.Shape];
-        return std::make_tuple(shape.Font, match.Y - shape.AnchorY, match.Ink);
-    };
-
     // A period is one dot, which busy pictures are full of. Only lines with a real letter matter.
     std::vector<std::tuple<int, int, u32>> lines;
     for (const Match& match : Matches)
-        if (Shapes[match.Shape].Strong) lines.push_back(lineOf(match));
+        if (Shapes[match.Shape].Strong) lines.push_back(LineOf(match));
     std::sort(lines.begin(), lines.end());
     Matches.erase(std::remove_if(Matches.begin(), Matches.end(), [&](const Match& match) {
-        return lines.empty() || (!Shapes[match.Shape].Strong && !std::binary_search(lines.begin(), lines.end(), lineOf(match)));
+        return lines.empty() || (!Shapes[match.Shape].Strong && !std::binary_search(lines.begin(), lines.end(), LineOf(match)));
     }), Matches.end());
     if (Matches.empty()) return;
 
@@ -339,11 +340,38 @@ void GlyphFinder::Settle()
         return Shapes[a.Shape].Size() > Shapes[b.Shape].Size();
     });
 
-    // Matches on exactly the same pixels share a slot. Only one of them will be used.
+    // A single letter can also look like one of another font, which takes its pixels but then has no neighbors.
+    // Without that one, the right letter gets its turn.
+    bool last = false;
+    for (int round = 1; !last; round++)
+    {
+        // The match with the closest letters wins its slot.
+        std::vector<const Match*> best(FillSlots(), nullptr);
+        FindSupport();
+        const auto better = [this](const Match& a, const Match& b) {
+            return std::make_pair(Ranks[Shapes[a.Shape].Font], a.Support) < std::make_pair(Ranks[Shapes[b.Shape].Font], b.Support);
+        };
+        for (const Match& match : Matches)
+            if (match.Slot >= 0 && match.Support >= 0 && (!best[match.Slot] || better(match, *best[match.Slot])))
+                best[match.Slot] = &match;
+
+        std::vector<Match> kept;
+        last = round == 4 || std::find(best.begin(), best.end(), nullptr) == best.end();
+        for (const Match& match : Matches)
+            if (last ? match.Slot >= 0 && best[match.Slot] == &match : match.Slot < 0 || best[match.Slot]) kept.push_back(match);
+        Matches = std::move(kept);
+    }
+}
+
+/// Gives every pixel to the largest match. Matches on exactly the same pixels share a slot, and only one of them will
+/// be used. Returns how many slots there are.
+size_t GlyphFinder::FillSlots()
+{
     std::fill(Owners.begin(), Owners.end(), -1);
     std::vector<int> slotSizes;
     for (Match& match : Matches)
     {
+        match.Slot = match.Support = -1;
         const Shape& shape = Shapes[match.Shape];
         const auto owner = [&](Offset pixel) -> int& { return Owners[(match.Y + pixel.Y) * Width + match.X + pixel.X]; };
         const int slot = owner(shape.InkPixels[0]);
@@ -358,14 +386,18 @@ void GlyphFinder::Settle()
         for (const auto* list : {&shape.InkPixels, &shape.OtherPixels})
             for (const Offset pixel : *list) owner(pixel) = match.Slot;
     }
+    return slotSizes.size();
+}
 
-    // Walk along each line of text. Dots and dashes only count beside letters.
+/// Walks along each line of text. Dots and dashes only count beside letters.
+void GlyphFinder::FindSupport()
+{
     std::vector<Match*> line;
     for (Match& match : Matches)
         if (match.Slot >= 0) line.push_back(&match);
     const auto cellX = [this](const Match* match) { return match->X - Shapes[match->Shape].AnchorX; };
     std::sort(line.begin(), line.end(), [&](const Match* a, const Match* b) {
-        return std::make_pair(lineOf(*a), cellX(a)) < std::make_pair(lineOf(*b), cellX(b));
+        return std::make_pair(LineOf(*a), cellX(a)) < std::make_pair(LineOf(*b), cellX(b));
     });
     for (size_t start = 0, end; start < line.size(); start = end)
     {
@@ -377,7 +409,7 @@ void GlyphFinder::Settle()
         int strong = 0;
         bool distinct = false;
         int reach = cellX(line[start]);
-        for (end = start; end < line.size() && lineOf(*line[end]) == lineOf(*line[start]) && cellX(line[end]) <= reach + gap; end++)
+        for (end = start; end < line.size() && LineOf(*line[end]) == LineOf(*line[start]) && cellX(line[end]) <= reach + gap; end++)
         {
             reach = std::max(reach, cellX(line[end]) + width(line[end]));
             strong += Shapes[line[end]->Shape].Strong;
@@ -393,19 +425,6 @@ void GlyphFinder::Settle()
             line[i]->Support = nearest;
         }
     }
-
-    // The match with the closest letters wins its slot.
-    const auto better = [this](const Match& a, const Match& b) {
-        return std::make_pair(Ranks[Shapes[a.Shape].Font], a.Support) < std::make_pair(Ranks[Shapes[b.Shape].Font], b.Support);
-    };
-    std::vector<const Match*> best(slotSizes.size(), nullptr);
-    for (const Match& match : Matches)
-        if (match.Slot >= 0 && match.Support >= 0 && (!best[match.Slot] || better(match, *best[match.Slot])))
-            best[match.Slot] = &match;
-    std::vector<Match> kept;
-    for (const Match* match : best)
-        if (match) kept.push_back(*match);
-    Matches = std::move(kept);
 }
 
 void GlyphFinder::Search(const u32* planes, std::vector<Letter>& letters)

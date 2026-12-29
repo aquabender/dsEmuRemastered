@@ -40,11 +40,11 @@ def soft(levels=3):
     """Half as large again, with soft edges in as many shades. The largest number is full ink."""
     cells = []
     for rows in gallery_font.glyphs().values():
-        # 24 dots for a pixel become 16 for one and a half.
-        smooth = gallery_art.redraw(rows, 24)
-        w, h = (-(-side // 16) * 16 for side in smooth.shape[::-1])
+        # Six dots for a pixel become four for one of the smaller pixels. Each dot already is the mean of 16.
+        smooth = gallery_art.redraw(rows, 6)
+        w, h = (-(-side // 4) * 4 for side in smooth.shape[::-1])
         smooth = np.pad(smooth, ((0, h - smooth.shape[0]), (0, w - smooth.shape[1])))
-        cover = smooth.reshape(h // 16, 16, w // 16, 16).mean((1, 3))
+        cover = smooth.reshape(h // 4, 4, w // 4, 4).mean((1, 3))
         # The makers of a font see to it that even a dot has full ink somewhere.
         cells.append(np.floor(cover / max(cover.max(), .01) * levels + .5).astype(int))
     return boxed(cells, max(c.shape[1] for c in cells), max(c.shape[0] for c in cells))

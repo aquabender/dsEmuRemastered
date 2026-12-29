@@ -25,11 +25,6 @@ public:
     void Learn(const u8* cover, int width, int height);
     [[nodiscard]] Size Usual() const;
 
-    /// Takes and returns the same as LetterPen::Draw. `usual` is the pen of the font, and `step` how far its shades
-    /// are apart, from 0 to 1. The result is empty if the letter does not look as if it was drawn with such a pen.
-    std::vector<u8> Draw(const u8* cover, int width, int height, int scale, Size usual, float step);
-
-private:
     struct Point
     {
         float X = 0, Y = 0;
@@ -39,6 +34,17 @@ private:
         Point operator*(float factor) const { return {X * factor, Y * factor}; }
     };
 
+    /// A straight part of a stroke, in DS pixels from the corner of the cell, and half the size of the pen.
+    struct Part { Point From, To, Pen; };
+
+    /// Looks for the strokes of a letter, given like that for LetterPen::Draw. `usual` is the pen of the font, and `step`
+    /// how far its shades are apart, from 0 to 1. The result is empty if the letter does not look as if it was drawn
+    /// with such a pen.
+    std::vector<Part> Fit(const u8* cover, int width, int height, Size usual, float step);
+    /// Makes the same kind of picture as LetterPen::Draw. This is a lot faster than finding the strokes.
+    static std::vector<u8> Paint(const std::vector<Part>& parts, int width, int height, int scale);
+
+private:
     /// From one place to a neighbor. A lone dot has the same place twice.
     struct Stroke { int A, B; };
     /// Whoever comes from From to Middle goes on to To.
@@ -66,7 +72,7 @@ private:
     void ListStrokes();
     void Compare();
     void Improve(Size usual, float tolerance);
-    [[nodiscard]] std::vector<u8> Paint(int scale) const;
+    [[nodiscard]] std::vector<Part> ListParts() const;
 
     int Width = 0, Height = 0;
     std::vector<float> Shades;

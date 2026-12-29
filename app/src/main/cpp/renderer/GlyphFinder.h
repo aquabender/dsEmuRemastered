@@ -6,6 +6,7 @@
 #pragma once
 
 #include <map>
+#include <tuple>
 #include <vector>
 
 #include "types.h"
@@ -112,6 +113,10 @@ private:
     void TryShapes(const Bucket& bucket, int x, int y, u32 color);
     void TryShape(int index, int x, int y, u32 color);
     void Settle();
+    size_t FillSlots();
+    void FindSupport();
+    /// Letters of the same line have the same font, height and color.
+    [[nodiscard]] std::tuple<int, int, u32> LineOf(const Match& match) const;
     [[nodiscard]] bool Between(int font, u32 ink, const u32* others, const bool* present) const;
 
     /// The color of a pixel. Beside the screen there is space enough for every letter, which is no ink.

@@ -233,6 +233,31 @@ void DrawLetters(const std::vector<GameFont>& expected)
         CHECK(most - least <= 1 && least >= 9 && most <= 13, "a slanted line is %d to %d wide", least, most);
     }
 
+    // The end of a hook points to the side. A V keeps its point, but the same step in an s belongs to a curve.
+    {
+        const int scale = 8;
+        // The outermost ink of a stroke on one line or column of the cell, in DS pixels.
+        const auto first = [&](const std::vector<u8>& picture, int width, int cell, bool down, bool fromEnd) {
+            const int across = (width + 2 * M) * scale, lines = int(picture.size()) / across, end = down ? lines : across;
+            for (int i = 0; i < end; i++)
+            {
+                const int at = fromEnd ? end - 1 - i : i;
+                for (int side = (M + cell) * scale; side < (M + cell + 1) * scale; side++)
+                    if (picture[size_t(down ? at : side) * across + (down ? side : at)] > 127) return float(at + fromEnd) / float(scale) - M;
+            }
+            return -1.f;
+        };
+        const auto hook = Draw(pen, 5, "...11" "..1.." "11111" "..1.." "..1.." "..1..", scale);
+        CHECK(first(hook, 5, 4, true, false) > -0.1f, "the hook of an f reaches up to %.2f", first(hook, 5, 4, true, false));
+        const auto pointed = Draw(pen, 5, "1...1" ".1.1." "..1..", scale);
+        CHECK(std::abs(first(pointed, 5, 2, true, true) - 3) < 0.1f, "the point of a V is at %.2f", first(pointed, 5, 2, true, true));
+        const auto curved = Draw(pen, 5, "..11." ".1..." "..1.." "...1." ".11..", scale);
+        const float left = first(curved, 5, 1, false, false), right = first(curved, 5, 3, false, true);
+        CHECK(left > 1.1f && right < 3.9f, "the curves of an s reach from %.2f to %.2f", left, right);
+        printf("the hook of an f starts at %.2f, a V ends at %.2f, an s goes from %.2f to %.2f\n",
+               first(hook, 5, 4, true, false), first(pointed, 5, 2, true, true), left, right);
+    }
+
     // For all letters: the same ink in about the same place, whatever the scale, and mirrored letters look mirrored.
     double worst = 0, sum = 0;
     int count = 0, worstLetter = 0, worstFont = 0;
@@ -306,6 +331,12 @@ std::vector<double> Shrink(const std::vector<u8>& picture, int bytes, int width,
     return small;
 }
 
+std::vector<u8> Draw(SoftPen& pen, const u8* cover, int width, int height, int scale, SoftPen::Size usual, float step)
+{
+    const auto parts = pen.Fit(cover, width, height, usual, step);
+    return parts.empty() ? std::vector<u8>() : SoftPen::Paint(parts, width, height, scale);
+}
+
 void DrawSoftLetters(const std::vector<GameFont>& expected)
 {
     constexpr int M = LetterPen::Margin;
@@ -348,7 +379,7 @@ void DrawSoftLetters(const std::vector<GameFont>& expected)
         pen.Learn(cover.data(), 5, 12);
         CHECK(std::abs(pen.Usual().Width - 1.667f) < 0.01f, "the pen is %.2f wide", pen.Usual().Width);
         const int scale = 8, across = (5 + 2 * M) * scale;
-        const auto picture = pen.Draw(cover.data(), 5, 12, scale, pen.Usual(), 1 / 3.f);
+        const auto picture = Draw(pen, cover.data(), 5, 12, scale, pen.Usual(), 1 / 3.f);
         CHECK(!picture.empty(), "a stroke was not drawn");
         for (int y = (M + 3) * scale; y < (M + 9) * scale && !picture.empty(); y++)
         {
@@ -360,7 +391,7 @@ void DrawSoftLetters(const std::vector<GameFont>& expected)
     // A round dot stays round. A filled sign is nothing for this pen.
     {
         const u8 dot[] = {0, 85, 85, 0, 85, 255, 255, 85, 85, 255, 255, 85, 0, 85, 85, 0};
-        const auto picture = pen.Draw(dot, 4, 4, 8, pen.Usual(), 1 / 3.f);
+        const auto picture = Draw(pen, dot, 4, 4, 8, pen.Usual(), 1 / 3.f);
         CHECK(!picture.empty(), "a dot was not drawn");
         int least = 1000, most = 0;
         for (int y = 0; y < 48 && !picture.empty(); y++)
@@ -373,9 +404,10 @@ void DrawSoftLetters(const std::vector<GameFont>& expected)
         CHECK(most - least < 12 && most > 60, "the dot reaches from %d to %d", least, most);
         std::vector<u8> filled(12 * 12, 255);
         for (int i = 0; i < 12; i++) filled[i * 12] = filled[i * 12 + 11] = 85;
-        CHECK(pen.Draw(filled.data(), 12, 12, 4, pen.Usual(), 1 / 3.f).empty(), "a filled sign was drawn with strokes");
+        CHECK(pen.Fit(filled.data(), 12, 12, pen.Usual(), 1 / 3.f).empty(), "a filled sign was drawn with strokes");
     }
-    // A button with a cut out letter: the letter stays clear, whatever is around it.
+    // A button with a cut out letter: the letter stays clear, whatever is around it. The same with a soft edge.
+    for (const bool softEdge : {false, true})
     {
         GameFont font;
         font.Width = font.Height = 13;
@@ -383,7 +415,17 @@ void DrawSoftLetters(const std::vector<GameFont>& expected)
         const char* rows[] = {"...#######...", "..#########..", ".####...####.", "####.###.####", "###.#####.###", "###.#####.###", "###.......###",
             "###.#####.###", "###.#####.###", "###.#####.###", ".###########.", "..#########..", "...#######..."};
         for (const char* row : rows) for (int x = 0; x < 13; x++) font.Shades.push_back(row[x] == '#');
+        if (softEdge)
+        {
+            // Only at the outside, as if the sign was a little larger.
+            for (u8& shade : font.Shades) shade *= 3;
+            for (int i = 0; i < 13; i++)
+                for (const int at : {i, 12 * 13 + i, i * 13, i * 13 + 12})
+                    if (!font.Shades[at] && i > 0 && i < 12) font.Shades[at] = 1;
+        }
         GameLetters letters({font});
+        CHECK(letters.Count() == 1, "the button was not understood");
+        if (letters.Count() != 1) continue;
         const auto small = Shrink(letters.Draw(0, 0, 4), 2, 13 + 2 * M, 13 + 2 * M, 4);
         for (int y = 4; y < 9; y++) CHECK(small[(y + M) * (13 + 2 * M) + 3 + M] < 0.45 && small[(y + M) * (13 + 2 * M) + 9 + M] < 0.45, "the letter in the button is gone in line %d", y);
         CHECK(small[(8 + M) * (13 + 2 * M) + 6 + M] > 0.9 && small[(4 + M) * (13 + 2 * M) + 6 + M] > 0.9, "the button has a hole");
@@ -410,13 +452,49 @@ void DrawSoftLetters(const std::vector<GameFont>& expected)
         const size_t size = size_t(width + 2 * M) * (height + 2 * M) * scale * scale;
         const SoftPen::Size usual = {0.2f + float(random() % 40) / 10, 0.2f + float(random() % 40) / 10};
         const double start = Now();
-        const auto picture = pen.Draw(cover.data(), width, height, scale, usual, 1.f / float(1 + random() % 15));
+        const auto picture = Draw(pen, cover.data(), width, height, scale, usual, 1.f / float(1 + random() % 15));
         longest = std::max(longest, Now() - start);
         CHECK(picture.empty() || picture.size() == size, "wrong size");
         CHECK(plain.Draw(cover.data(), width, height, scale).size() == size, "wrong size");
         drawn += !picture.empty();
     }
     printf("3000 random pictures, %d of them drawn with strokes, the longest in %.1f ms\n", drawn, longest);
+}
+
+/// The letters look the same whether a thread has prepared them or not, and nobody waits for that thread.
+void DrawBesideThread(const std::vector<GameFont>& expected)
+{
+    const std::vector<GameFont> soft = {expected[1], expected[3]};
+    GameLetters alone(soft);
+    std::vector<std::vector<u8>> pictures;
+    for (int font = 0; font < int(alone.GetFonts().size()); font++)
+        for (int cell = 0; cell < int(alone.GetFonts()[font].Cells.size()); cell++) pictures.push_back(alone.Draw(font, cell, 3));
+
+    int waited = 0;
+    double left = 0;
+    for (int round = 0; round < 40; round++)
+    {
+        GameLetters letters(soft);
+        letters.Prepare();
+        letters.Prepare();
+        size_t index = 0;
+        // Every other time from the other end, which the thread reaches last. Sometimes the letters go away early.
+        std::vector<std::pair<int, int>> order;
+        for (int font = 0; font < int(letters.GetFonts().size()); font++)
+            for (int cell = 0; cell < int(letters.GetFonts()[font].Cells.size()); cell++) order.push_back({font, cell});
+        for (; index < order.size() / size_t(round % 4 + 1); index++)
+        {
+            const size_t at = round % 2 ? order.size() - 1 - index : index;
+            std::vector<u8> picture = letters.Draw(order[at].first, order[at].second, 3);
+            waited += picture.empty();
+            while (picture.empty()) std::this_thread::yield(), picture = letters.Draw(order[at].first, order[at].second, 3);
+            CHECK(picture == pictures[at], "letter %zu changed beside the thread", at);
+        }
+        const double start = Now();
+        if (round % 4 == 3) { GameLetters gone(soft); gone.Prepare(); }
+        left = std::max(left, Now() - start);
+    }
+    printf("beside the thread: %d letters came one moment later, %.1f ms to end it\n", waited, left);
 }
 
 struct Screen
@@ -561,21 +639,29 @@ void Measure()
 }
 }
 
+/// With the name of a part after the folder, only that part runs. test_letters.py runs several at the same time.
 int main(int argc, char** argv)
 {
-    if (argc != 2) return 2;
-    const std::string folder = argv[1];
+    if (argc < 2) return 2;
+    const std::string folder = argv[1], only = argc > 2 ? argv[2] : "";
     const auto rom = Load(folder + "/letters.rom"), facts = Load(folder + "/letters.txt");
     CHECK(rom.size() > 0x200 && !facts.empty(), "the files are missing");
     if (failures) return 1;
     const auto expected = Expected(facts);
-    ReadGoodFile(rom, expected);
-    ReadBrokenFiles(rom, expected);
-    SortOut(expected);
-    DrawLetters(expected);
-    DrawSoftLetters(expected);
-    FindOnScreens(expected);
-    Measure();
-    printf(failures ? "%d checks failed\n" : "all checks passed\n", failures);
+    const auto part = [&](const char* name, const auto& run) {
+        if (!only.empty() && only != name) return;
+        const double start = Now();
+        run();
+        printf("%s: %s after %.1f s\n", name, failures ? "FAILED" : "passed", (Now() - start) / 1000);
+    };
+    part("read", [&] { ReadGoodFile(rom, expected); });
+    part("broken", [&] { ReadBrokenFiles(rom, expected); });
+    part("sort", [&] { SortOut(expected); });
+    part("draw", [&] { DrawLetters(expected); });
+    part("soft", [&] { DrawSoftLetters(expected); });
+    part("thread", [&] { DrawBesideThread(expected); });
+    part("find", [&] { FindOnScreens(expected); });
+    part("measure", [&] { Measure(); });
+    if (failures) printf("%d checks failed\n", failures);
     return failures != 0;
 }

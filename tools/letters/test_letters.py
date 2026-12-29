@@ -7,6 +7,7 @@ import os
 import subprocess
 import sys
 import tempfile
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from struct import pack
 
@@ -56,14 +57,17 @@ def main():
         program = Path(folder, 'letter_test')
         Path(folder, 'letters.rom').write_bytes(rom[:end])
         Path(folder, 'letters.txt').write_bytes(facts)
-        subprocess.run([
-            str(ndk / 'bin/clang++'), f'--target={TARGETS[abi]}', '-std=c++17', '-O2', '-Wall', '-Wextra', '-static-libstdc++',
-            # Every access to a list is checked.
-            '-D_LIBCPP_HARDENING_MODE=_LIBCPP_HARDENING_MODE_EXTENSIVE',
-            *(['-fsanitize=undefined', '-fno-sanitize-recover', '-static-libsan'] if '--checked' in sys.argv else []),
-            '-I', str(ROOT / 'melonDS-android-lib/src'), '-I', str(source), str(ROOT / 'tools/letters/letter_test.cpp'),
-            *(str(source / f'{name}.cpp') for name in ('GameFonts', 'GameLetters', 'GlyphFinder', 'LetterPen', 'SoftPen')),
-            '-o', str(program)], check=True)
+        # Every access to a list is checked.
+        compiler = [str(ndk / 'bin/clang++'), f'--target={TARGETS[abi]}', '-std=c++17', '-O2', '-Wall', '-Wextra',
+                    '-D_LIBCPP_HARDENING_MODE=_LIBCPP_HARDENING_MODE_EXTENSIVE',
+                    *(['-fsanitize=undefined', '-fno-sanitize-recover', '-static-libsan'] if '--checked' in sys.argv else [])]
+        sources = [ROOT / 'tools/letters/letter_test.cpp',
+                   *(source / f'{name}.cpp' for name in ('GameFonts', 'GameLetters', 'GlyphFinder', 'LetterPen', 'SoftPen'))]
+        with tempfile.TemporaryDirectory() as built, ThreadPoolExecutor() as pool:
+            parts = [str(Path(built, f'{path.stem}.o')) for path in sources]
+            list(pool.map(lambda path, part: subprocess.run(
+                [*compiler, '-I', str(ROOT / 'melonDS-android-lib/src'), '-I', str(source), '-c', str(path), '-o', part], check=True), sources, parts))
+            subprocess.run([*compiler, '-static-libstdc++', *parts, '-o', str(program)], check=True)
         remote = '/data/local/tmp/letter_test'
         subprocess.run([*adb, 'shell', f'mkdir -p {remote}'], check=True)
         subprocess.run([*adb, 'push', *(str(f) for f in Path(folder).iterdir()), remote], check=True, stdout=subprocess.DEVNULL)
