@@ -19,6 +19,7 @@ Changed since the release before it (twinleaf-m7-debug, app code 76d7065b), in 9
 - **JNI:** `app/src/main/cpp/MelonDSAndroidJNI.cpp` (seven switches that two threads share are atomic, and `getPlayed` counts the pictures of normal play).
 - **C/C++:** `app/src/main/cpp/renderer/GPU3D_OpenGL.cpp` (`GetLine` turns one pixel at a time, with the same result). The core did not change.
 - **Kotlin:** new `ui/emulator/render/PlayCost.kt` (the numbers for the menu). Changed: `MelonEmulator.kt`, `ui/emulator/EmulatorActivity.kt` (reads them once a second and shows them).
+- **Test app for a real device, after the release:** `app/build.gradle.kts` (`-PtestApp`, `-PplainEmulator`), new `app/src/testApp/` and `tools/device/speed_test.py`.
 - **Tests and tools:** new `app/src/test/java/me/magnum/melonds/PlayCostTest.kt`, and the part `speed` in `tools/menu/menu_test.py`. Two older checks looked at the wrong thing and are corrected: one in `tools/menu/one_panel_test.py`, one in `tools/textures/texture_test.cpp`.
 
 ## 3. Build status
@@ -62,7 +63,7 @@ All 86 JVM tests, all 21 instrumentation tests and every older test in the simul
 
 ## 5. Exact next step
 
-1. **Test on the owner's Thor.** It is connected with USB debugging, and they agreed to all of this: a separate test app beside their own, this project's scenes and copies of their two games in it (deleted after each session), only when they say that the Thor is free, speed and heat first, and published builds installed in their own app over the cable.
+1. **Test on the owner's Thor,** but only after they say that it is free. Being plugged in is not enough. Speed and heat come first, with the test app and `tools/device/speed_test.py`. [DEVICE-TESTS.md](docs/DEVICE-TESTS.md) has the owner's five answers, the rules and the commands. The script works in the simulator and has not run on the Thor yet. After that, the published update can go into their own app over the cable, while it is not running.
 2. **Ask what comes next.** Nothing after that has a go-ahead. By the [table](docs/MILESTONE-6.md#what-the-video-shows) of what their video shows, Milestone 8 is next: a tab that shows and exports the textures of a game, and a tool that redraws letters. After a yes, look at the code, ask the five questions, write down the plan with the answers as `docs/MILESTONE-7.md` does it, and begin with a test scene of this project's own.
 3. If the owner reports from the Thor on the [list of checks](docs/TESTS.md#thor-verification-15), act on that first. For the library, start with `ui/romlist/LibraryPanels.kt` (panels, pad, which game is chosen) and `LibraryMenu.kt` (content of the tabs). For the menu in a game, start with `ui/menu/TabbedMenu.kt` and `EmulatorMenu.kt`. For the screens on one panel, start with `impl/layout/OnePanel.kt` and `EmulatorActivity.arrange`. For a panel that stays black, a picture that stands still or a crash while the panels change, start with `EmulatorSurfaceView.kt` and `FrameRenderCoordinator.kt`. For the sides, start with `SideLines.cpp`. For things that the game leaves out, start with `wide3d.txt` and `Widescreen.kt`. For wrong shadows, start with `SunView.cpp` (where the sun stands, what throws a shadow) and `SceneLight.cpp` (what the picture gets). For going on after a game was left, start with `EmulatorViewModel.kt` and `FileSystemSaveStatesRepository.kt`.
 

@@ -1,0 +1,16 @@
+<!-- In the place of the one in debug, only with -PtestApp. The provider lets a script start a game from the app's own folder. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
+    <application android:label="Twinleaf Test" tools:replace="android:label">
+        <activity android:name=".ui.emulator.PanelTestActivity" android:exported="true"
+            android:label="Twinleaf Test · Panels" android:theme="@style/EmulatorTheme">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+        <provider android:name="androidx.core.content.FileProvider" android:authorities="${applicationId}.games"
+            android:exported="false" android:grantUriPermissions="true">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/test_games" />
+        </provider>
+    </application>
+</manifest>

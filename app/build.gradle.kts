@@ -10,6 +10,11 @@ plugins {
     alias(libs.plugins.ksp)
 }
 
+// Another app for tests on a real device, beside the one that is played with. It has its own settings and saves: -PtestApp
+val testApp = providers.gradleProperty("testApp").isPresent
+// The emulator without any optimization, as Android's tools build it for a debug app. Only to compare: -PplainEmulator
+val plainEmulator = providers.gradleProperty("plainEmulator").isPresent
+
 android {
     signingConfigs {
         create("release") {
@@ -52,12 +57,14 @@ android {
             signingConfig = signingConfigs.getByName("release")
         }
         getByName("debug") {
-            applicationIdSuffix = ".dev"
+            applicationIdSuffix = if (testApp) ".test" else ".dev"
             // Android's tools build the emulator of a debug app without any optimization, which makes it a lot slower.
             // This is what they use for a finished app.
-            externalNativeBuild {
-                cmake {
-                    arguments("-DCMAKE_BUILD_TYPE=RelWithDebInfo")
+            if (!plainEmulator) {
+                externalNativeBuild {
+                    cmake {
+                        arguments("-DCMAKE_BUILD_TYPE=RelWithDebInfo")
+                    }
                 }
             }
         }
@@ -95,6 +102,12 @@ android {
     sourceSets {
         // Adds exported schema location as test app assets.
         getByName("androidTest").assets.directories += "$projectDir/schemas"
+        if (testApp) {
+            getByName("debug") {
+                manifest.srcFile("src/testApp/AndroidManifest.xml")
+                res.directories += "$projectDir/src/testApp/res"
+            }
+        }
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_21
