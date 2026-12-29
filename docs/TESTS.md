@@ -1012,7 +1012,7 @@ Where the Thor's Android takes such a limit from is not known. The simulator nev
 | **Games → Stop** | Works | Works, because saving the place draws one more picture |
 | **Games → Stop** with **Continue where you left off** switched off | Works | **The app hangs and then crashes.** The thread wakes up in an emulator that is gone (`pthread_mutex_lock called on a destroyed mutex`) |
 
-By the code, the last row also holds in hardcore mode and in DSi mode, because no place is saved there either. A limit that is too far away should count as none. That is not done yet.
+By the code, the last row also holds in hardcore mode and in DSi mode, because no place is saved there either. [Update 2](#milestone-6-part-4-update-2--the-wait-behind-the-crash) fixes all of that.
 
 ### Automated checks
 
@@ -1030,7 +1030,7 @@ These checks are new:
 | --- | ---: | --- | --- |
 | `one_panel_test.py`, switch | 30 | From both panels to one and back in four arrangements, by finger and with the pad, five times in a row. Both pictures have to be as before, both panels have to get new ones, a finger has to reach the game, and Android's log has to be clean | Fails 9 |
 | `one_panel_test.py`, stuck | 5 | The same while a debugger holds the thread that draws. **System → Last problem** has to say later where the thread was | Fails in both directions |
-| `one_panel_test.py`, endless | 2 | The crash from the Thor, as described above. Added after the release, because it needed the text from there | Android ends the app |
+| `one_panel_test.py`, endless | 2 | The crash from the Thor, as described above. Added after the release, because it needed the text from there. Update 2 adds four more | Android ends the app |
 | `one_panel_test.py`, wide | 2 more | The note about Wide 3D follows the choice of the large screen | Fails one of the two |
 | `menu_test.py`, crash | 7 | Ends the app by an exception, by a crash in native code and by a signal, and reads **System → Last crash** after each | Has no such row |
 | `EmulatorSurfaceViewTest` | 5 | A window that goes away, one that is gone already, one that Android refuses at first, and an error while drawing, with the note about it | Not run |
@@ -1051,7 +1051,7 @@ These checks are new:
 
 ### Not tested
 
-- **Stop** in hardcore mode and in DSi mode while the thread that draws waits, see [the cause](#the-cause).
+- **Stop** in hardcore mode and in DSi mode while the thread that draws waits, see [the cause](#the-cause). [Update 2](#milestone-6-part-4-update-2--the-wait-behind-the-crash) takes the reason away.
 - Whether the drivers of the Thor's graphics chip mind a window that is gone. The simulator's do not.
 
 ### Thor verification
@@ -1062,3 +1062,65 @@ These checks are new:
 2. Switch **Display → Panels** to **One** and back to **Both**. Does the game go on, on both panels? If not, please send **Last problem** or **Last crash** too.
 3. Do that a few times, with **One large**, **Stacked** and **Side by side**.
 4. Put the device to sleep and wake it up, once with one panel and once with both.
+
+## Milestone 6, part 4, update 2 · the wait behind the crash
+
+App code [5d0aad85](https://github.com/aquabender/dsEmuRemastered/commit/5d0aad85). APK SHA-256 `f4c6b73d6f2cfe1865130bb812b5e9f92c1533663305938acd05382ced74e6f7`, same signer as before. The owner approved this build for a release on 2026-12-29. Everything in this section comes from the simulator. There is no report from a Thor yet.
+
+The text from the owner's Thor showed [the cause of the crash](#the-cause) in part 4: the thread that draws was waiting without an end for the next picture of the paused game. Since update 1 a switch between the panels waits for that thread for two seconds at most, so the app no longer hangs. But the wait itself was still possible. The owner was told what it can still do and answered "Fix it".
+
+| What changed | Where |
+| --- | --- |
+| The thread that draws waits for two pictures of a DS at most, about 0.03 seconds, whatever Android says. The limits that Android names normally stay as they are | `limitWait` in `FrameRenderCoordinator.kt` |
+| The emulator is only freed or replaced when no picture of it is being drawn. Before, **Stop** could free it while that thread was still waiting inside it | `presentMutex` in `MelonDSAndroidJNI.cpp` |
+| **Stop** gets its turn after one picture, even if the next one has been asked for already | `presentGate` in the same file |
+
+### One limit that never comes
+
+The part `endless` of `tools/menu/one_panel_test.py` sets one such limit with a debugger while the menu pauses the game. It has six checks now:
+
+| Check | Update 1 | Update 2 |
+| --- | --- | --- |
+| The paused game behind the menu is still drawn | No, not one picture in a second | Yes |
+| Another choice in the menu shows at once | No, only when the game goes on | Yes |
+| A finger brings the second panel back, and the app answers | Yes | Yes |
+| The second panel goes away without a pause, and **Last problem** stays empty | No, it takes 2.3 seconds, and there is a note | Yes |
+| The game goes on, on both panels | Yes | Yes |
+| **Games → Stop** with **Continue where you left off** switched off leads to the library | No, the app hangs and then crashes | Yes |
+
+### Every limit never comes
+
+Nobody knows how often the Android of a Thor names such a limit. So a private build, which is not in the repository, passed one on with every single picture (`Long.MAX_VALUE` to `renderFrame` in `ChoreographerVSyncFrameRenderer.onVsync`). One second was counted each time:
+
+| What | Normal limits | Every limit never comes |
+| --- | --- | --- |
+| Pictures per second while the menu pauses the game | 49 to 55 | 27 to 36 |
+| Another choice in the menu | Shows at once | Shows at once |
+| From both panels to one | 0.3 seconds | 0.3 seconds |
+| Pictures per second while the game runs | 46 to 58 | 41 to 60 |
+| **Stop** with **Continue where you left off** switched off, six times | 0.15 to 0.28 seconds | 0.15 to 0.31 seconds |
+
+- **The second lock is a precaution.** Another private build left it out, and **Stop** took 0.13 to 0.28 seconds in six tries there. Without it, how soon **Stop** gets its turn is up to chance.
+- **The fix costs no speed.** Update 1 and update 2 were compared twice, in turns, with eight seconds each time. With one panel both showed 58 pictures a second. With both panels update 1 had 44 to 57 on average and update 2 had 49 to 54, depending on what else the PC was doing.
+
+### Automated checks
+
+- The app builds for arm64-v8a, armeabi-v7a and x86_64. All 79 JVM tests and all 21 instrumentation tests passed. Two of the JVM tests are new and check the limit (`LimitWaitTest`). Only four files differ from the APK of update 1: `classes18.dex` and this project's own native library, once for each processor type. The permissions are the same.
+- Every older check passed on this build: 131 of `tools/menu/one_panel_test.py`, 19 of `tools/widescreen/scene_test.py`, 53 of `tools/menu/menu_test.py`, 92 of `tools/menu/library_test.py` and 70 of `tools/states/resume_test.py`, the last ones with the saves in the app's own folder and next to the games.
+- 15 views of the test scenes were compared with update 1 pixel by pixel, once with one panel and once with two. With one panel all 15 are identical. With two, 14 are, and the last one, the panel test, only differs in its white dot, which always moves. The series with one panel was taken twice, because the simulator refused to write a file in the first one while the PC was very busy.
+- Phantom Hourglass and Animal Crossing ran from the owner's own copies, with one saved place each. Both went from one large screen back to both panels with Wide 3D. In both, **Stop** led to the library with **Continue where you left off** switched on and off, and the game went on or started over as it should. This check of Animal Crossing was started twice, because Android once did not tell the script which window was in front.
+
+### Not tested
+
+- Anything of this on a real device. The simulator never names such a limit by itself.
+- **Stop** in hardcore mode and in DSi mode in that moment. By the code it takes the same way as with **Continue where you left off** switched off, and that is tested.
+
+### Thor verification
+
+Open. The release notes have this list with the same numbers:
+
+1. Play a game for a few minutes. Is the picture as smooth as before, on both panels?
+2. Open the menu with **L3** and change something in **Graphics** by touch, for example a filter. Does every change show behind the menu at once?
+3. Switch **Display → Panels** to **One** and back to **Both** a few times by touch. Is it quick, and does the game go on?
+4. Save in the game first, because the next step does not keep the place. Then switch **System → Continue where you left off** off, and stop the game from the menu. Does the library come back? Then switch it on again.
+5. Look at the end of **L3 → System**. Is there a new **Last problem** or **Last crash**? Then please send the text. The old crash can stay there for a week.

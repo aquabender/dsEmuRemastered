@@ -1,43 +1,36 @@
-# Twinleaf DS · Milestone 6, part 4, update 1
+# Twinleaf DS · Milestone 6, part 4, update 2
 
 ## 1. What changed and why
 
-On 2026-12-28 the owner tried the published part 4 on their Thor: "trying to swap back to both panels after selecting one crashes the game, when touching the small screen on one large, it focuses the big screen and moves my character, i dont know if this is intended. if it is keep it as it is but fix the crash please".
+On 2026-12-29 the owner confirmed on their Thor that update 1 fixes the crash from one panel back to both: "this was the last crash, its good now though". The text from **System → Last crash** that they sent with it showed [the cause](docs/TESTS.md#the-cause). The thread that draws was waiting for the next picture of a game that the menu had paused, with a time limit from Android that practically never came. Since update 1 the main thread waits for that thread for two seconds at most, so the app no longer hangs. But the wait itself was still possible. Asked whether that should be fixed too, the owner answered "Fix it".
 
-- **The crash is gone.** The owner wrote on 2026-12-29: "this was the last crash, its good now though". They also sent what **System → Last crash** says about the end of part 4, and that shows [the cause](docs/TESTS.md#the-cause): the app hung. The thread that draws was waiting for the next picture of a game that the menu had paused, with a time limit from Android that practically never came. To add the second panel, the main thread waited for a lock that this thread held.
-- Two faults at this place are fixed:
-  - The thread that draws kept the window of the second panel after Android had taken it away. Now it leaves the window first.
-  - Whoever switched the panels waited for that thread without a limit, and Android ends an app that does not answer. This is what ended the app on the Thor. Now the switch goes on after two seconds at the latest.
-- **An error while drawing on a panel no longer ends the app.** It tries that panel again.
-- **System → Last crash** and **Last problem** are new. The first one shows when, why and where the app ended, also for a crash of the build before. The second one shows the last error with a panel that the app got over. The text can be shared, and the app sends nothing by itself.
-- The pad stays on its row when a choice adds or removes rows above it, and the note about Wide 3D in the Display tab is right after a change of the panels.
-- **The touch is intended and stays as it is.** The top screen of a DS cannot feel a touch, so a finger on its small picture reaches the touch screen below it.
+- **The wait has an end.** The thread that draws waits for two pictures of a DS at most, about 0.03 seconds, whatever Android says. The limits that Android names normally stay as they are.
+- **The emulator is only freed when nobody draws its picture.** Before, **Stop** could free it while that thread was still waiting inside it, and then the app crashed. A lock rules that out, and a second one gives Stop its turn after one picture.
+- **The test `endless` covers all of it.** It has six checks now, and update 1 fails four of them.
 
-[Milestone 6](docs/MILESTONE-6.md#back-to-both-panels) says how it works. The owner approved the build, and it was published on 2026-12-29 as [twinleaf-m6-part-4-update-1-debug](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m6-part-4-update-1-debug), the newest release.
+[Milestone 6](docs/MILESTONE-6.md#back-to-both-panels) says how it works, and the [test report](docs/TESTS.md#milestone-6-part-4-update-2--the-wait-behind-the-crash) has the results. The owner approved this build for a release on 2026-12-29: "publish it once the tests pass". They have passed. **There is no report from the Thor on it yet.**
 
 ## 2. Files
 
-The app code is at f560f808 on `thor-dual-screen`. Later commits only change tests and documents. Changed since the published part 4, which is built from 870f45bd. Paths are below `app/src/main/java/me/magnum/melonds/` unless they say otherwise:
+The app code is at 5d0aad85 on `thor-dual-screen`. Later commits only change documents. Changed since the published update 1, which is built from f560f808:
 
-- **Kotlin, the windows of the panels:** `ui/emulator/EmulatorSurfaceView.kt` (rewritten), `ui/emulator/render/GlContext.kt`, `FrameRenderCoordinator.kt`, `ExternalPresentation.kt`, `ui/emulator/EmulatorActivity.kt` (`updateDisplays`), `ThorIdentification.kt`.
-- **Kotlin, the last crash and the last problem:** `impl/system/CrashReport.kt` (new), `MelonDSApplication.kt`, `ui/menu/GameMenu.kt` (`system`).
-- **Kotlin, the menu:** `ui/menu/MenuCursor.kt` (`fit`), `PageBuilder.kt` (`choice`, `words`), `TabbedMenu.kt`, `GameMenu.kt` (`widescreen`).
-- **C/C++, JNI, Gradle, CMake, resources and assets:** no change.
-- **Tests and tools:** `app/src/androidTest/java/me/magnum/melonds/EmulatorSurfaceViewTest.kt` (new), `app/src/test/java/me/magnum/melonds/CrashReportTest.kt` (new), `MenuTest.kt`, `tools/menu/one_panel_test.py` (parts `switch`, `stuck` and `endless`, the last one added after the release), `tools/menu/menu_test.py` (part `crash`, and `in_front`, which `library_test.py` and `tools/states/resume_test.py` use too). These three also have small corrections, see the test report.
+- **Kotlin:** `app/src/main/java/me/magnum/melonds/ui/emulator/render/FrameRenderCoordinator.kt` (`limitWait`).
+- **C/C++ and JNI:** `app/src/main/cpp/MelonDSAndroidJNI.cpp` (`presentMutex` and `presentGate`, in `setupEmulator`, `presentFrame` and `stopEmulation`).
+- **Gradle, CMake, resources, assets and the core:** no change.
+- **Tests and tools:** `app/src/test/java/me/magnum/melonds/LimitWaitTest.kt` (new), `tools/menu/one_panel_test.py` (part `endless`).
 
 ## 3. Build status
 
-Passing for arm64-v8a, armeabi-v7a and x86_64. APK SHA-256 `1820351089f4eef300f142d05f3646af7f5843738c4e8526fe87a89b8e923430`, same signer as before, versionCode 40, built from f560f808. The local package is `../Milestone-6-part-4-update-1/`. The files of the release were read back from the public links, and their hashes match.
+Passing for arm64-v8a, armeabi-v7a and x86_64. APK SHA-256 `f4c6b73d6f2cfe1865130bb812b5e9f92c1533663305938acd05382ced74e6f7`, same signer as before, versionCode 40, built from 5d0aad85. The local package is `../Milestone-6-part-4-update-2/`.
 
-Everything passes on this build: 77 JVM tests, 21 instrumentation tests, 133 checks of `one_panel_test.py`, 92 of `library_test.py`, 53 of `menu_test.py`, 19 of `scene_test.py` and 70 of `resume_test.py`, the last ones both with the states in the app's own folder and beside the games. 15 views of the test scenes are identical to part 4 with one and with two panels, pixel by pixel, except for a dot that moves.
+Everything passes on this build: 79 JVM tests, 21 instrumentation tests, 137 checks of `one_panel_test.py`, 92 of `library_test.py`, 53 of `menu_test.py`, 19 of `scene_test.py` and 70 of `resume_test.py`, the last ones both with the states in the app's own folder and beside the games. 15 views of the test scenes are identical to update 1 with one and with two panels, pixel by pixel, except for a dot that moves.
 
-The native libraries and the assets are byte-identical to part 4. The [test report](docs/TESTS.md#milestone-6-part-4-update-1--from-one-panel-back-to-both) has the details.
+Only `classes18.dex` and this project's own native library differ from the APK of update 1.
 
 ## 4. Known bugs and open points
 
-- **The wait behind the crash is still possible, and in one case it still ends the app.** Android can name a time limit for the next picture that never comes, and the app passes it on as it is: `ChoreographerVSyncFrameRenderer.onVsync`, `FrameRenderCoordinator.renderFrame`, `presentFrame` in `MelonDSAndroidJNI.cpp`, `FrameQueue::getPresentFrame`. While the menu pauses the game, the thread that draws then stands still until the game goes on. The picture behind the menu does not move, and going from both panels to one takes two seconds. If no place is saved, **Stop** frees the emulator while the thread waits in it. Then `onDestroy` hangs, and the app crashes with `pthread_mutex_lock called on a destroyed mutex`. That is so with **Continue where you left off** switched off, and by the code also in hardcore mode and in DSi mode. The owner has been asked about a fix on 2026-12-29.
+- **Update 2 has not been on a Thor yet.** The simulator never names such a time limit by itself, so a debugger has to do it there. Which part of the Thor's Android does it is not known. **Stop** in hardcore mode and in DSi mode was not tried in that moment. It takes the same way as with **Continue where you left off** switched off, and that is tested.
 - The owner did not go through the checks of part 4 and of its update one by one, and there is no report about the patches of Milestone 4. Which of two weak points led to the message "could not continue" on the Thor cannot be told. A place that an older build has cut off stays damaged, so the message can come up one more time.
-- **One weak point in the core:** the drawing thread waits for the next picture inside the emulator instance (`presentFrame` in `MelonDSAndroidJNI.cpp`), and `stopEmulation` frees that instance without waiting for the thread. It comes with upstream. If the wait has no end, that is the crash above. With normal waits it was never seen to fail: in 100 stops here, 40 of them with a longer wait than normal, nothing happened, because freeing the console takes longer than the wait. A lock around both would rule it out.
 - **One panel:** a small 3D screen in the corner has no wide sides, and the menu says so. Side by side with a turn of 90° or 270° is small on a wide panel. A device that never had a second display keeps the layout editor of melonDS and only gets the menu beside the game. The menu beside the game does not look for a cutout of the display on the side of the picture.
 - With two panels, Reset and Stop are below up to three rows of cards in the Games tab after many games. Beside the game on one panel they are right below the running game. The same order could be used for two panels.
 - `res/drawable-xhdpi/logo_splash.png` from upstream is not used any more.
@@ -63,7 +56,7 @@ The native libraries and the assets are byte-identical to part 4. The [test repo
 
 ## 5. Exact next step
 
-1. **Ask the owner whether the wait itself should be fixed too,** if they have not answered yet. After a yes: in `ChoreographerVSyncFrameRenderer.onVsync`, a limit that is more than about 0.1 seconds away should count as none. Then the thread shows the last picture again at once, as it does on a panel with 120 Hz. The part `endless` of `one_panel_test.py` makes such a limit with a debugger. Add the rows of the [table in the test report](docs/TESTS.md#the-cause) to it: the picture behind the menu keeps moving, **Last problem** stays empty, and **Stop** works with **Continue where you left off** switched off. The lock from part 4 would rule out the rest. Ask before every release. A yes counts for one build only.
+1. **The owner tries update 2 on their Thor.** They have [five checks](docs/TESTS.md#thor-verification-12), which are also in the release notes. Ask for the result, above all for the text behind a new **Last problem** or **Last crash**. If the picture behind the menu still stands still, start with `limitWait` in `FrameRenderCoordinator.kt`. Do not start something new before that, unless they ask for it themself. Ask before every release. A yes counts for one build only.
 2. If the owner reports from the Thor, act on that first. For the library, start with `ui/romlist/LibraryPanels.kt` (panels, pad, which game is chosen) and `LibraryMenu.kt` (content of the tabs). For the menu in a game, start with `ui/menu/TabbedMenu.kt` and `EmulatorMenu.kt`. For the screens on one panel, start with `impl/layout/OnePanel.kt` and `EmulatorActivity.arrange`. For a panel that stays black or a crash while the panels change, start with `EmulatorSurfaceView.kt` and `FrameRenderCoordinator.kt`. For the sides, start with `SideLines.cpp`. For things that the game leaves out, start with `wide3d.txt` and `Widescreen.kt`. For going on after a game was left, start with `EmulatorViewModel.kt` and `FileSystemSaveStatesRepository.kt`.
 3. Milestone 6 is complete with this step. Nothing after it has a go-ahead. The [table](docs/MILESTONE-6.md#what-the-video-shows) says what the owner's video shows and what comes next, Milestone 7: sharper textures and light.
 
@@ -91,7 +84,7 @@ python -B tools/states/resume_test.py emulator-5584
 python -B tools/states/resume_test.py emulator-5584 --beside
 ```
 
-The Python lines need the simulator. The last six also need the installed app and `adb shell "wm size 1920x1080; wm density 260"`, and they refuse to run on a real device. Run them one after the other, because they share the one display. `library_test.py` takes about 15 minutes. It also runs in parts, for example `cards pad`. The part `stuck` of `one_panel_test.py` uses the debugger from `JAVA_HOME`.
+The Python lines need the simulator. The last six also need the installed app and `adb shell "wm size 1920x1080; wm density 260"`, and they refuse to run on a real device. Run them one after the other, because they share the one display. `library_test.py` takes about 15 minutes. It also runs in parts, for example `cards pad`. The parts `stuck` and `endless` of `one_panel_test.py` use the debugger from `JAVA_HOME`.
 
 ## Notes
 
