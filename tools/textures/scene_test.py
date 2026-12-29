@@ -291,10 +291,9 @@ def packs():
     shell(f'am force-stop {APP}; run-as {APP} rm -rf files/packs/{digest}')
 
 
-def main():
+def main(parts):
     if shell('getprop ro.kernel.qemu') != '1' and shell('getprop ro.boot.qemu') != '1':
         sys.exit('This is not a simulator.')
-    parts = {'styles': styles, 'motion': motion, 'menu': menu, 'packs': packs}
     for name in sys.argv[2:] or parts:
         parts[name]()
     shell(f'am force-stop {APP}')
@@ -305,4 +304,4 @@ def main():
 if __name__ == '__main__':
     if len(sys.argv) < 2 or sys.argv[1].startswith('-'):
         sys.exit(__doc__)
-    main()
+    main({'styles': styles, 'motion': motion, 'menu': menu, 'packs': packs})

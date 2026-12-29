@@ -40,6 +40,8 @@ The version 2 schema adds three optional fields. Existing profiles keep their gl
 
 `textures` followed with [sharper textures](../MILESTONE-7.md#sharper-textures) in Milestone 7: 0 is Original, 1 is Smooth and 2 is Sharp. It needs OpenGL ES 3.1. With 1 or 2, a 3D resolution of 0 becomes 4× OpenGL when global video uses the software renderer, as with an HD pack. A build from before Milestone 7 refuses a profile with this field.
 
+`shadows` followed with [soft shadows](../MILESTONE-7.md#soft-shadows): 0 is Off, 1 is Soft and 2 is Strong. The same rules count for it as for `textures`.
+
 The optional [Prism Ridge profile](prism.json) requests 2× internal 3D, Sharp on the top LCD and Nearest on the touchscreen. It matches only the supplied build of Prism.nds. On devices without ES 3.1 the scale request remains in the profile but stays inactive. The existing [Panel Test profile](panel-test.json) still belongs to Twinleaf.nds.
 
 Original is a temporary comparison switch in the Graphics tab. It requests native 1× software rendering with nearest sampling on both LCDs. Enhanced restores your saved choices. Neither action changes profile JSON, controls, display assignment or touch mapping. Original also disables the Horizon camera for the current comparison.

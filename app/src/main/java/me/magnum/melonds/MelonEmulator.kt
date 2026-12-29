@@ -66,6 +66,9 @@ object MelonEmulator {
     /** Draws textures without their coarse pixels, by a value of [me.magnum.melonds.profiles.Field.textures]. Needs the OpenGL renderer. */
     external fun setTextures(style: Int)
 
+    /** Darkens the places where surfaces of the 3D world meet, by a value of [me.magnum.melonds.profiles.Field.shadows]. Needs the OpenGL renderer. */
+    external fun setShadows(strength: Int)
+
     /** How many textures the last frame had to show as they were, because the better ones are still being drawn. */
     external fun getMissingTextures(): Int
 

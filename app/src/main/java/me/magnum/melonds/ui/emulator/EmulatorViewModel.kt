@@ -979,12 +979,15 @@ class EmulatorViewModel @Inject constructor(
         wideWorld = world
         val otherTextures = old.textures != choice.textures
         if (otherTextures) MelonEmulator.setTextures(choice.textures)
+        val otherShadows = old.shadows != choice.shadows
+        if (otherShadows) MelonEmulator.setShadows(choice.shadows)
         graphics.value = choice
         // Final filters use the presentation shader only. Native settings are applied
         // by the emulator thread on the next frame when the 3D choice changes.
         val otherRenderer = old.scale != choice.scale || old.original != choice.original ||
-            old.packReady != choice.packReady || old.wideWorld != choice.wideWorld || (old.textures > 0) != (choice.textures > 0)
-        if (otherRenderer || otherView || otherTextures) sessionCoroutineScope.launch {
+            old.packReady != choice.packReady || old.wideWorld != choice.wideWorld || (old.textures > 0) != (choice.textures > 0) ||
+            (old.shadows > 0) != (choice.shadows > 0)
+        if (otherRenderer || otherView || otherTextures || otherShadows) sessionCoroutineScope.launch {
             if (otherRenderer) emulatorManager.updateRomEmulatorConfiguration(rom, graphics.value)
             // The game needs a few frames until it uses the numbers of another view.
             drawWhilePaused(6)

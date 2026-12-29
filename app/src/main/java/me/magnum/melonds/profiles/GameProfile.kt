@@ -55,7 +55,8 @@ enum class Field(val title: String, val default: Int, val range: IntRange, varar
     // Both only count on one panel. The turn is clockwise.
     large("Large screen", 0, 0..1, "Top screen", "Touch screen"),
     turn("Turn", 0, 0..3, "0°", "90°", "180°", "270°"),
-    textures("Textures", 0, 0..2, "Original", "Smooth", "Sharp");
+    textures("Textures", 0, 0..2, "Original", "Smooth", "Sharp"),
+    shadows("Soft shadows", 0, 0..2, "Off", "Soft", "Strong");
 
     fun describe(value: Int) = labels.getOrNull(value) ?: value.toString()
 }

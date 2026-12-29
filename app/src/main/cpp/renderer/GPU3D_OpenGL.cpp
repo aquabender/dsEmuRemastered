@@ -17,8 +17,8 @@
 */
 
 // Twinleaf DS builds this copy of the pinned core's src/GPU3D_OpenGL.cpp in its place.
-// It adds pack textures, a wider picture for WideView.h and support for OpenGL ES 3.1. Without a pack
-// or a wide view it draws as the core does.
+// It adds better textures, soft shadows, a wider picture for WideView.h and support for OpenGL ES 3.1. Without any of
+// them it draws as the core does.
 
 #include "GPU3D_OpenGL.h"
 
@@ -31,6 +31,7 @@
 #include "GPU.h"
 #include "GPU3D_OpenGL_shaders.h"
 #include "GlCompat.h"
+#include "SceneLight.h"
 #include "TextureReplacer.h"
 #include "WideView.h"
 
@@ -55,7 +56,13 @@ struct PackState
     // What each vertex adds to those of the core: the part of the texture that its polygon may show.
     GLuint LimitBuffer = 0;
     Twinleaf::TextureLimits Limits[10240];
+
+    Twinleaf::SceneLight Light;
+    bool DrawLight = false;
 };
+
+// Added to the render key of opaque polygons without a place in the space of the others.
+constexpr u32 FlatKey = 0x40000;
 
 // Never destroyed, so an exiting process makes no OpenGL calls.
 auto& PackStates = *new std::unordered_map<const GLRenderer*, std::unique_ptr<PackState>>;
@@ -872,26 +879,48 @@ void GLRenderer::RenderSceneChunk(const GPU3D& gpu3d, int y, int h)
 
     glBindVertexArray(VertexArrayID);
 
-    for (int i = 0; i < NumFinalPolys; )
+    const auto drawOpaque = [&](bool flat)
     {
-        RendererPolygon* rp = &PolygonList[i];
+        for (int i = 0; i < NumFinalPolys; )
+        {
+            RendererPolygon* rp = &PolygonList[i];
 
-        if (rp->PolyData->IsShadowMask) { i++; continue; }
-        if (rp->PolyData->Translucent) { i++; continue; }
+            if (rp->PolyData->IsShadowMask) { i++; continue; }
+            if (rp->PolyData->Translucent) { i++; continue; }
+            if (((rp->RenderKey & FlatKey) != 0) != flat) { i++; continue; }
 
-        if (rp->PolyData->Attr & (1<<14))
-            glDepthFunc(GL_LEQUAL);
-        else
-            glDepthFunc(GL_LESS);
+            if (rp->PolyData->Attr & (1<<14))
+                glDepthFunc(GL_LEQUAL);
+            else
+                glDepthFunc(GL_LESS);
 
-        u32 polyattr = rp->PolyData->Attr;
-        u32 polyid = (polyattr >> 24) & 0x3F;
+            u32 polyattr = rp->PolyData->Attr;
+            u32 polyid = (polyattr >> 24) & 0x3F;
 
-        glStencilFunc(GL_ALWAYS, polyid, 0xFF);
-        glStencilOp(GL_KEEP, GL_KEEP, GL_REPLACE);
-        glStencilMask(0xFF);
+            glStencilFunc(GL_ALWAYS, polyid, 0xFF);
+            glStencilOp(GL_KEEP, GL_KEEP, GL_REPLACE);
+            glStencilMask(0xFF);
 
-        i += RenderPolygonBatch(i);
+            i += RenderPolygonBatch(i);
+        }
+    };
+    drawOpaque(false);
+
+    // What has no place in the space of the others neither gets a shadow nor throws one.
+    if (Packs->DrawLight)
+    {
+        Packs->Light.Draw(MainFramebuffer, DepthBufferTex, ScreenW, ScreenH);
+
+        glActiveTexture(GL_TEXTURE0);
+        glBindTexture(GL_TEXTURE_2D, TexMemID);
+        glActiveTexture(GL_TEXTURE1);
+        glBindTexture(GL_TEXTURE_2D, TexPalMemID);
+        glBindVertexArray(VertexArrayID);
+        CurShaderID = -1;
+        UseRenderShader(flags);
+        Gl::ColorMaski(0, GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+        Gl::ColorMaski(1, GL_TRUE, GL_TRUE, fogenable, GL_FALSE);
+        drawOpaque(true);
     }
 
     // if edge marking is enabled, mark all opaque edges
@@ -1403,6 +1432,8 @@ void GLRenderer::RenderFrame(GPU& gpu)
         u32 flags = 0;
         if (gpu.GPU3D.RenderPolygonRAM[0]->WBuffer) flags |= RenderFlag_WBuffer;
 
+        Packs->DrawLight = Packs->Light.BeginFrame(&gpu.GPU3D.RenderPolygonRAM[0], int(gpu.GPU3D.RenderNumPolygons));
+
         int npolys = 0;
         int firsttrans = -1;
         for (u32 i = 0; i < gpu.GPU3D.RenderNumPolygons; i++)
@@ -1410,6 +1441,8 @@ void GLRenderer::RenderFrame(GPU& gpu)
             if (gpu.GPU3D.RenderPolygonRAM[i]->Degenerate) continue;
 
             SetupPolygon(&PolygonList[npolys], gpu.GPU3D.RenderPolygonRAM[i]);
+            if (Packs->DrawLight && !gpu.GPU3D.RenderPolygonRAM[i]->Translucent && Twinleaf::ViewDepth::IsFlat(*gpu.GPU3D.RenderPolygonRAM[i]))
+                PolygonList[npolys].RenderKey |= FlatKey;
             Packs->Bindings[npolys] = Packs->Active && (gpu.GPU3D.RenderDispCnt & (1<<0))
                 ? Packs->Textures.Resolve(*gpu.GPU3D.RenderPolygonRAM[i], npolys)
                 : 0;
