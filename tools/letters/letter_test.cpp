@@ -593,6 +593,25 @@ void FindOnScreens(const std::vector<GameFont>& expected)
         CHECK(found.size() == 10, "%zu letters with two fonts", found.size());
         for (const auto& letter : found) CHECK(letter.Font == 1, "the font with the higher rank won");
     }
+    {
+        // On plain paper, a letter with a shadow also fits one without. Still the font with the lower rank wins.
+        std::vector<LetterFont> fonts = GameLetters({expected[2], expected[0]}).GetFonts();
+        for (LetterFont& font : fonts) font.Rank = 1;
+        fonts.push_back(GameLetters({expected[0]}).GetFonts()[0]);
+        GlyphFinder ranked(fonts), own({fonts[0], fonts[1]});
+        for (const int written : {0, 2})
+        {
+            Screen page(light);
+            page.Write(expected[written], 0, 10, 4, 20, {0, 0x202020});
+            ranked.Search(page.Planes.data(), found);
+            CHECK(found.size() == 10, "%zu letters with a pack", found.size());
+            for (const auto& letter : found) CHECK(letter.Font == 2, "font %d took a letter of the pack", letter.Font);
+            // Without a pack, the largest one wins, so that nothing of a shadow stays.
+            own.Search(page.Planes.data(), found);
+            CHECK(found.size() == 10, "%zu letters without a pack", found.size());
+            for (const auto& letter : found) CHECK(letter.Font == 0, "a letter lost its shadow");
+        }
+    }
 }
 
 /// How long the parts take with a font as large as those of Japanese games.

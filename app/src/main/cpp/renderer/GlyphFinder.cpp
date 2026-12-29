@@ -345,14 +345,14 @@ void GlyphFinder::Settle()
     bool last = false;
     for (int round = 1; !last; round++)
     {
-        // The match with the closest letters wins its slot.
+        // The font with the lowest rank wins the slot, then the largest match, then the one with the closest letters.
         std::vector<const Match*> best(FillSlots(), nullptr);
         FindSupport();
-        const auto better = [this](const Match& a, const Match& b) {
-            return std::make_pair(Ranks[Shapes[a.Shape].Font], a.Support) < std::make_pair(Ranks[Shapes[b.Shape].Font], b.Support);
+        const auto order = [this](const Match& match) {
+            return std::make_tuple(Ranks[Shapes[match.Shape].Font], -Shapes[match.Shape].Size(), match.Support);
         };
         for (const Match& match : Matches)
-            if (match.Slot >= 0 && match.Support >= 0 && (!best[match.Slot] || better(match, *best[match.Slot])))
+            if (match.Slot >= 0 && match.Support >= 0 && (!best[match.Slot] || order(match) < order(*best[match.Slot])))
                 best[match.Slot] = &match;
 
         std::vector<Match> kept;
@@ -363,30 +363,33 @@ void GlyphFinder::Settle()
     }
 }
 
-/// Gives every pixel to the largest match. Matches on exactly the same pixels share a slot, and only one of them will
-/// be used. Returns how many slots there are.
+/// Gives every pixel to the largest match. Matches with exactly the same ink share a slot, and only one of them will be
+/// used. On plain paper, those are a letter and the same one with a shadow, which has the color of the paper there.
+/// Returns how many slots there are.
 size_t GlyphFinder::FillSlots()
 {
     std::fill(Owners.begin(), Owners.end(), -1);
-    std::vector<int> slotSizes;
+    // How many pixels of ink a slot has, and their color.
+    std::vector<std::pair<size_t, u32>> slots;
     for (Match& match : Matches)
     {
         match.Slot = match.Support = -1;
         const Shape& shape = Shapes[match.Shape];
         const auto owner = [&](Offset pixel) -> int& { return Owners[(match.Y + pixel.Y) * Width + match.X + pixel.X]; };
         const int slot = owner(shape.InkPixels[0]);
-        bool fits = slot < 0 || slotSizes[slot] == shape.Size();
+        const auto ink = std::make_pair(shape.InkPixels.size(), match.Ink);
+        bool fits = slot < 0 || slots[slot] == ink;
         for (const auto* list : {&shape.InkPixels, &shape.OtherPixels})
             for (const Offset pixel : *list) fits = fits && owner(pixel) == slot;
         if (!fits) continue;
         match.Slot = slot;
         if (slot >= 0) continue;
-        match.Slot = int(slotSizes.size());
-        slotSizes.push_back(shape.Size());
+        match.Slot = int(slots.size());
+        slots.push_back(ink);
         for (const auto* list : {&shape.InkPixels, &shape.OtherPixels})
             for (const Offset pixel : *list) owner(pixel) = match.Slot;
     }
-    return slotSizes.size();
+    return slots.size();
 }
 
 /// Walks along each line of text. Dots and dashes only count beside letters.
