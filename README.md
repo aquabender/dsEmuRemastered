@@ -4,7 +4,7 @@ An Android 13 handheld fork of [melonDS Android 2.0.1](UPSTREAM.md). It keeps th
 
 ## Milestone 7 · sharper textures and light
 
-This milestone is new and has no release yet. The [plan](docs/MILESTONE-7.md) says how each part works.
+This milestone is new, and nobody has tried it on a Thor yet. The [plan](docs/MILESTONE-7.md) says how each part works.
 
 ### Sharper textures
 

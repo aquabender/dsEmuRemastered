@@ -2,7 +2,7 @@
 
 ## 1. What changed and why
 
-The owner gave the go-ahead for [Milestone 7](docs/MILESTONE-7.md) on 2026-12-29: sharper textures, soft shadows in corners, rim light and sun shadows, each with its own switch in Graphics. All four are built and tested in the simulator. They have no release yet, because every release needs its own yes from the owner.
+The owner gave the go-ahead for [Milestone 7](docs/MILESTONE-7.md) on 2026-12-29: sharper textures, soft shadows in corners, rim light and sun shadows, each with its own switch in Graphics. All four are built and tested in the simulator. The owner approved the build for a release the same day: "Publish it and tell me what to test". **There is no report from the Thor on it yet.**
 
 - **A filter draws coarse textures again with clean edges,** beside the game on up to three threads. **Graphics → Textures** has Original, Smooth and Sharp for each game. The images of an HD pack come first.
 - **Pictures on one texture stay apart.** The renderer compares all surfaces of a frame. Where one ends together with its picture, nothing of the next picture shows. A surface that takes its color from one single spot keeps exactly this color.
@@ -13,7 +13,7 @@ The [plan](docs/MILESTONE-7.md) says how it works, and `docs/PROGRESS.md` and `d
 
 ## 2. Files
 
-Changed since the newest release (twinleaf-m6-part-4-update-2-debug, app code 5d0aad85):
+Changed since the release before it (twinleaf-m6-part-4-update-2-debug, app code 5d0aad85):
 
 - **C/C++:** new in `app/src/main/cpp/renderer/`: `TextureFilter.h/.cpp` (the filter and its threads), `SurfaceBorders.h/.cpp` (where a surface ends together with its picture), `SceneLight.h/.cpp` (draws all three kinds of light), `SunView.h/.cpp` (the ground, the sun and what throws a shadow), `ViewSamples.h/.cpp` (the visible surface in 192 places), `ViewDepth.h/.cpp` (turns depth into distance), `Space.h` (small helpers for places), `EachLcd.h` (what each LCD keeps from frame to frame). Changed: `TextureReplacer.h/.cpp` (asks the filter, patches the shaders), `GPU3D_OpenGL.cpp` (one more vertex attribute with the limits of each surface, and the calls of the light), `GlCompat.h/.cpp` (builds the new shaders, and keeps the reason if the graphics chip refuses one).
 - **JNI:** `app/src/main/cpp/MelonDSAndroidJNI.cpp` (`setTextures`, `getMissingTextures`, `setShadows`, `setRimLight`, `setSunShadows`, `takeShaderProblem`).
@@ -24,9 +24,9 @@ Changed since the newest release (twinleaf-m6-part-4-update-2-debug, app code 5d
 
 ## 3. Build status
 
-Passing. The whole milestone is built for all processor types from 76d7065b, SHA-256 `292b41a55f0cc951c01f87597c0142778063c00e268fe92fc0965e8ece82c2b7`. The local package is `../Milestone-7/`. Nothing of Milestone 7 is released.
+Passing. The whole milestone is built for all processor types from 76d7065b, SHA-256 `292b41a55f0cc951c01f87597c0142778063c00e268fe92fc0965e8ece82c2b7`. The local package is `../Milestone-7/`.
 
-Passing on exactly this file: 80 JVM tests, 21 instrumentation tests, 24679 checks of `tools/light/test_light.py`, 103 of `tools/light/picture_test.py`, 2649 of `tools/textures/test_textures.py`, 41 of `tools/textures/scene_test.py` and all 52 shaders of `tools/check_shaders.py`. 15 views of the older scenes with everything off are identical to the newest release, pixel by pixel, except for a dot in the panel test that always moves. The numbers of the older tests are in the newest section of `docs/TESTS.md`.
+Passing with this code, and on exactly this file where a test needs the app: 80 JVM tests, 21 instrumentation tests, 24679 checks of `tools/light/test_light.py`, 103 of `tools/light/picture_test.py`, 2649 of `tools/textures/test_textures.py`, 41 of `tools/textures/scene_test.py` and all 52 shaders of `tools/check_shaders.py`. 15 views of the older scenes with everything off are identical to the release before it, pixel by pixel, except for a dot in the panel test that always moves. The numbers of the older tests are in the newest section of `docs/TESTS.md`.
 
 ## 4. Known bugs and open points
 
@@ -62,7 +62,7 @@ Passing on exactly this file: 80 JVM tests, 21 instrumentation tests, 24679 chec
 
 ## 5. Exact next step
 
-1. **Ask the owner whether to publish Milestone 7,** if they have not answered yet. The package in `../Milestone-7/` is ready. Only their Thor can tell what sharper textures and light cost there. A yes counts for one build only.
+1. **Wait for the owner's report on Milestone 7.** They have a [list of six checks](docs/TESTS.md#thor-verification-14). Only their Thor can tell what sharper textures and light cost there. Any new build needs its own yes before it is published.
 2. **Then offer the optimized native code** as a build of its own, if the owner has not decided yet: `arguments("-DCMAKE_BUILD_TYPE=RelWithDebInfo")` in the `cmake` block of `app/build.gradle.kts`. It changes how the whole emulator is compiled, so every test has to run again.
 3. If the owner reports from the Thor, act on that first. For the library, start with `ui/romlist/LibraryPanels.kt` (panels, pad, which game is chosen) and `LibraryMenu.kt` (content of the tabs). For the menu in a game, start with `ui/menu/TabbedMenu.kt` and `EmulatorMenu.kt`. For the screens on one panel, start with `impl/layout/OnePanel.kt` and `EmulatorActivity.arrange`. For a panel that stays black, a picture that stands still or a crash while the panels change, start with `EmulatorSurfaceView.kt` and `FrameRenderCoordinator.kt`. For the sides, start with `SideLines.cpp`. For things that the game leaves out, start with `wide3d.txt` and `Widescreen.kt`. For wrong shadows, start with `SunView.cpp` (where the sun stands, what throws a shadow) and `SceneLight.cpp` (what the picture gets). For going on after a game was left, start with `EmulatorViewModel.kt` and `FileSystemSaveStatesRepository.kt`.
 

@@ -1,15 +1,15 @@
 # Milestone 7 · Sharper textures and light
 
-**Status: the owner gave the go-ahead on 2026-12-29. All four parts are built and tested in the simulator. Nothing of this milestone is published yet, and nothing of it has been tried on a Thor.**
+**Status: the owner gave the go-ahead on 2026-12-29. All four parts are built and tested in the simulator, and the owner approved the build for a release the same day. Nothing of it has been tried on a Thor yet.**
 
 ## What it adds
 
 | Part | What you see | State |
 | --- | --- | --- |
-| 1. Sharper textures | Coarse pictures on 3D surfaces get clean edges and curves, without an HD pack | Built, no release yet |
-| 2. Soft shadows in corners | Places where surfaces meet get a little darker, also known as ambient occlusion | Built, no release yet |
-| 3. Rim light | A thin light along the edges of figures and objects | Built, no release yet |
-| 4. Sun shadows | Things throw a shadow on the ground. It may not look right in every game | Built, no release yet |
+| 1. Sharper textures | Coarse pictures on 3D surfaces get clean edges and curves, without an HD pack | Done in the simulator, open on the Thor |
+| 2. Soft shadows in corners | Places where surfaces meet get a little darker, also known as ambient occlusion | Done in the simulator, open on the Thor |
+| 3. Rim light | A thin light along the edges of figures and objects | Done in the simulator, open on the Thor |
+| 4. Sun shadows | Things throw a shadow on the ground. It may not look right in every game | Done in the simulator, open on the Thor |
 
 Each part has its own switch in the Graphics tab.
 
@@ -131,7 +131,7 @@ A sun stands over the scene, and things throw a shadow on the ground and on each
 
 | Check | State |
 | --- | --- |
-| With everything off, all older test scenes look the same as before, pixel by pixel | Done in the simulator, against the newest release |
+| With everything off, all older test scenes look the same as before, pixel by pixel | Done in the simulator, against the release before it |
 | Every texture format of the DS works, with repeated, mirrored and cut-out pictures | Done in the simulator, with the native test |
 | The sun stays where it is while the camera turns, also where the world rolls below the player | Done in the simulator, with the native test and with recorded walks in both games |
 | Skies, horizons, closed rooms, menus and texts get no wrong light | Done in the simulator, with four own scenes |

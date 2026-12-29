@@ -1127,7 +1127,7 @@ Nobody knows how often the Android of a Thor names such a limit. So a private bu
 
 ## Milestone 7, part 1 · sharper textures
 
-App code [6ff7fe07](https://github.com/aquabender/dsEmuRemastered/commit/6ff7fe07). Not released yet. Every number in this section comes from the PC and the simulator. Nothing of it has been tried on a Thor.
+App code [6ff7fe07](https://github.com/aquabender/dsEmuRemastered/commit/6ff7fe07). The build [with the light](#milestone-7-parts-2-to-4--light) has everything of it. Every number in this section comes from the PC and the simulator. Nothing of it has been tried on a Thor yet.
 
 **Graphics → Textures** draws coarse textures again with clean edges, see [the method](MILESTONE-7.md#sharper-textures). These tests are new:
 
@@ -1177,10 +1177,10 @@ The differences between the choices are smaller than those between two runs of t
 
 ### Everything that worked before
 
-- The app builds for arm64-v8a, armeabi-v7a and x86_64 from 6ff7fe07. APK SHA-256 `ccfda8c731d8f4f015a36162dd2ba0f10c916debfe3ef1bebfb136924fd47c59`, same signer and same permissions as the newest release. The tests used a build for x86_64 alone from the same code. Only its test mark in the manifest differs.
+- The app builds for arm64-v8a, armeabi-v7a and x86_64 from 6ff7fe07. APK SHA-256 `ccfda8c731d8f4f015a36162dd2ba0f10c916debfe3ef1bebfb136924fd47c59`, same signer and same permissions as the release before it. The tests used a build for x86_64 alone from the same code. Only its test mark in the manifest differs.
 - All 80 JVM tests and all 21 instrumentation tests passed. One JVM test is new.
 - Every older check passed on this build with Textures on Original: 137 of `tools/menu/one_panel_test.py`, 19 of `tools/widescreen/scene_test.py`, 54 of `tools/menu/menu_test.py`, 93 of `tools/menu/library_test.py` and 140 of `tools/states/resume_test.py`, the last ones with the saves in the app's own folder and next to the games.
-- 15 views of the test scenes were compared with the newest release pixel by pixel, once with one panel and once with two. With two panels all 15 are identical. With one, 14 are, and the last one, the panel test, only differs in its white dot, which always moves.
+- 15 views of the test scenes were compared with update 2 of Milestone 6, part 4, pixel by pixel, once with one panel and once with two. With two panels all 15 are identical. With one, 14 are, and the last one, the panel test, only differs in its white dot, which always moves.
 
 ### Not tested
 
@@ -1190,16 +1190,11 @@ The differences between the choices are smaller than those between two runs of t
 
 ### Thor verification
 
-Open. This is what only the Thor can show:
-
-1. Open **L3 → Graphics → Textures** in a game and switch between Original, Smooth and Sharp. Does every change show at once?
-2. Play for ten minutes with Sharp and your usual 3D resolution. Does it stay as smooth as with Original? If not, does a lower 3D resolution help?
-3. Look for faults: missing parts of figures, thin lines, wrong colors, flicker. Please note the game and the place.
-4. Is the text in menus and dialogs still as crisp as before?
+Open. The [list for the whole milestone](#thor-verification-14) covers it.
 
 ## Milestone 7, parts 2 to 4 · light
 
-App code [76d7065b](https://github.com/aquabender/dsEmuRemastered/commit/76d7065b), together with part 1. Not released yet. Every number in this section comes from the PC and the simulator. Nothing of it has been tried on a Thor.
+App code [76d7065b](https://github.com/aquabender/dsEmuRemastered/commit/76d7065b), together with part 1. The owner approved this build for a release on 2026-12-29. Every number in this section comes from the PC and the simulator. Nothing of it has been tried on a Thor yet.
 
 **Graphics** has three new rows, **Soft shadows**, **Rim light** and **Sun shadows**, see [the method](MILESTONE-7.md#light). These tests are new:
 
@@ -1252,11 +1247,11 @@ One thing showed up beside this. The native code of every build so far is compil
 
 ### Everything that worked before
 
-- The app builds for arm64-v8a, armeabi-v7a and x86_64 from 76d7065b. APK SHA-256 `292b41a55f0cc951c01f87597c0142778063c00e268fe92fc0965e8ece82c2b7`, same signer and same permissions as the newest release. Every test in this section ran on exactly this file.
+- The app builds for arm64-v8a, armeabi-v7a and x86_64 from 76d7065b. APK SHA-256 `292b41a55f0cc951c01f87597c0142778063c00e268fe92fc0965e8ece82c2b7`, same signer and same permissions as the release before it. Every test in this list and the two tests of the light ran with this code, and those that need the app ran on exactly this file. The owner's games and the speed were tried with builds of the same day shortly before it.
 - All 80 JVM tests and all 21 instrumentation tests passed.
 - Sharper textures: 2649 of 2649 checks of `tools/textures/test_textures.py` and 41 of 41 of `tools/textures/scene_test.py`.
 - Every older check passed with the light and the textures off: 137 of `tools/menu/one_panel_test.py`, 19 of `tools/widescreen/scene_test.py`, 55 of `tools/menu/menu_test.py`, 94 of `tools/menu/library_test.py` and 140 of `tools/states/resume_test.py`, the last ones with the saves in the app's own folder and next to the games.
-- 15 views of the test scenes were compared with the newest release pixel by pixel, once with one panel and once with two. 14 are identical each time, and the last one, the panel test, only differs in its white dot, which always moves. One view with two panels had to be taken again, because the simulator had not shown the second panel of the older build yet. Then it was identical in three of three tries.
+- 15 views of the test scenes were compared with update 2 of Milestone 6, part 4, pixel by pixel, once with one panel and once with two. 14 are identical each time, and the last one, the panel test, only differs in its white dot, which always moves. One view with two panels had to be taken again, because the simulator had not shown the second panel of the older build yet. Then it was identical in three of three tries.
 
 ### Not tested
 
@@ -1266,11 +1261,12 @@ One thing showed up beside this. The native code of every build so far is compil
 
 ### Thor verification
 
-Open. This is what only the Thor can show, together with [the list of part 1](#thor-verification-13):
+Open. This is what only the Thor can show, for all four parts together. The release notes have this list with the same numbers:
 
-1. Open **L3 → Graphics** in a game and try **Soft shadows**, **Rim light** and **Sun shadows**, one after the other, with Soft and Strong. Does every change show at once?
-2. Switch all three to Strong and play for ten minutes with your usual 3D resolution. Does it stay as smooth as before? If not, which of the three makes the difference?
-3. Turn the camera and walk around with Sun shadows. Do the shadows stay on the ground, or do they jump, flicker or show stripes?
-4. Look for faults: black areas, shadows over menus or texts, light where nothing is. Please note the game and the place.
-5. Switch everything off again. Does the game look the same as before?
+1. Open **L3 → Graphics** in a game and try **Textures** with Smooth and Sharp. Then try **Soft shadows**, **Rim light** and **Sun shadows**, one after the other. Does every change show at once?
+2. Set Textures to Sharp and the other three to Strong, and play for ten minutes with your usual 3D resolution. Is it as smooth as before? **System → Speed display** shows the speed in a corner, and 60 is full speed. If it is slower, which of the four makes the difference, and does a lower 3D resolution help?
+3. Walk around and turn the camera with Sun shadows. Do the shadows stay on the ground, or do they jump, flicker or show stripes?
+4. Look for faults: missing parts of figures, thin lines, black areas, shadows over menus or texts. Please note the game and the place. A photo helps.
+5. Set Textures to Original and switch the other three off. Does the game look the same as before?
+6. Look at the end of **L3 → System**. Is there a new **Last problem** or **Last crash**? Then please send the text. If your graphics chip refuses a part of this, the reason is there.
 6. Look at the end of **L3 → System**. Is there a new **Last problem** or **Last crash**? Then please send the text.
