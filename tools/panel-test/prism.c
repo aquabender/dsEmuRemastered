@@ -45,9 +45,11 @@ static void crystal(int x, int y, unsigned angle) {
     }
 }
 
+#if defined HORIZON || defined LETTERS
+static void overlay(void);
+#endif
 #ifdef HORIZON
 static void landscape(void);
-static void overlay(void);
 #define WEST (-44)
 #define EAST 300
 #else
@@ -92,7 +94,7 @@ static void scene(int x, int y, unsigned phase) {
 #endif
     crystal(x,y,phase);
     GX(0x41)=0;
-#ifdef HORIZON
+#if defined HORIZON || defined LETTERS
     overlay();
 #endif
     GX(0x50)=0;
@@ -141,6 +143,8 @@ static inline void init(void) {
 #include "isle.c"
 #elif defined STUDIO
 #include "studio.c"
+#elif defined LETTERS
+#include "letters.c"
 #else
 static void chart(void) {
     u16 bg=RGB(1,3,7), white=RGB(29,30,31), teal=RGB(11,30,26);

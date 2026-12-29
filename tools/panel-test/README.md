@@ -158,6 +158,29 @@ The walls, the ball and the column have no texture. They are for shadows in corn
 
 The art is original and drawn by `studio_art.py`, which needs NumPy and Pillow. `studio.bin` holds its DS versions so the ROM builds without them.
 
+## Prism Letters
+
+Run `python tools/panel-test/build.py --letters` with the same NDK. Copy **Letters.nds** to the DS folder. This scene is for smooth letters. The other scenes are unchanged by it.
+
+It writes text in three fonts of its own. They also lie in the files of the ROM, packed in the ways DS games do it, because the app reads them there:
+
+| Font | Where it is on the screens | How it lies in the ROM |
+| --- | --- | --- |
+| Thin, one color | On the lower LCD: three lines on a gradient, the number and the buttons | Three packed files with the size, the widths and the pictures |
+| Soft edges in two shades | On cream paper, on dark, and in the box on the upper LCD, which is written letter by letter over the 3D world | Nintendo's font format, in an archive, packed |
+| With a shadow | The last line on the gradient, and the name above the box | Nintendo's font format |
+
+The title PRISM LETTERS is a picture and no font, so it always has to keep its squares.
+
+| Input | Effect |
+| --- | --- |
+| Next text or DS Y | Writes the next of three texts |
+| Play or DS X | Turns the crystal and lets the number run |
+| Light or DS B | Makes both LCDs darker, then brighter, then normal |
+| Reset or DS A | Returns to the start |
+
+The fonts are original and come from `letters_art.py`, which needs NumPy and Pillow. `letters.bin` and `letters.files` hold them so the ROM builds without these. `python -B tools/letters/scene_test.py SERIAL` plays the scene in the simulator and checks every letter.
+
 ## Off Test
 
 Run `python tools/panel-test/build.py --off` with the same NDK. **Off.nds** is the panel test with one more rule: DS X switches the DS off, like a game that offers to save and switch off. `tools/states/resume_test.py` uses it to check that nothing continues after that.
