@@ -1,6 +1,8 @@
-// Checks how the app turns the depth of a frame into distance, with frames that a game could send. See test_light.py.
+// Checks how the app turns the depth of a frame into distance, and where it puts the sun, with frames that a game could
+// send. See test_light.py.
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdio>
 #include <memory>
@@ -8,9 +10,11 @@
 #include <vector>
 
 #include "GPU3D.h"
+#include "SunView.h"
 #include "ViewDepth.h"
 
 using namespace melonDS;
+using Twinleaf::SunView;
 using Twinleaf::ViewDepth;
 
 namespace
@@ -73,6 +77,8 @@ private:
         {
             vertex.FinalPosition[0] = s32((s64(x) + w) * 128 / w);
             vertex.FinalPosition[1] = s32((s64(-y) + w) * 96 / w);
+            vertex.HiresPosition[0] = s32((s64(x) + w) * 2048 / w);
+            vertex.HiresPosition[1] = s32((s64(-y) + w) * 1536 / w);
         }
         part.Shape.Vertices[i] = &vertex;
         const s64 depth = WBuffer ? w : w ? (s64(z) * 0x4000 / w + 0x3FFF) * 0x200 : 0x7FFE00;
@@ -121,6 +127,124 @@ size_t ground(Frame& frame, const Lens& lens, int pieces)
         frame.add(lens, {{-1, -1, front}, {1, -1, front}, {1, -1, back}, {-1, -1, back}});
     }
     return frame.List.size();
+}
+
+/// A player who looks down at a world with x to the right, y up and z ahead.
+struct Camera
+{
+    float Down, Height;
+    Frame::Place operator()(float x, float y, float z) const
+    {
+        const float s = std::sin(Down), c = std::cos(Down), up = y - Height;
+        return {x, up * c + z * s, z * c - up * s};
+    }
+};
+
+float dot(const float (&a)[3], float x, float y, float z) { return a[0] * x + a[1] * y + a[2] * z; }
+
+/// A place in front of the player as the sun sees it.
+std::vector<float> seen(const SunView& view, const Frame::Place& at)
+{
+    std::vector<float> result;
+    for (const auto& line : view.Lines) result.push_back(line[0] * at.X - line[1] * at.Y + line[2] * at.Distance + line[3]);
+    return result;
+}
+
+void sun()
+{
+    const Lens lens {.5f, 100, .7f};
+    const float half = std::tan(lens.View / 2);
+    const float exact[2] = {half / .75f, half};
+    // The angle between the sun and the way up is always the same.
+    const float high = 1 / std::sqrt(1 + .8f * .8f + .45f * .45f);
+    for (const float down : {.3f, .6f, .9f, 1.2f})
+    {
+        const Camera camera {down, 6};
+        const float z = 6 / std::tan(down);
+        Frame frame;
+        const auto quad = [&](std::array<float, 3> a, std::array<float, 3> b, std::array<float, 3> c, std::array<float, 3> d) {
+            frame.add(lens, {camera(a[0], a[1], a[2]), camera(b[0], b[1], b[2]), camera(c[0], c[1], c[2]), camera(d[0], d[1], d[2])});
+        };
+        for (int i = -2; i < 2; i++) quad({i * 1.f, 0, z - 2}, {i + 1.f, 0, z - 2}, {i + 1.f, 0, z + 2}, {i * 1.f, 0, z + 2});
+        // A house with a large front and a roof on both sides.
+        quad({-1, 0, z}, {1, 0, z}, {1, 1.5f, z}, {-1, 1.5f, z});
+        quad({-1, 1.5f, z}, {0, 2, z}, {0, 2, z + 2}, {-1, 1.5f, z + 2});
+        quad({1, 1.5f, z}, {0, 2, z}, {0, 2, z + 2}, {1, 1.5f, z + 2});
+        SunView view;
+        CHECK(view.Find(frame.List.data(), int(frame.List.size()), 256, 192, exact));
+        const float s = std::sin(down), c = std::cos(down);
+        CHECK(std::abs(dot(view.Sun, 0, -c, -s) - high) < .01f);
+        CHECK(view.Sun[0] < -.4f && std::abs(dot(view.Sun, view.Sun[0], view.Sun[1], view.Sun[2]) - 1) < .001f);
+        bool inside = true;
+        for (const Polygon* shape : frame.List)
+            for (u32 k = 0; k < shape->NumVertices; k++)
+            {
+                const auto at = std::find_if(frame.Parts.begin(), frame.Parts.end(), [&](const auto& part) { return &part->Shape == shape; });
+                const Vertex& corner = (*at)->Corners[k];
+                const float away = corner.Position[3] / 4096.f;
+                for (const float value : seen(view, {(corner.HiresPosition[0] / 2048.f - 1) * exact[0] * away, (1 - corner.HiresPosition[1] / 1536.f) * exact[1] * away, away}))
+                    inside = inside && std::abs(value) <= 1;
+            }
+        CHECK(inside);
+        // The shadow of a post falls to the right on the ground: one place after the other on the way of the light.
+        const float back = .45f, right = .8f;
+        const auto top = seen(view, camera(.5f, 1, z - 1)), shadow = seen(view, camera(.5f + right, 0, z - 1 + back)), foot = seen(view, camera(.5f, 0, z - 1));
+        CHECK(std::abs(top[0] - shadow[0]) < .01f && std::abs(top[1] - shadow[1]) < .01f && shadow[2] > top[2] + .05f);
+        CHECK(std::abs(foot[0] - shadow[0]) + std::abs(foot[1] - shadow[1]) > .05f);
+
+        // With a lens that is not the one of the game, the ground looks tilted. The sun is tilted with it.
+        const float wrong[2] = {exact[0] * 2, exact[1] * 2};
+        SunView other;
+        CHECK(other.Find(frame.List.data(), int(frame.List.size()), 256, 192, wrong) && other.Sun[0] < -.3f);
+        CHECK(std::abs(dot(other.Sun, 0, -c / 2, -s) / std::sqrt(c * c / 4 + s * s) - high) < .01f);
+    }
+    {
+        // Two slopes beside each other. The camera moves, and now the other one is larger.
+        const Camera camera {.8f, 6};
+        const auto slopes = [&](Frame& frame, float width) {
+            frame.add(lens, {camera(-width, 0, 5), camera(0, 0, 5), camera(0, 0, 8), camera(-width, 0, 8)});
+            frame.add(lens, {camera(0, 0, 5), camera(1, .8f, 5), camera(1, .8f, 8), camera(0, 0, 8)});
+        };
+        Frame wide, narrow;
+        slopes(wide, 2);
+        slopes(narrow, 1.f);
+        SunView view, fresh;
+        CHECK(view.Find(wide.List.data(), 2, 256, 192, exact));
+        const float before[3] = {view.Sun[0], view.Sun[1], view.Sun[2]};
+        CHECK(view.Find(narrow.List.data(), 2, 256, 192, exact) && dot(before, view.Sun[0], view.Sun[1], view.Sun[2]) > .999f);
+        CHECK(fresh.Find(narrow.List.data(), 2, 256, 192, exact) && dot(before, fresh.Sun[0], fresh.Sun[1], fresh.Sun[2]) < .95f);
+        view.Forget();
+        CHECK(view.Find(narrow.List.data(), 2, 256, 192, exact) && view.Sun[0] == fresh.Sun[0]);
+        // The flat ground is gone.
+        CHECK(view.Find(wide.List.data(), 1, 256, 192, exact) && dot(before, view.Sun[0], view.Sun[1], view.Sun[2]) > .999f);
+    }
+    {
+        // Mountains far away do not take the detail from what is close.
+        const Camera camera {.5f, 3};
+        Frame frame;
+        for (int i = 0; i < 6; i++) frame.add(lens, {camera(-2, 0, 4 + i), camera(2, 0, 4 + i), camera(2, 0, 5 + i), camera(-2, 0, 5 + i)});
+        SunView near, far;
+        CHECK(near.Find(frame.List.data(), int(frame.List.size()), 256, 192, exact));
+        frame.add(lens, {camera(-30, 0, 90), camera(30, 0, 90), camera(0, 25, 95)});
+        CHECK(far.Find(frame.List.data(), int(frame.List.size()), 256, 192, exact));
+        const auto size = [](const SunView& view) { return std::sqrt(view.Lines[0][0] * view.Lines[0][0] + view.Lines[0][1] * view.Lines[0][1] + view.Lines[0][2] * view.Lines[0][2]); };
+        CHECK(size(far) < size(near) && size(far) > size(near) / 8);
+    }
+    {
+        // Only a wall, a ceiling, flat numbers or nothing.
+        const Camera camera {0, 1};
+        Frame frame;
+        SunView view;
+        CHECK(!view.Find(frame.List.data(), 0, 256, 192, exact));
+        frame.add(lens, {camera(-1, 0, 5), camera(1, 0, 5), camera(1, 2, 5), camera(-1, 2, 5)});
+        frame.add(lens, {camera(-1, 2, 3), camera(1, 2, 3), camera(1, 2, 5), camera(-1, 2, 5)});
+        frame.flat(0, 0, 64, 16);
+        CHECK(!view.Find(frame.List.data(), int(frame.List.size()), 256, 192, exact));
+        frame.add(lens, {camera(-1, 0, 3), camera(1, 0, 3), camera(1, 0, 5), camera(-1, 0, 5)}).Translucent = true;
+        CHECK(!view.Find(frame.List.data(), int(frame.List.size()), 256, 192, exact));
+        frame.Parts.back()->Shape.Translucent = false;
+        CHECK(view.Find(frame.List.data(), int(frame.List.size()), 256, 192, exact) && std::abs(-view.Sun[1] - high) < .01f);
+    }
 }
 }
 
@@ -242,6 +366,7 @@ int main()
         CHECK(!ViewDepth::IsFlat(frame.flat(0, 0, 8, 8, 0, 5000)));
         CHECK(!ViewDepth::IsFlat(frame.add(lenses[0], {{0, 0, 1}, {1, 0, 1}, {1, 1, 2}})));
     }
+    sun();
     printf("%d of %d checks passed\n", passed, passed + failed);
     return failed > 0;
 }
