@@ -1,6 +1,7 @@
 #include "GameLetters.h"
 
 #include <algorithm>
+#include <cctype>
 #include <string>
 #include <sys/resource.h>
 #include <unistd.h>
@@ -17,7 +18,7 @@ bool HasSoftEdge(const std::vector<u8>& cover)
 }
 }
 
-GameLetters::GameLetters(const std::vector<GameFont>& fonts)
+GameLetters::GameLetters(const std::vector<GameFont>& fonts, Typeface typeface) : Device(std::move(typeface))
 {
     // The cells of each font, by what they look like.
     std::vector<std::unordered_map<std::string, int>> known;
@@ -26,7 +27,7 @@ GameLetters::GameLetters(const std::vector<GameFont>& fonts)
         Meaning meaning;
         if (!Understand(font, meaning)) continue;
 
-        std::vector<std::string> cells;
+        std::vector<std::pair<std::string, Character>> cells;
         for (int index = 0; index < font.Count; index++)
         {
             const u8* cell = font.Cell(index);
@@ -38,7 +39,7 @@ GameLetters::GameLetters(const std::vector<GameFont>& fonts)
             std::string look(1, char(right - left + 1));
             for (int y = 0; y < font.Height; y++)
                 for (int x = left; x <= right; x++) look += char(meaning.Numbers[cell[y * font.Width + x]]);
-            cells.push_back(std::move(look));
+            cells.push_back({std::move(look), {index < int(font.Characters.size()) ? font.Characters[index] : u16(0), font.Numbers}});
         }
 
         // Many games have a font twice, with a few other signs. Together they are one, so that their letters are neighbors.
@@ -46,7 +47,7 @@ GameLetters::GameLetters(const std::vector<GameFont>& fonts)
         for (int i = 0; i < int(Fonts.size()) && target < 0; i++)
         {
             if (Fonts[i].Cover != meaning.Cover || Shadows[i].size() != meaning.Shadow.size() || Fonts[i].Cells[0].Height != font.Height) continue;
-            const auto same = std::count_if(cells.begin(), cells.end(), [&](const std::string& look) { return known[i].count(look) > 0; });
+            const auto same = std::count_if(cells.begin(), cells.end(), [&](const auto& cell) { return known[i].count(cell.first) > 0; });
             if (size_t(same) * 2 >= std::min(cells.size(), known[i].size())) target = i;
         }
         if (target < 0)
@@ -56,12 +57,19 @@ GameLetters::GameLetters(const std::vector<GameFont>& fonts)
             Fonts.emplace_back().Cover = meaning.Cover;
             Shadows.push_back(meaning.Shadow);
             Starts.emplace_back();
+            Characters.emplace_back();
             known.emplace_back();
         }
-        for (std::string& look : cells)
+        for (const auto& [look, character] : cells)
         {
             LetterFont& all = Fonts[target];
-            if (!known[target].emplace(look, int(all.Cells.size())).second) continue;
+            const auto [place, added] = known[target].emplace(look, int(all.Cells.size()));
+            if (!added)
+            {
+                if (Character& first = Characters[target][place->second]; !first.Number) first = character;
+                continue;
+            }
+            Characters[target].push_back(character);
             Starts[target].push_back(all.Pixels.size());
             all.Cells.push_back({look[0], font.Height});
             all.Pixels.insert(all.Pixels.end(), look.begin() + 1, look.end());
@@ -73,10 +81,17 @@ GameLetters::GameLetters(const std::vector<GameFont>& fonts)
     for (size_t font = 0; font < Fonts.size(); font++)
     {
         SoftPen pen;
-        for (size_t cell = 0; cell < std::min(Fonts[font].Cells.size(), Enough) && IsSoft(font); cell++)
-            pen.Learn(CoverOf(int(font), int(cell)).data(), Fonts[font].Cells[cell].Width, Fonts[font].Cells[cell].Height);
+        TypefacePen& typefacePen = TypefacePens.emplace_back();
+        for (size_t cell = 0; cell < std::min(Fonts[font].Cells.size(), Enough); cell++)
+        {
+            const auto [width, height] = Fonts[font].Cells[cell];
+            const std::vector<u8> cover = CoverOf(int(font), int(cell));
+            typefacePen.Learn(cover.data(), width, height);
+            if (IsSoft(font)) pen.Learn(cover.data(), width, height);
+        }
         Pens.push_back(pen.Usual());
-        Forms.emplace_back(IsSoft(font) ? Fonts[font].Cells.size() : 0);
+        if (!HasCharacters(int(font))) Characters[font].clear();
+        Forms.emplace_back(Fonts[font].Cells.size());
     }
 }
 
@@ -96,7 +111,7 @@ void GameLetters::Prepare()
             for (int cell = 0; cell < int(Forms[font].size()); cell++)
             {
                 if (Stop) return;
-                if (const auto cover = CoverOf(font, cell); HasSoftEdge(cover)) StrokesOf(font, cell, cover, pen);
+                FormOf(font, cell, pen);
             }
     });
 }
@@ -140,10 +155,13 @@ bool GameLetters::Understand(const GameFont& font, Meaning& meaning)
     if (used.size() == 2)
     {
         const int other = used[0] == ink ? used[1] : used[0];
-        meaning.Shadow = FindShadow(font, ink, other);
-        if (!meaning.Shadow.empty())
+        // A shadow all around small letters has more pixels than they have.
+        for (const auto [front, back] : {std::pair(ink, other), std::pair(other, ink)})
         {
-            meaning.Numbers[other] = 2;
+            meaning.Shadow = FindShadow(font, front, back);
+            if (meaning.Shadow.empty()) continue;
+            meaning.Numbers[front] = 1;
+            meaning.Numbers[back] = 2;
             meaning.Cover = {0};
             return true;
         }
@@ -223,30 +241,60 @@ bool GameLetters::SoftEdges(const GameFont& font)
     return beside * 100 >= shades * 90;
 }
 
-const std::vector<SoftPen::Part>* GameLetters::StrokesOf(int font, int cell, const std::vector<u8>& cover, SoftPen& pen)
+std::pair<TypefacePen::Letter, float> GameLetters::FromTypeface(int font, int cell) const
+{
+    if (!Device || Characters[font].empty() || !Characters[font][cell].Number) return {};
+    const TypefacePen::Outline outline = Device(Characters[font][cell].Number, Characters[font][cell].Numbers);
+    if (outline.empty()) return {};
+    const auto [width, height] = Fonts[font].Cells[cell];
+    const std::vector<u8> cover = CoverOf(font, cell);
+    TypefacePen::Letter letter = TypefacePens[font].Fit(outline, cover.data(), width, height);
+    if (letter.Lines.empty()) return {};
+    const float likeness = TypefacePen::Likeness(letter, cover.data(), width, height);
+    return {std::move(letter), likeness};
+}
+
+/// Some fonts are small pictures with the numbers of letters, and a game can number its letters in its own way.
+bool GameLetters::HasCharacters(int font) const
+{
+    constexpr int Fewest = 26, Enough = 40;
+    const int count = int(Fonts[font].Cells.size());
+    int seen = 0;
+    float alike = 0;
+    // The first ones come from everywhere in the font.
+    for (int start = 0, step = std::max(count / Enough, 1); start < step && seen < Enough; start++)
+        for (int cell = start; cell < count && seen < Enough; cell += step)
+        {
+            // Punctuation says little, and many fonts of signs have the usual one.
+            const u16 number = Characters[font][cell].Number;
+            if (number < 0x80 && !std::isalnum(number)) continue;
+            if (const auto [letter, likeness] = FromTypeface(font, cell); !letter.Lines.empty()) seen++, alike += likeness;
+        }
+    return seen >= Fewest && alike >= float(seen) * 0.83f;
+}
+
+const GameLetters::Form* GameLetters::FormOf(int font, int cell, SoftPen& pen)
 {
     Form& form = Forms[font][cell];
     u8 state = Form::Unknown;
     if (form.State.compare_exchange_strong(state, Form::Busy))
     {
-        const auto [width, height] = Fonts[font].Cells[cell];
-        form.Strokes = pen.Fit(cover.data(), width, height, Pens[font], 1 / float(Fonts[font].Cover.size() + 1));
+        // Single signs can be pictures too.
+        if (auto [letter, likeness] = FromTypeface(font, cell); likeness >= 0.45f) form.Letter = std::move(letter);
+        else if (const std::vector<u8> cover = CoverOf(font, cell); IsSoft(font) && HasSoftEdge(cover))
+        {
+            const auto [width, height] = Fonts[font].Cells[cell];
+            form.Strokes = pen.Fit(cover.data(), width, height, Pens[font], 1 / float(Fonts[font].Cover.size() + 1));
+        }
         form.State = state = Form::Known;
     }
-    return state == Form::Known ? &form.Strokes : nullptr;
+    return state == Form::Known ? &form : nullptr;
 }
 
-std::vector<u8> GameLetters::DrawInk(int font, int cell, int scale)
+std::vector<u8> GameLetters::DrawPixels(int font, int cell, int scale)
 {
     const auto [width, height] = Fonts[font].Cells[cell];
     std::vector<u8> cover = CoverOf(font, cell);
-    if (IsSoft(font) && HasSoftEdge(cover))
-    {
-        const auto* strokes = StrokesOf(font, cell, cover, Soft);
-        if (!strokes) return {};
-        if (!strokes->empty()) return SoftPen::Paint(*strokes, width, height, scale);
-    }
-
     // Some fonts have pictures of the buttons, with the letter cut out. It is a letter too, so both are drawn, one on the other.
     int filled = 0;
     for (int y = 1; y + 1 < height; y++)
@@ -285,8 +333,14 @@ std::vector<u8> GameLetters::DrawInk(int font, int cell, int scale)
 std::vector<u8> GameLetters::Draw(int font, int cell, int scale)
 {
     const auto [width, height] = Fonts[font].Cells[cell];
-    const std::vector<u8> ink = DrawInk(font, cell, scale);
-    if (ink.empty()) return {};
+    const Form* form = FormOf(font, cell, Soft);
+    if (!form) return {};
+    const std::vector<u8> ink = !form->Letter.Lines.empty() ? TypefacePen::Paint(form->Letter, width, height, scale)
+        : !form->Strokes.empty() ? SoftPen::Paint(form->Strokes, width, height, scale) : DrawPixels(font, cell, scale);
+
+    // All around a letter the shadow is a frame. A larger pen draws it evenly.
+    std::vector<u8> frame;
+    if (Shadows[font].size() >= 4 && !form->Letter.Lines.empty()) frame = TypefacePen::Paint(form->Letter, width, height, scale, 1);
 
     const int across = (width + LetterPen::Margin * 2) * scale, lines = (height + LetterPen::Margin * 2) * scale;
     std::vector<u8> picture(ink.size() * 2);
@@ -294,12 +348,13 @@ std::vector<u8> GameLetters::Draw(int font, int cell, int scale)
         for (int x = 0; x < across; x++)
         {
             const size_t i = size_t(y) * across + x;
-            int shadow = 0;
-            for (const Offset offset : Shadows[font])
-            {
-                const int fromX = x - offset.X * scale, fromY = y - offset.Y * scale;
-                if (fromX >= 0 && fromY >= 0 && fromX < across && fromY < lines) shadow = std::max(shadow, int(ink[size_t(fromY) * across + fromX]));
-            }
+            int shadow = frame.empty() ? 0 : frame[i];
+            if (frame.empty())
+                for (const Offset offset : Shadows[font])
+                {
+                    const int fromX = x - offset.X * scale, fromY = y - offset.Y * scale;
+                    if (fromX >= 0 && fromY >= 0 && fromX < across && fromY < lines) shadow = std::max(shadow, int(ink[size_t(fromY) * across + fromX]));
+                }
             picture[i * 2] = ink[i];
             // The ink lies on top.
             picture[i * 2 + 1] = u8(shadow * (255 - ink[i]) / 255);

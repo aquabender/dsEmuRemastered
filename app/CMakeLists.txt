@@ -27,6 +27,7 @@ target_sources(core PRIVATE
         ${RENDERER}/ScreenLetters.cpp
         ${RENDERER}/SmoothLetters.cpp
         ${RENDERER}/SoftPen.cpp
+        ${RENDERER}/TypefacePen.cpp
         ${RENDERER}/SideCompositor.cpp
         ${RENDERER}/SideLines.cpp
         ${RENDERER}/SceneLight.cpp
@@ -44,7 +45,7 @@ target_sources(core PRIVATE
 )
 target_include_directories(core PRIVATE ${CORE-LIB}/src)
 # These work on every pixel of a texture or on every polygon, so they get more optimization than the rest.
-set_source_files_properties(${RENDERER}/LetterPen.cpp ${RENDERER}/SoftPen.cpp ${RENDERER}/TextureFilter.cpp TARGET_DIRECTORY core PROPERTIES COMPILE_OPTIONS "-O3;-ffast-math")
+set_source_files_properties(${RENDERER}/LetterPen.cpp ${RENDERER}/SoftPen.cpp ${RENDERER}/TextureFilter.cpp ${RENDERER}/TypefacePen.cpp TARGET_DIRECTORY core PROPERTIES COMPILE_OPTIONS "-O3;-ffast-math")
 set_source_files_properties(${RENDERER}/GlyphFinder.cpp ${RENDERER}/SurfaceBorders.cpp ${RENDERER}/TextureReplacer.cpp ${RENDERER}/SunView.cpp ${RENDERER}/ViewDepth.cpp ${RENDERER}/ViewSamples.cpp TARGET_DIRECTORY core PROPERTIES COMPILE_OPTIONS "-O3")
 
 # Widescreen has to see every polygon, vblank and finished frame. A wide view also moves the cut at
@@ -147,6 +148,7 @@ add_library(
         src/main/cpp/EmulatorMessageQueueJNI.cpp
         src/main/cpp/MelonDSAndroidJNI.cpp
         src/main/cpp/MelonDSAndroidConfiguration.cpp
+        src/main/cpp/LetterOutlines.cpp
         src/main/cpp/MelonDSAndroidInterface.cpp
         src/main/cpp/MelonDSNandJNI.cpp
         src/main/cpp/PackJNI.cpp

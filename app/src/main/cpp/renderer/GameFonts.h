@@ -24,9 +24,15 @@ struct GameFont
     /// The largest cell that counts as a letter, in DS pixels.
     static constexpr int MaxSide = 40;
 
+    /// How a game numbers its characters. The values are those of NFTR.
+    enum Encoding : u8 { Utf8, Utf16, ShiftJis, Windows1252 };
+
     /// The size of every cell in DS pixels.
     int Width = 0, Height = 0;
     int Count = 0;
+    Encoding Numbers = Utf16;
+    /// Which character each cell shows, or 0 if the file does not say.
+    std::vector<u16> Characters;
     /// One byte for each pixel, line by line and cell by cell. 0 is clear, the others stand for a color each.
     std::vector<u8> Shades;
 
@@ -78,14 +84,16 @@ private:
     void Look(const Piece& piece);
     void OpenArchive(const Piece& archive);
     void ReadNitroFont(Bytes file);
+    [[nodiscard]] static std::vector<u16> ReadCharacters(const std::vector<Bytes>& maps, int count);
     void ReadPlainFont(Bytes head, Bytes widths, Bytes pictures);
-    void Add(int width, int height, int count, int bits, size_t cellBytes, Bytes pictures);
+    void Add(GameFont font, int bits, size_t cellBytes, Bytes pictures);
     [[nodiscard]] static std::vector<u8> Unpack(Bytes packed, size_t most);
     [[nodiscard]] static size_t UnpackedSize(Bytes packed);
     [[nodiscard]] static Bytes WithoutLabel(Bytes file);
 
     Bytes Rom;
     std::vector<Piece> Pieces;
+    size_t PiecesLeft;
     bool Listed = false;
     /// How much may still be unpacked, and how many pixels of letters may still be kept.
     size_t UnpackLeft, PixelsLeft;

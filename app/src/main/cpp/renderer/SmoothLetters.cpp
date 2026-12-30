@@ -11,6 +11,7 @@ namespace Twinleaf
 std::atomic<bool> SmoothLetters::Wanted = false;
 std::atomic<int> SmoothLetters::Known = -1;
 std::atomic<int> SmoothLetters::Drawn = 0;
+GameLetters::Typeface SmoothLetters::Typeface;
 
 namespace
 {
@@ -52,7 +53,7 @@ void SmoothLetters::OnVBlank(const melonDS::NDS& nds)
     }
     if (Reader && Reader->Continue(SliceMicroseconds))
     {
-        Sorting = std::async(std::launch::async, [fonts = std::move(Reader->Fonts)] { return std::make_shared<GameLetters>(fonts); });
+        Sorting = std::async(std::launch::async, [fonts = std::move(Reader->Fonts)] { return std::make_shared<GameLetters>(fonts, Typeface); });
         Reader = nullptr;
     }
     if (!Sorting.valid() || Sorting.wait_for(std::chrono::seconds(0)) != std::future_status::ready) return;

@@ -12,8 +12,11 @@ namespace Twinleaf
 namespace
 {
 // Far above what a game needs, and low enough that a damaged file cannot fill the memory.
-constexpr size_t MostUnpacked = 64 * 1024 * 1024, LargestFile = 16 * 1024 * 1024;
+constexpr size_t MostUnpacked = 64 * 1024 * 1024;
 constexpr size_t MostPixels = 16 * 1024 * 1024;
+/// Archives can be in archives, and in a damaged file all of them can be the same one.
+constexpr size_t MostPieces = 1024 * 1024;
+constexpr size_t MostBlocks = 1024, MostNumbers = 256 * 1024;
 constexpr size_t MostFonts = 32;
 constexpr int DeepestPiece = 4;
 }
@@ -28,7 +31,7 @@ FontReader::Bytes FontReader::Bytes::Part(size_t at, size_t length) const
     return at <= Size && length <= Size - at ? Bytes{Data + at, length} : Bytes();
 }
 
-FontReader::FontReader(const u8* rom, size_t size) : Rom{rom, size}, UnpackLeft(MostUnpacked), PixelsLeft(MostPixels) {}
+FontReader::FontReader(const u8* rom, size_t size) : Rom{rom, size}, PiecesLeft(MostPieces), UnpackLeft(MostUnpacked), PixelsLeft(MostPixels) {}
 
 FontReader::~FontReader() = default;
 
@@ -110,6 +113,8 @@ void FontReader::ListPlainFonts(Bytes names, Bytes files)
 
 void FontReader::Look(const Piece& piece)
 {
+    if (!PiecesLeft) return Pieces.clear();
+    PiecesLeft--;
     if (piece.Content.Starts("RTFN")) return ReadNitroFont(piece.Content);
     if (piece.Depth >= DeepestPiece) return;
     if (piece.Content.Starts("NARC")) return OpenArchive(piece);
@@ -117,7 +122,7 @@ void FontReader::Look(const Piece& piece)
     // Most packed files are no fonts. The first letters are enough to tell.
     const Bytes packed = WithoutLabel(piece.Content);
     const size_t size = UnpackedSize(packed);
-    if (size < 16 || size > std::min(UnpackLeft, LargestFile)) return;
+    if (size < 16 || size > UnpackLeft) return;
     const std::vector<u8> start = Unpack(packed, 4);
     if (start.size() < 4 || (memcmp(start.data(), "RTFN", 4) != 0 && memcmp(start.data(), "NARC", 4) != 0)) return;
     UnpackLeft -= size;
@@ -142,23 +147,49 @@ void FontReader::OpenArchive(const Piece& archive)
 
 void FontReader::ReadNitroFont(Bytes file)
 {
+    Bytes facts, letters;
+    std::vector<Bytes> maps;
     size_t at = file.U16(12);
-    for (int i = 0; i < 64; i++)
+    for (size_t i = 0; i < MostBlocks; i++)
     {
         const Bytes block = file.From(at);
         const size_t size = std::min<size_t>(block.U32(4), block.Size);
-        if (size < 16) return;
-        if (block.Starts("PLGC"))
-        {
-            // Letters that are stored lying on their side are left out.
-            if ((block.U8(15) & 3) != 0) return;
-            const size_t cellBytes = block.U16(10);
-            if (!cellBytes) return;
-            return Add(int(block.U8(8)), int(block.U8(9)), int(std::min<size_t>((size - 16) / cellBytes, 0xFFFF)), int(block.U8(14)),
-                cellBytes, block.Part(16, size - 16));
-        }
+        if (size < 16) break;
+        if (block.Starts("FNIF")) facts = block.Part(0, size);
+        else if (block.Starts("PLGC") && !letters.Size) letters = block.Part(0, size);
+        else if (block.Starts("PAMC")) maps.push_back(block.Part(0, size));
         at += size;
     }
+    // Letters that are stored lying on their side are left out.
+    const size_t cellBytes = letters.U16(10);
+    if (!cellBytes || (letters.U8(15) & 3) != 0) return;
+    GameFont font;
+    font.Width = int(letters.U8(8)), font.Height = int(letters.U8(9));
+    font.Count = int(std::min<size_t>((letters.Size - 16) / cellBytes, 0xFFFF));
+    font.Numbers = GameFont::Encoding(facts.U8(15) & 3);
+    font.Characters = ReadCharacters(maps, font.Count);
+    Add(std::move(font), int(letters.U8(14)), cellBytes, letters.From(16));
+}
+
+/// The maps say in one of three ways which characters have which cells: all in a row, one by one, or as pairs.
+std::vector<u16> FontReader::ReadCharacters(const std::vector<Bytes>& maps, int count)
+{
+    std::vector<u16> characters(count);
+    size_t left = MostNumbers;
+    const auto add = [&](u32 character, u32 cell) {
+        // Where several characters share a cell, the first one stands for it.
+        if (cell < characters.size() && !characters[cell]) characters[cell] = u16(character);
+    };
+    for (const Bytes& map : maps)
+    {
+        const u32 first = map.U16(8), last = map.U16(10), kind = map.U16(12);
+        const size_t entries = kind == 2 ? map.U16(20) : last >= first ? last - first + 1 : 0;
+        for (size_t i = 0; i < entries && left > 0; i++, left--)
+            if (kind == 0) add(first + u32(i), map.U16(20) + u32(i));
+            else if (kind == 1 && 22 + i * 2 <= map.Size) add(first + u32(i), map.U16(20 + i * 2));
+            else if (kind == 2 && 26 + i * 4 <= map.Size) add(map.U16(22 + i * 4), map.U16(24 + i * 4));
+    }
+    return characters;
 }
 
 void FontReader::ReadPlainFont(Bytes head, Bytes widths, Bytes pictures)
@@ -174,28 +205,28 @@ void FontReader::ReadPlainFont(Bytes head, Bytes widths, Bytes pictures)
         open[i] = Unpack(packed, size);
         *parts[i] = {open[i].data(), open[i].size()};
     }
-    const int count = int(head.U16(0)), width = int(head.U16(4)), height = int(head.U16(6));
-    if (head.Size != 8 || head.U16(2) != 0 || width % 8 != 0) return;
-    const size_t cellBytes = size_t(width) / 8 * height;
-    if (widths.Size != size_t(count) * 4 || pictures.Size != cellBytes * count) return;
-    Add(width, height, count, 1, cellBytes, pictures);
+    GameFont font;
+    font.Count = int(head.U16(0)), font.Width = int(head.U16(4)), font.Height = int(head.U16(6));
+    if (head.Size != 8 || head.U16(2) != 0 || font.Width % 8 != 0) return;
+    const size_t cellBytes = size_t(font.Width) / 8 * font.Height;
+    if (widths.Size != size_t(font.Count) * 4 || pictures.Size != cellBytes * font.Count) return;
+    font.Numbers = GameFont::Windows1252;
+    for (int i = 0; i < font.Count; i++) font.Characters.push_back(u16(widths.U16(size_t(i) * 4)));
+    Add(std::move(font), 1, cellBytes, pictures);
 }
 
 /// The first pixel of a cell is in the highest bits of its first byte. Lines follow each other without a gap.
-void FontReader::Add(int width, int height, int count, int bits, size_t cellBytes, Bytes pictures)
+void FontReader::Add(GameFont font, int bits, size_t cellBytes, Bytes pictures)
 {
-    const size_t pixels = size_t(width) * height, all = pixels * count;
-    if (width < 3 || height < 3 || width > GameFont::MaxSide || height > GameFont::MaxSide || bits < 1 || bits > 8) return;
-    if ((pixels * bits + 7) / 8 > cellBytes || cellBytes * count > pictures.Size) return;
-    if (count < 8 || all > PixelsLeft || Fonts.size() >= MostFonts) return;
+    const auto fits = [](int side) { return side >= 3 && side <= GameFont::MaxSide; };
+    const size_t pixels = size_t(font.Width) * font.Height, all = pixels * font.Count;
+    if (!fits(font.Width) || !fits(font.Height) || bits < 1 || bits > 8) return;
+    if ((pixels * bits + 7) / 8 > cellBytes || cellBytes * font.Count > pictures.Size) return;
+    if (font.Count < 8 || all > PixelsLeft || Fonts.size() >= MostFonts) return;
 
-    GameFont font;
-    font.Width = width;
-    font.Height = height;
-    font.Count = count;
     font.Shades.resize(all);
     u8* out = font.Shades.data();
-    for (int cell = 0; cell < count; cell++)
+    for (int cell = 0; cell < font.Count; cell++)
     {
         const u8* in = pictures.Data + cellBytes * cell;
         u32 held = 0;
@@ -208,7 +239,7 @@ void FontReader::Add(int width, int height, int count, int bits, size_t cellByte
         }
     }
     for (const GameFont& other : Fonts)
-        if (other.Width == width && other.Height == height && other.Shades == font.Shades) return;
+        if (other.Width == font.Width && other.Height == font.Height && other.Shades == font.Shades) return;
     PixelsLeft -= all;
     Fonts.push_back(std::move(font));
 }

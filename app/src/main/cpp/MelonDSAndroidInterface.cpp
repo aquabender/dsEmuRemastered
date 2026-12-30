@@ -1,7 +1,9 @@
 #include "JniEnvHandler.h"
+#include "LetterOutlines.h"
 #include "UriFileHandler.h"
 #include "MelonDS.h"
 #include "OpenGLContext.h"
+#include "renderer/SmoothLetters.h"
 
 JniEnvHandler* jniEnvHandler;
 
@@ -18,6 +20,9 @@ Java_me_magnum_melonds_MelonDSAndroidInterface_setup(JNIEnv* env, jobject thiz, 
     jniEnvHandler = new JniEnvHandler(vm);
     androidUriFileHandler = env->NewGlobalRef(uriFileHandler);
     fileHandler = new UriFileHandler(jniEnvHandler, androidUriFileHandler);
+
+    LetterOutlines::Setup(env);
+    Twinleaf::SmoothLetters::Typeface = LetterOutlines::Get;
 
     auto* openGlContext = new OpenGLContext();
     openGlContext->InitContext(0);

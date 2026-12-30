@@ -3,7 +3,9 @@
 #include <chrono>
 #include <cmath>
 #include <fstream>
+#include <functional>
 #include <iterator>
+#include <numeric>
 #include <random>
 #include <set>
 #include <stdio.h>
@@ -18,6 +20,7 @@
 #include "GlyphFinder.h"
 #include "LetterPen.h"
 #include "SoftPen.h"
+#include "TypefacePen.h"
 
 using namespace Twinleaf;
 
@@ -80,6 +83,7 @@ std::vector<GameFont> Expected(const std::vector<u8>& data)
     {
         GameFont font;
         font.Width = number(), font.Height = number(), font.Count = number();
+        for (int cell = 0; cell < font.Count; cell++, at += 2) font.Characters.push_back(u16(data[at] | data[at + 1] << 8));
         const size_t size = size_t(font.Width) * font.Height * font.Count;
         font.Shades.assign(data.begin() + ptrdiff_t(at), data.begin() + ptrdiff_t(at + size));
         at += size;
@@ -90,7 +94,7 @@ std::vector<GameFont> Expected(const std::vector<u8>& data)
 
 bool Same(const GameFont& a, const GameFont& b)
 {
-    return a.Width == b.Width && a.Height == b.Height && a.Count == b.Count && a.Shades == b.Shades;
+    return a.Width == b.Width && a.Height == b.Height && a.Count == b.Count && a.Shades == b.Shades && a.Characters == b.Characters;
 }
 
 /// Draws a cell from digits, where a dot is clear.
@@ -154,13 +158,15 @@ std::vector<u8> MakeFont(int side, size_t cellBytes, const std::vector<u8>& pict
     return file;
 }
 
-/// Puts a file into an archive, where it is alone.
-std::vector<u8> MakeArchive(const std::vector<u8>& file)
+/// Puts a file into an archive, where it is alone. The archive can say that it has it many times.
+std::vector<u8> MakeArchive(const std::vector<u8>& file, int copies = 1)
 {
-    std::vector<u8> all(52);
-    memcpy(&all[0], "NARC", 4), memcpy(&all[16], "BTAF", 4), memcpy(&all[36], "BTNF", 4), memcpy(&all[44], "GMIF", 4);
-    all[12] = 16, all[20] = 20, all[24] = 1, all[40] = 8;
-    Put(all, 32, u32(file.size()));
+    const size_t names = 28 + size_t(copies) * 8, data = names + 8;
+    std::vector<u8> all(data + 8);
+    memcpy(&all[0], "NARC", 4), memcpy(&all[16], "BTAF", 4), memcpy(&all[names], "BTNF", 4), memcpy(&all[data], "GMIF", 4);
+    all[12] = 16, all[names + 4] = 8;
+    Put(all, 20, u32(names - 16)), Put(all, 24, u32(copies));
+    for (int i = 0; i < copies; i++) Put(all, 32 + size_t(i) * 8, u32(file.size()));
     all.insert(all.end(), file.begin(), file.end());
     return all;
 }
@@ -309,6 +315,283 @@ void ReadBrokenFiles(const std::vector<u8>& rom, const std::vector<GameFont>& ex
     }
     printf("%d broken files read, the longest in %.1f ms, %d fonts still whole\n", rounds, longest, found);
     CHECK(longest < 400, "a broken file took %.0f ms", longest);
+}
+
+void AddBlock(std::vector<u8>& file, const char* name, const std::vector<u16>& values)
+{
+    const size_t at = file.size();
+    file.resize(at + 8 + values.size() * 2);
+    memcpy(&file[at], name, 4), memcpy(&file[at + 8], values.data(), values.size() * 2);
+    Put(file, at + 4, u32(8 + values.size() * 2));
+}
+
+void ReadCharacters(const std::vector<u8>& rom)
+{
+    for (const GameFont& font : ReadAll(rom.data(), rom.size()))
+        CHECK(font.Numbers == (font.Count == 40 ? GameFont::Windows1252 : GameFont::Utf16), "the numbers of %d letters mean %d", font.Count, font.Numbers);
+
+    // Every kind of map in one font, with entries that lead nowhere.
+    std::vector<u8> file = MakeFont(8, 8, std::vector<u8>(64, 0x5A));
+    AddBlock(file, "FNIF", {0, 0, 0, 2 << 8});
+    AddBlock(file, "PAMC", {'A', 'B', 0, 0, 0, 0, 2});
+    AddBlock(file, "PAMC", {0x3040, 0x3043, 1, 0, 0, 0, 0xFFFF, 0, 2, 9});
+    AddBlock(file, "PAMC", {0, 0xFFFF, 2, 0, 0, 0, 3, 'x', 5, 'y', 5, 'z', 7});
+    AddBlock(file, "PAMC", {0, 0xFFFF, 2, 0, 0, 0, 100, 'q', 6});
+    AddBlock(file, "PAMC", {9, 3, 0, 0, 0, 0, 1});
+    AddBlock(file, "PAMC", {'n', 'o', 3, 0, 0, 0, 1});
+    AddBlock(file, "PAMC", {'c'});
+    const auto game = [](const std::vector<u8>& font) { return MakeGame({{"font", font}}); };
+    auto fonts = ReadAll(game(file).data(), game(file).size());
+    const std::vector<u16> right = {0x3041, 0, 'A', 'B', 0, 'x', 'q', 'z'};
+    CHECK(fonts.size() == 1 && fonts[0].Characters == right && fonts[0].Numbers == GameFont::ShiftJis, "the maps were not understood");
+
+    // Without a map there are letters, but nobody knows which ones.
+    fonts = ReadAll(game(MakeFont(8, 8, std::vector<u8>(64, 0x5A))).data(), game(MakeFont(8, 8, std::vector<u8>(64, 0x5A))).size());
+    CHECK(fonts.size() == 1 && fonts[0].Characters == std::vector<u16>(8), "characters came from nowhere");
+
+    // Damaged files can have much more to read than there is.
+    for (int i = 0; i < 900; i++) AddBlock(file, "PAMC", {0, 0xFFFF, 0, 0, 0, 0, 0});
+    std::vector<u8> nested(100, 7);
+    for (int depth = 0; depth < 4; depth++) nested = MakeArchive(nested, 3000);
+    for (const auto& large : {file, nested})
+    {
+        const auto all = game(large);
+        const double start = Now();
+        ReadAll(all.data(), all.size());
+        CHECK(Now() - start < 3000, "a damaged file took %.0f ms", Now() - start);
+    }
+}
+
+/// A typeface with the strokes of a font, as thin lines from pixel to pixel. `cellOf` can say that a character looks like
+/// another cell than its own one, or like none with -1.
+GameLetters::Typeface TypefaceOf(const GameFont& font, const std::function<int(int character, int cell)>& cellOf = {})
+{
+    return [&font, cellOf](u16 character, GameFont::Encoding) {
+        TypefacePen::Outline outline;
+        int cell = int(std::find(font.Characters.begin(), font.Characters.end(), character) - font.Characters.begin());
+        if (cellOf) cell = cellOf(character, cell);
+        if (cell < 0 || cell >= font.Count) return outline;
+        const auto ink = [&](int x, int y) { return x >= 0 && y >= 0 && x < font.Width && y < font.Height && font.Cell(cell)[y * font.Width + x] == 1; };
+        for (int y = 0; y < font.Height; y++)
+            for (int x = 0; x < font.Width; x++)
+            {
+                if (!ink(x, y)) continue;
+                // Ten pixels are one unit.
+                const float cx = float(x) / 10, cy = float(y) / 10, half = 0.01f;
+                outline.push_back({{cx - half, cy - half}, {cx + half, cy - half}, {cx + half, cy + half}, {cx - half, cy + half}});
+                if (ink(x + 1, y)) outline.push_back({{cx, cy - half}, {cx + 0.1f, cy - half}, {cx + 0.1f, cy + half}, {cx, cy + half}});
+                if (ink(x, y + 1)) outline.push_back({{cx - half, cy}, {cx + half, cy}, {cx + half, cy + 0.1f}, {cx - half, cy + 0.1f}});
+                for (const int side : {-1, 1})
+                    if (ink(x + side, y + 1) && !ink(x + side, y) && !ink(x, y + 1))
+                    {
+                        const float to = cx + float(side) / 10;
+                        outline.push_back({{cx - half, cy}, {cx + half, cy}, {to + half, cy + 0.1f}, {to - half, cy + 0.1f}});
+                    }
+            }
+        return outline;
+    };
+}
+
+/// How much of each pixel of the cell a picture covers, without the margin.
+std::vector<double> CoverOf(const std::vector<u8>& picture, int bytes, int first, const LetterFont::Cell& cell, int scale)
+{
+    std::vector<double> cover(size_t(cell.Width) * cell.Height);
+    const int across = (cell.Width + LetterPen::Margin * 2) * scale;
+    for (int y = 0; y < cell.Height * scale; y++)
+        for (int x = 0; x < cell.Width * scale; x++)
+            cover[size_t(y / scale) * cell.Width + x / scale] += picture[(size_t(y + LetterPen::Margin * scale) * across + x + LetterPen::Margin * scale) * bytes + first] / 255. / (scale * scale);
+    return cover;
+}
+
+/// The covers of strokes from digits, as the pen gets them.
+std::vector<u8> Cover(const std::string& cell)
+{
+    std::vector<u8> cover;
+    for (const char c : cell) cover.push_back(c == '.' ? 0 : 255);
+    return cover;
+}
+
+void FitTypeface()
+{
+    using Point = TypefacePen::Point;
+    const auto line = [](float x0, float y0, float x1, float y1) {
+        const bool upright = std::abs(y1 - y0) > std::abs(x1 - x0);
+        const float w = upright ? 0.01f : 0, h = upright ? 0 : 0.01f;
+        std::vector<Point> points = {{x0 - w, y0 - h}, {x1 - w, y1 - h}, {x1 + w, y1 + h}, {x0 + w, y0 + h}};
+        float area = 0;
+        for (int i = 0; i < 4; i++) area += points[i].X * points[(i + 1) % 4].Y - points[(i + 1) % 4].X * points[i].Y;
+        if (area < 0) std::reverse(points.begin(), points.end());
+        return points;
+    };
+    constexpr int S = 20;
+    /// The runs of ink in a row or a column of a picture, in DS pixels without the margin.
+    const auto runs = [](const std::vector<u8>& picture, int width, int height, bool row, float where) {
+        const int across = (width + 2) * S, lines = (height + 2) * S, at = int((where + 1) * S);
+        std::vector<std::pair<double, double>> found;
+        for (int i = 0, inside = 0; i < (row ? across : lines); i++)
+        {
+            const bool ink = picture[row ? size_t(at) * across + i : size_t(i) * across + at] >= 128;
+            if (ink && !inside) found.push_back({double(i) / S - 1, 0});
+            if (ink) found.back().second = double(i + 1) / S - 1;
+            inside = ink;
+        }
+        return found;
+    };
+    const auto near = [](double a, double b, double most = 0.12) { return std::abs(a - b) <= most; };
+
+    // An H with thick strokes. It fills the box of the letter, its strokes are as thick as they should be, and round.
+    std::string h;
+    for (int y = 0; y < 14; y++) h += y == 6 || y == 7 ? "############" : "##........##";
+    TypefacePen thick;
+    for (int i = 0; i < 5; i++) thick.Learn(Cover(h).data(), 12, 14);
+    const TypefacePen::Outline shapeOfH = {line(0, 0, 0, 0.7f), line(0.5f, 0, 0.5f, 0.7f), line(0, 0.33f, 0.5f, 0.33f)};
+    auto picture = TypefacePen::Paint(thick.Fit(shapeOfH, Cover(h).data(), 12, 14), 12, 14, S);
+    CHECK(picture.size() == size_t(14 * S) * 16 * S, "the picture has %zu bytes", picture.size());
+    auto row = runs(picture, 12, 14, true, 3), column = runs(picture, 12, 14, false, 0.95f);
+    CHECK(row.size() == 2 && near(row[0].first, 0) && near(row[0].second, 1.9) && near(row[1].first, 10.1) && near(row[1].second, 12), "the strokes of H are at the wrong places");
+    CHECK(column.size() == 1 && near(column[0].first, 0) && near(column[0].second, 14), "H is not as high as it should be");
+    CHECK(runs(picture, 12, 14, true, 0.1f).size() == 2 && runs(picture, 12, 14, true, 0.1f)[0].first > 0.25 && runs(picture, 12, 14, true, 0.1f)[0].second < 1.65, "the ends of H are not round");
+
+    // The same letter in thin strokes, and with soft edges that end in the middle of a pixel.
+    std::string thinH;
+    for (int y = 0; y < 14; y++) thinH += y == 6 ? "############" : "#..........#";
+    TypefacePen thin;
+    for (int i = 0; i < 5; i++) thin.Learn(Cover(thinH).data(), 12, 14);
+    row = runs(TypefacePen::Paint(thin.Fit(shapeOfH, Cover(thinH).data(), 12, 14), 12, 14, S), 12, 14, true, 3);
+    CHECK(row.size() == 2 && near(row[0].second - row[0].first, 1.1), "thin strokes are not thin");
+    std::vector<u8> soft = Cover(h);
+    for (int y = 0; y < 14; y++) soft[size_t(y) * 12] = 128;
+    row = runs(TypefacePen::Paint(thick.Fit(shapeOfH, soft.data(), 12, 14), 12, 14, S), 12, 14, true, 3);
+    CHECK(row.size() == 2 && near(row[0].first, 0.5), "the soft edge of H was not seen");
+
+    // Many strokes one above the other in a font with thick ones. There has to be something left between them.
+    const std::string close = "########" "########" "##......" "########" "##......" "########" "##......" "########" "########";
+    const TypefacePen::Outline comb = {line(0, 0, 0, 0.45f), line(0, 0, 0.4f, 0), line(0, 0.15f, 0.4f, 0.15f), line(0, 0.3f, 0.4f, 0.3f), line(0, 0.45f, 0.4f, 0.45f)};
+    column = runs(TypefacePen::Paint(thick.Fit(comb, Cover(close).data(), 8, 9), 8, 9, S), 8, 9, false, 5);
+    CHECK(column.size() == 4, "strokes that are close to each other became %zu", column.size());
+    for (size_t i = 0; i + 1 < column.size(); i++) CHECK(column[i + 1].first - column[i].second > 0.6, "only %.2f is left between two strokes", column[i + 1].first - column[i].second);
+
+    // Two short strokes stay apart, and a narrow letter does not become a wide one.
+    const TypefacePen::Outline marks = {line(0, 0, 0, 0.2f), line(0.2f, 0, 0.2f, 0.2f)};
+    row = runs(TypefacePen::Paint(thin.Fit(marks, Cover("#..#" "#..#" "#..#").data(), 4, 3), 4, 3, S), 4, 3, true, 1.5f);
+    CHECK(row.size() == 2 && row[1].first - row[0].second > 1.2, "two short strokes are too close to each other");
+    const TypefacePen::Outline narrow = {line(0, 0, 0, 0.7f), line(0.2f, 0, 0.2f, 0.7f), line(0, 0, 0.2f, 0), line(0, 0.7f, 0.2f, 0.7f)};
+    row = runs(TypefacePen::Paint(thin.Fit(narrow, Cover(thinH).data(), 12, 14), 12, 14, S), 12, 14, true, 7);
+    CHECK(row.size() == 2 && row[1].second - row[0].first < 8 && near(row[0].first + row[1].second, 12), "a narrow letter became %.1f wide", row.empty() ? 0 : row.back().second - row[0].first);
+    // A single stroke stays one, wherever the box ends.
+    row = runs(TypefacePen::Paint(thin.Fit({line(0, 0, 0, 0.7f)}, Cover(thinH).data(), 12, 14), 12, 14, S), 12, 14, true, 7);
+    CHECK(row.size() == 1 && near(row[0].second - row[0].first, 1.1) && near(row[0].first + row[0].second, 12), "a single stroke did not stay one");
+
+    // Nothing can be said about these.
+    CHECK(thin.Fit({}, Cover(h).data(), 12, 14).Lines.empty() && thin.Fit(shapeOfH, Cover(std::string(168, '.')).data(), 12, 14).Lines.empty()
+        && thin.Fit({{{0, 0}, {1, 0}}}, Cover(h).data(), 12, 14).Lines.empty(), "a letter came from nothing");
+    CHECK(thin.Fit(shapeOfH, Cover(std::string(168, '#')).data(), 12, 14).Lines.empty(), "a filled box became a letter");
+
+    // A flat pen, a larger one, and lines around a hole.
+    const auto area = [](const std::vector<u8>& ink) { return std::accumulate(ink.begin(), ink.end(), 0.) / 255 / S / S; };
+    const TypefacePen::Letter dot = {{{{5, 5}, {5.01f, 5}, {5.01f, 5.01f}, {5, 5.01f}}}, {2, 1}};
+    CHECK(near(area(TypefacePen::Paint(dot, 10, 10, S)), M_PI * 2, 0.1) && near(area(TypefacePen::Paint(dot, 10, 10, S, 1)), M_PI * 6, 0.2), "a flat pen has %.2f and %.2f", area(TypefacePen::Paint(dot, 10, 10, S)), area(TypefacePen::Paint(dot, 10, 10, S, 1)));
+    std::vector<Point> outside = {{1, 1}, {9, 1}, {9, 9}, {1, 9}}, inside = {{3, 3}, {3, 7}, {7, 7}, {7, 3}};
+    CHECK(near(area(TypefacePen::Paint({{outside, inside}, {}}, 10, 10, S)), 48, 0.4), "the hole has the wrong size");
+    std::reverse(inside.begin(), inside.end());
+    CHECK(near(area(TypefacePen::Paint({{outside, inside}, {}}, 10, 10, S)), 64, 0.4), "a line in the ink made a hole");
+}
+
+/// The thin font with a frame around each letter, in the color `frame`.
+GameFont Framed(const GameFont& font, u8 ink, u8 frame)
+{
+    GameFont framed;
+    framed.Width = font.Width + 2, framed.Height = font.Height + 2, framed.Count = font.Count, framed.Characters = font.Characters;
+    for (int cell = 0; cell < font.Count; cell++)
+        for (int y = -1; y <= font.Height; y++)
+            for (int x = -1; x <= font.Width; x++)
+            {
+                const auto at = [&](int atX, int atY) { return atX >= 0 && atY >= 0 && atX < font.Width && atY < font.Height && font.Cell(cell)[atY * font.Width + atX]; };
+                bool beside = false;
+                for (int i = 0; i < 9; i++) beside |= at(x - 1 + i % 3, y - 1 + i / 3);
+                framed.Shades.push_back(at(x, y) ? ink : beside ? frame : 0);
+            }
+    return framed;
+}
+
+void DrawTypeface(const std::vector<GameFont>& expected)
+{
+    constexpr int S = 8;
+    const GameFont& thin = expected[0];
+    const auto draw = [&](const std::vector<GameFont>& fonts, const GameLetters::Typeface& typeface) {
+        GameLetters letters(fonts, typeface);
+        std::vector<std::vector<u8>> pictures;
+        for (int font = 0; font < int(letters.GetFonts().size()); font++)
+            for (int cell = 0; cell < int(letters.GetFonts()[font].Cells.size()); cell++) pictures.push_back(letters.Draw(font, cell, S));
+        return pictures;
+    };
+    const auto count = [](const auto& a, const auto& b) { int differ = 0; for (size_t i = 0; i < a.size(); i++) differ += a[i] != b[i]; return differ; };
+
+    // The letters of the typeface lie where the pixels of the game are, in all kinds of fonts.
+    for (const GameFont& font : {thin, expected[1], expected[2], Framed(thin, 1, 2), Framed(thin, 2, 1)})
+    {
+        GameLetters letters({font}, TypefaceOf(thin));
+        CHECK(letters.GetFonts().size() == 1, "%zu fonts from one", letters.GetFonts().size());
+        if (letters.GetFonts().empty()) continue;
+        const LetterFont& look = letters.GetFonts()[0];
+        const auto before = draw({font}, {}), now = draw({font}, TypefaceOf(thin));
+        CHECK(count(before, now) * 10 >= int(now.size()) * 9, "only %d of %zu letters are from the typeface", count(before, now), now.size());
+        size_t at = 0;
+        double wrong = 0, all = 0;
+        for (size_t cell = 0; cell < look.Cells.size(); cell++)
+        {
+            const auto& size = look.Cells[cell];
+            const auto ink = CoverOf(now[cell], 2, 0, size, S), shadow = CoverOf(now[cell], 2, 1, size, S);
+            for (size_t i = 0; i < ink.size(); i++)
+            {
+                const u8 pixel = look.Pixels[at + i];
+                const bool shade = look.Cover == std::vector<float>{0} && pixel == 2;
+                const double cover = pixel == 1 ? 1 : pixel && !shade ? look.Cover[pixel - 2] : 0;
+                wrong += std::abs(ink[i] - cover), all++;
+                CHECK(pixel != 1 || ink[i] > 0.4, "letter %zu has %.2f where it should have ink", cell, ink[i]);
+                if (shade) CHECK(shadow[i] > 0.3, "letter %zu has %.2f where it should have a shadow", cell, shadow[i]);
+                if (!pixel) CHECK(shadow[i] < 0.65, "letter %zu has %.2f of a shadow where it should have none", cell, shadow[i]);
+            }
+            at += ink.size();
+        }
+        CHECK(wrong / all < 0.1, "the letters are %.3f away from the ones of the game", wrong / all);
+    }
+
+    // A shadow to one side still is the letter once more.
+    for (const auto& picture : draw({expected[2]}, TypefaceOf(thin)))
+    {
+        const int across = int(picture.size() / 2) / ((10 + 2) * S);
+        for (int y = S; y < 12 * S; y++)
+            for (int x = S; x < across; x++)
+            {
+                const int ink = picture[size_t(y * across + x) * 2], moved = picture[size_t((y - S) * across + x - S) * 2];
+                CHECK(picture[size_t(y * across + x) * 2 + 1] == moved * (255 - ink) / 255, "the shadow is another letter");
+            }
+    }
+
+    // Fonts whose numbers mean something else keep their look, and so do fonts of which the typeface has too little.
+    for (const int moved : {1, 7, 20})
+        CHECK(count(draw({thin}, {}), draw({thin}, TypefaceOf(thin, [&](int, int cell) { return (cell + moved) % thin.Count; }))) == 0, "letters moved by %d were taken", moved);
+    CHECK(count(draw({thin}, {}), draw({thin}, TypefaceOf(thin, [](int character, int cell) { return character >= 'a' && character < 'a' + 20 ? cell : -1; }))) == 0, "20 letters were enough");
+    CHECK(count(draw({thin}, {}), draw({thin}, TypefaceOf(thin, [](int character, int cell) { return character >= 'A' && character <= 'Z' ? cell : -1; }))) >= 24, "26 letters were not enough");
+    // Right punctuation does not help letters that are wrong.
+    CHECK(count(draw({thin}, {}), draw({thin}, TypefaceOf(thin, [](int character, int cell) { return isalnum(character) ? (cell + 5) % 62 : cell; }))) == 0, "the punctuation was enough");
+    // A single sign that is something else keeps its look too.
+    const auto one = draw({thin}, TypefaceOf(thin, [](int character, int cell) { return character == 'L' ? cell - 'L' + 'P' : cell; }));
+    const auto all = draw({thin}, TypefaceOf(thin)), none = draw({thin}, {});
+    CHECK(count(one, all) == 1 && count(one, none) == count(all, none) - 1, "a wrong sign was taken, or changed others: %d, %d, %d", count(one, all), count(one, none), count(all, none));
+
+    // The second of two fonts can know what the first one does not say.
+    GameFont silent = thin;
+    std::fill(silent.Characters.begin(), silent.Characters.end(), 0);
+    CHECK(count(draw({silent}, TypefaceOf(thin)), none) == 0, "letters without a number were taken");
+    CHECK(count(draw({silent, thin}, TypefaceOf(thin)), all) == 0, "the numbers of the second font were not used");
+    // The typeface has to know what the numbers mean.
+    GameFont other = thin;
+    other.Numbers = GameFont::ShiftJis;
+    std::set<int> asked;
+    draw({other}, [&](u16, GameFont::Encoding numbers) { asked.insert(numbers); return TypefacePen::Outline(); });
+    CHECK(asked == std::set<int>{GameFont::ShiftJis}, "the typeface was asked for other numbers");
 }
 
 void SortOut(const std::vector<GameFont>& expected)
@@ -764,8 +1047,10 @@ void DrawSoftLetters(const std::vector<GameFont>& expected)
 /// The letters look the same whether a thread has prepared them or not, and nobody waits for that thread.
 void DrawBesideThread(const std::vector<GameFont>& expected)
 {
+    // The typeface has two thirds of the letters. For the others the strokes have to be found.
     const std::vector<GameFont> soft = {expected[1], expected[3]};
-    GameLetters alone(soft);
+    const auto typeface = TypefaceOf(expected[0], [](int character, int cell) { return character % 3 ? cell : -1; });
+    GameLetters alone(soft, typeface);
     std::vector<std::vector<u8>> pictures;
     for (int font = 0; font < int(alone.GetFonts().size()); font++)
         for (int cell = 0; cell < int(alone.GetFonts()[font].Cells.size()); cell++) pictures.push_back(alone.Draw(font, cell, 3));
@@ -774,7 +1059,7 @@ void DrawBesideThread(const std::vector<GameFont>& expected)
     double left = 0;
     for (int round = 0; round < 40; round++)
     {
-        GameLetters letters(soft);
+        GameLetters letters(soft, typeface);
         letters.Prepare();
         letters.Prepare();
         size_t index = 0;
@@ -791,7 +1076,7 @@ void DrawBesideThread(const std::vector<GameFont>& expected)
             CHECK(picture == pictures[at], "letter %zu changed beside the thread", at);
         }
         const double start = Now();
-        if (round % 4 == 3) { GameLetters gone(soft); gone.Prepare(); }
+        if (round % 4 == 3) { GameLetters gone(soft, typeface); gone.Prepare(); }
         left = std::max(left, Now() - start);
     }
     printf("beside the thread: %d letters came one moment later, %.1f ms to end it\n", waited, left);
@@ -1132,6 +1417,7 @@ int main(int argc, char** argv)
     part("broken", [&] { ReadBrokenFiles(rom, expected); });
     part("sort", [&] { SortOut(expected); });
     part("draw", [&] { DrawLetters(expected); });
+    part("typeface", [&] { ReadCharacters(rom); FitTypeface(); DrawTypeface(expected); });
     part("soft", [&] { FindStrokes(); DrawSoftLetters(expected); });
     part("thread", [&] { DrawBesideThread(expected); });
     part("find", [&] { FindOnScreens(expected); });

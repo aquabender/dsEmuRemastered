@@ -23,6 +23,8 @@ public:
     static std::atomic<int> Known;
     /// How many of them it draws on the screens right now.
     static std::atomic<int> Drawn;
+    /// The typeface that letters are drawn with. Set it before the first game.
+    static GameLetters::Typeface Typeface;
 
     /// Forgets the game. Call it while no game runs.
     static void Reset();

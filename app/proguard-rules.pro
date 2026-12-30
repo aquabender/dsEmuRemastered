@@ -43,6 +43,9 @@
 -keep class me.magnum.melonds.common.UriFileHandler {
     public int open(java.lang.String, java.lang.String);
 }
+-keep class me.magnum.melonds.common.LetterOutlines {
+    public static float[] of(int, int);
+}
 -keep interface me.magnum.melonds.common.camera.DSiCameraSource { *; }
 
 # Migration fields. These rules are required for migrations to work properly

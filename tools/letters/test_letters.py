@@ -51,7 +51,8 @@ def main():
     end = g.add_files(rom, content, 0x400)
     facts = pack('<I', len(fonts))
     for font in fonts:
-        facts += pack('<3I', len(font[0][0]), len(font[0]), len(font)) + bytes(shade for cell in font for row in cell for shade in row)
+        facts += pack('<3I', len(font[0][0]), len(font[0]), len(font)) + g.CHARACTERS[:len(font)].encode('utf-16-le')
+        facts += bytes(shade for cell in font for row in cell for shade in row)
 
     with tempfile.TemporaryDirectory() as folder:
         program = Path(folder, 'letter_test')
@@ -62,7 +63,7 @@ def main():
                     '-D_LIBCPP_HARDENING_MODE=_LIBCPP_HARDENING_MODE_EXTENSIVE',
                     *(['-fsanitize=undefined', '-fno-sanitize-recover', '-static-libsan'] if '--checked' in sys.argv else [])]
         sources = [ROOT / 'tools/letters/letter_test.cpp',
-                   *(source / f'{name}.cpp' for name in ('GameFonts', 'GameLetters', 'GlyphFinder', 'LetterPen', 'SoftPen'))]
+                   *(source / f'{name}.cpp' for name in ('GameFonts', 'GameLetters', 'GlyphFinder', 'LetterPen', 'SoftPen', 'TypefacePen'))]
         with tempfile.TemporaryDirectory() as built, ThreadPoolExecutor() as pool:
             parts = [str(Path(built, f'{path.stem}.o')) for path in sources]
             list(pool.map(lambda path, part: subprocess.run(
