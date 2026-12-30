@@ -1,35 +1,38 @@
-# Twinleaf DS · Milestone 7, update 1
+# Twinleaf DS · Milestone 8, part 1
 
 ## 1. What changed and why
 
-[Milestone 7](docs/MILESTONE-7.md) is published as [twinleaf-m7-debug](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m7-debug), and the owner confirmed it on their Thor on 2026-12-29. After that they chose a faster build. **This update is published as [twinleaf-m7-update-1-debug](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m7-update-1-debug), the newest release.** The same code was measured on the owner's Thor in a test app. The owner has not reported on the update in their own app yet.
+The newest release is [twinleaf-m7-update-1-debug](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m7-update-1-debug), the faster emulator. The owner's first numbers from normal play are as expected. **Part 1 of [Milestone 8](docs/MILESTONE-8.md#smooth-letters), smooth letters, is built and tested in the simulator, and it passed a short check on the owner's Thor in the test app. It is not published.**
 
-- **The emulator inside the app is compiled like a finished app** (`RelWithDebInfo`). Every build before had it without any optimization, because Android's tools do that for debug apps. Menus and library stay a debug build, so the tests can still look into the app.
-- **Graphics → Speed has a second line:** processor time per picture, power and temperature of the battery, from the last minute of normal play.
-- At normal speed, the app needs 24 to 34 percent less processor time, measured in six places of Prism Studio and of the owner's two games. With fast forward on Max, it makes 1.5 to 2.1 times as many pictures. That was on the PC. [On the Thor](docs/TESTS.md#on-the-thor-in-the-test-app), the processor has 28 to 37 percent less to do, the whole device uses 22 to 33 percent less power in the two games, and fast forward is 2.7 to 3.6 times as fast. After 8 minutes in Phantom Hourglass with everything on, the processor is at 50 °C instead of 64 °C.
+- **Graphics → Letters** has Original and Smooth for every game. The app reads the letters from the file of the game, draws them again with round edges, and puts them in the place of the old ones on the finished 2D screens. Shape, place and color stay.
+- It knows two kinds of fonts: NFTR, the format of Nintendo's own tools, and the one of Animal Crossing: Wild World. In every other game, the row says that the letters stay as they are.
+- It is off at first, and then the picture is the same as before, pixel by pixel.
+- HD packs already had a search for letters on the screens. It is shared now, looks only at lines that have changed, and two faults of it are gone.
 
-**A rule of the owner since 2026-12-29:** ask them five questions about what you are going to code before you start anything new, and start after the answers. The [plan](docs/MILESTONE-7.md#update-1--a-faster-emulator) has the five answers for this update.
+**A rule of the owner since 2026-12-29:** ask them five questions about what you are going to code before you start anything new, and start after the answers. The [plan](docs/MILESTONE-8.md#the-owners-answers) has the five answers for this milestone. They also cover part 2, the textures tab.
 
 ## 2. Files
 
-Changed since the release before it (twinleaf-m7-debug, app code 76d7065b), in 95afc406 and 17b1ae81:
+Changed since the release before it (twinleaf-m7-update-1-debug, app code 17b1ae81):
 
-- **Gradle:** `app/build.gradle.kts` (`-DCMAKE_BUILD_TYPE=RelWithDebInfo` for the debug app).
-- **CMake:** `app/CMakeLists.txt`, only a comment.
-- **JNI:** `app/src/main/cpp/MelonDSAndroidJNI.cpp` (seven switches that two threads share are atomic, and `getPlayed` counts the pictures of normal play).
-- **C/C++:** `app/src/main/cpp/renderer/GPU3D_OpenGL.cpp` (`GetLine` turns one pixel at a time, with the same result). The core did not change.
-- **Kotlin:** new `ui/emulator/render/PlayCost.kt` (the numbers for the menu). Changed: `MelonEmulator.kt`, `ui/emulator/EmulatorActivity.kt` (reads them once a second and shows them).
-- **Test app for a real device, after the release:** `app/build.gradle.kts` (`-PtestApp`, `-PplainEmulator`), new `app/src/testApp/` and `tools/device/speed_test.py`.
-- **Tests and tools:** new `app/src/test/java/me/magnum/melonds/PlayCostTest.kt`, and the part `speed` in `tools/menu/menu_test.py`. Two older checks looked at the wrong thing and are corrected: one in `tools/menu/one_panel_test.py`, one in `tools/textures/texture_test.cpp`.
+- **Gradle:** `app/build.gradle.kts` (`-PtestApp` and `-PplainEmulator` for tests on a real device; the normal build is the same).
+- **CMake:** `app/CMakeLists.txt` (the new files, one more line in the copy of the core's geometry code, more optimization for the two pens and the search).
+- **JNI:** `app/src/main/cpp/MelonDSAndroidJNI.cpp` (`setLetters`, `getKnownLetters`, `getDrawnLetters`).
+- **C/C++**, in `app/src/main/cpp/renderer/`: new `GameFonts` (reads the fonts), `GameLetters` (what their colors mean), `LetterPen` and `SoftPen` (draw thin and soft letters), `SmoothLetters` (the choice, and when to read), `ScreenLetters` (puts the letters of packs and games on the screens). Changed: `GlyphFinder` (the search), `PackCompositor` (gave its letters away) and `GPU_OpenGL.cpp` (calls the new part). The core did not change.
+- **Kotlin:** `MelonEmulator.kt`, `profiles/GameProfile.kt`, `profiles/GraphicsChoice.kt`, `profiles/ProfileStore.kt`, `ui/menu/GameMenu.kt`, `ui/emulator/EmulatorActivity.kt`, `ui/emulator/EmulatorMenu.kt`, `ui/emulator/EmulatorViewModel.kt`, `ui/romlist/LibraryMenu.kt`.
+- **Tests and tools:** new `tools/letters/`, the scene Prism Letters in `tools/panel-test/` (`letters.c`, `letters_art.py`, `letters.bin`, `letters.files`), `tools/device/speed_test.py` and `app/src/testApp/`. Changed: `tools/menu/library_test.py` (nine scenes now), `tools/packs/glyph_test.cpp`, `tools/check_shaders.py`, `GraphicsChoiceTest.kt`.
 
 ## 3. Build status
 
-Passing. It is built for all processor types from 17b1ae81, SHA-256 `d6773d220e0aadd6717892c61002d63f174356cdc4f78b25bff2a27035a5a05d`. The local package is `../Milestone-7-update-1/`. Both files were read back from the public links, and their hashes match.
+Passing. It is built for all processor types from 8c79fd19, SHA-256 `1c506c083b170849d2b007da0f41e3d48921bf5b29837318477bbf8167ca81f3`. The local package is `../Milestone-8-part-1/`.
 
-All 86 JVM tests, all 21 instrumentation tests and every older test in the simulator passed, on exactly this file. One check of tools/menu/one_panel_test.py had a fault of its own and is corrected. The pictures are the same as in the released Milestone 7.
+Every test passed on this file: 86 unit tests, 52 shaders, the tests of the older milestones, `tools/letters/test_letters.py`, and `tools/letters/scene_test.py` with 47 of 47 checks. While the choice is Original, every still picture is the same as in the published build. The [test report](docs/TESTS.md#milestone-8-part-1--smooth-letters) has all numbers, also those from the owner's Thor.
 
 ## 4. Known bugs and open points
 
+- **Smooth letters:** texts that are pictures, that a game fades, or that belong to the 3D world keep their pixels. So do letters that touch each other. A shadow that a game makes by writing the same text twice stays behind the smooth letter. Very small, dense signs in a thin font can look clumsy. One letter can keep its old look for one picture. See the [list](docs/MILESTONE-8.md#smooth-letters).
+- **The reader of the letters has no limit for how many files it opens inside others.** Only a game file made for that could keep it busy, for 4 ms in each picture. A limit belongs into the next build (`FontReader::Look`).
+- **What smooth letters cost:** on the owner's Thor, about 0.3 ms more processor time per picture in the two games, and about 0.1 W more for the whole device. A new page of text costs 1.5 ms once.
 - **Sharper textures and light cost about 0.7 W on the Thor** when all of them are on Strong at 4×, measured in one place of each of the two games. The graphics chip is then busy for 33 to 40 percent of the time. Heavier places and the battery in daily use are open.
 - The second line of Speed works on the Thor on battery: the owner read 11.6 ms per picture, 2.5 W and 27 °C there. How long the battery lasts is not known.
 - **Sun shadows cannot fit every game.** The sun also shines at night, in caves and in houses. What a game does not send throws no shadow, and the round shadows that games draw themselves stay. See the [list](docs/MILESTONE-7.md#sun-shadows).
@@ -62,12 +65,13 @@ All 86 JVM tests, all 21 instrumentation tests and every older test in the simul
 
 ## 5. Exact next step
 
-1. **The owner's report** on the update in normal play is partly in: the numbers in the menu are as expected. How long the battery lasts and whether **System** shows a new crash or problem is open. The published build is in their own app since 2026-12-29. Tests on their Thor need their word each time that it is free, being plugged in is not enough. [DEVICE-TESTS.md](docs/DEVICE-TESTS.md) has their five answers, the rules and the commands. Speed and heat are measured.
-2. **Go on with [Milestone 8](docs/MILESTONE-8.md), part 1, smooth letters.** The owner answered the five questions on 2026-12-29 and gave the go-ahead with them. The textures tab comes after it, as its own release. Publishing needs a yes for each build.
-3. If the owner reports from the Thor on the [list of checks](docs/TESTS.md#thor-verification-15), act on that first. For the library, start with `ui/romlist/LibraryPanels.kt` (panels, pad, which game is chosen) and `LibraryMenu.kt` (content of the tabs). For the menu in a game, start with `ui/menu/TabbedMenu.kt` and `EmulatorMenu.kt`. For the screens on one panel, start with `impl/layout/OnePanel.kt` and `EmulatorActivity.arrange`. For a panel that stays black, a picture that stands still or a crash while the panels change, start with `EmulatorSurfaceView.kt` and `FrameRenderCoordinator.kt`. For the sides, start with `SideLines.cpp`. For things that the game leaves out, start with `wide3d.txt` and `Widescreen.kt`. For wrong shadows, start with `SunView.cpp` (where the sun stands, what throws a shadow) and `SceneLight.cpp` (what the picture gets). For going on after a game was left, start with `EmulatorViewModel.kt` and `FileSystemSaveStatesRepository.kt`.
+1. **The owner decides about publishing** part 1 of Milestone 8. The steps are under [Publishing a release](#publishing-a-release). Each yes covers one build. The list of checks for the Thor is in the [test report](docs/TESTS.md#thor-verification-16).
+2. **Go on with [Milestone 8](docs/MILESTONE-8.md), part 2, the textures tab** with its export. The owner's five answers cover it. It gets its own release.
+3. If the owner reports from the Thor on the [list of checks](docs/TESTS.md#thor-verification-16) or the [one before it](docs/TESTS.md#thor-verification-15), where the battery and new crashes are still open, act on that first. For letters that look wrong, start with `GlyphFinder.cpp` (which letter goes where) and with `LetterPen.cpp` or `SoftPen.cpp` (how it looks). For the library, start with `ui/romlist/LibraryPanels.kt` (panels, pad, which game is chosen) and `LibraryMenu.kt` (content of the tabs). For the menu in a game, start with `ui/menu/TabbedMenu.kt` and `EmulatorMenu.kt`. For the screens on one panel, start with `impl/layout/OnePanel.kt` and `EmulatorActivity.arrange`. For a panel that stays black, a picture that stands still or a crash while the panels change, start with `EmulatorSurfaceView.kt` and `FrameRenderCoordinator.kt`. For the sides, start with `SideLines.cpp`. For things that the game leaves out, start with `wide3d.txt` and `Widescreen.kt`. For wrong shadows, start with `SunView.cpp` (where the sun stands, what throws a shadow) and `SceneLight.cpp` (what the picture gets). For going on after a game was left, start with `EmulatorViewModel.kt` and `FileSystemSaveStatesRepository.kt`.
+4. **Use the owner's Thor for a short check before each release.** They allow it whenever it is plugged in. [DEVICE-TESTS.md](docs/DEVICE-TESTS.md) has their answers, the rules and the commands. Everything that resets settings and saves or makes the app crash stays in the simulator.
 
 For reports on the sides of a game:
-- **Still wrong somewhere:** ask for the place, a photo and, if possible, a copy of the save file. The owner's copies of Phantom Hourglass and Animal Crossing are in `../my-games/`. They are for the simulator only and must never go into Git, a release or any service.
+- **Still wrong somewhere:** ask for the place, a photo and, if possible, a copy of the save file. The owner's copies of Phantom Hourglass and Animal Crossing are in `../my-games/`. They are for the simulator and for the test app on the owner's own Thor, and must never go into Git, a release or any other place.
 - **Things missing at the sides:** ask whether they appear late or never. The game leaves them out, so look for its limits in the owner's own copy: record the polygons it sends during a walk, find the code that decides, and add a line to `wide3d.txt`. [Update 3](docs/MILESTONE-5.md#update-3) did that for Phantom Hourglass. Never guess an address.
 - **Flicker, or a menu that stays wide:** start with `SideLines.cpp` and the registers of that scene. Single pictures miss flicker. Write a log line in `SideCompositor::Use` whenever `Shown`, a reach or the kind of a line changes, play the scene and take the log out again.
 - **Something wrong on the LCD itself:** compare with the software renderer. A profile with only `{"layout":1}` uses it. The `original` setting ignores the layout.
@@ -81,10 +85,12 @@ $env:ANDROID_HOME = (Get-Item ../sdk).FullName
 $env:GRADLE_USER_HOME = (Resolve-Path ../gradle-cache).Path
 .\gradlew.bat --max-workers=4 :app:assembleGitHubProdDebug :app:testGitHubProdDebugUnitTest :app:assembleGitHubProdDebugAndroidTest
 python -B tools/check_shaders.py
+python -B tools/letters/test_letters.py emulator-5584
 python -B tools/textures/test_textures.py emulator-5584
 python -B tools/light/test_light.py emulator-5584
 python -B tools/widescreen/test_widescreen.py
 python -B tools/states/test_states.py
+python -B tools/letters/scene_test.py emulator-5584
 python -B tools/textures/scene_test.py emulator-5584
 python -B tools/light/picture_test.py emulator-5584
 python -B tools/widescreen/scene_test.py emulator-5584
@@ -95,7 +101,7 @@ python -B tools/states/resume_test.py emulator-5584
 python -B tools/states/resume_test.py emulator-5584 --beside
 ```
 
-The Python lines need the simulator, except for `check_shaders.py`. The last eight also need the installed app and `adb shell "wm size 1920x1080; wm density 260"`, and they refuse to run on a real device. Run them one after the other, because they share the one display. `library_test.py` needs the eight scenes from `tools/panel-test/build.py` in Download/DS and nothing else there, and takes about 15 minutes. It also runs in parts, for example `cards pad`. The parts `stuck` and `endless` of `one_panel_test.py` use the debugger from `JAVA_HOME`.
+The Python lines need the simulator, except for `check_shaders.py`. The last nine also need the installed app and `adb shell "wm size 1920x1080; wm density 260"`, and they refuse to run on a real device. Run them one after the other, because they share the one display. `library_test.py` needs the nine scenes from `tools/panel-test/build.py` in Download/DS and nothing else there, and takes about 15 minutes. It also runs in parts, for example `cards pad`. The parts `stuck` and `endless` of `one_panel_test.py` use the debugger from `JAVA_HOME`.
 
 ## Notes
 

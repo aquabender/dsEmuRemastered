@@ -6,7 +6,7 @@ The simulator cannot tell how fast the Thor is, how warm it gets or how its grap
 | --- | --- |
 | A separate app for the tests? | Yes, beside the app they play with, so that this one stays as it is |
 | Which games may it run? | This project's test scenes, and copies of the owner's two games. The copies are deleted from the Thor after each session |
-| When may the tests use the Thor? | Only when the owner says that it is free. Being plugged in is not enough |
+| When may the tests use the Thor? | Whenever a test needs it, as long as it is plugged in. The owner widened this later the same day. At first it was only when they said that it is free |
 | What comes first? | Speed and heat, the old build against the new one |
 | May published builds go into the owner's own app over the cable? | Yes, but only after they said that the build may be published |
 

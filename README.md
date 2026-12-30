@@ -2,6 +2,20 @@
 
 An Android 13 handheld fork of [melonDS Android 2.0.1](UPSTREAM.md). It keeps the upstream native core, JNI namespace, emulator clock, audio, library and storage picker. The Thor Dual preset adds independent physical display assignment, shared-frame rendering on two panels, configurable scaling and stylus handling. See [progress](docs/PROGRESS.md) and the [test report](docs/TESTS.md).
 
+## Milestone 8 · smooth letters
+
+![Texts with the letters of the game and with smooth ones](docs/avd/letters.jpg)
+
+DS games write their texts with small pictures of letters, and a large panel shows every pixel of them. **Graphics → Letters → Smooth** draws the same letters with round edges, in the full resolution of the picture. Shape, place and color stay.
+
+- The app reads the letters from the file of the game. Nothing in the file changes, and it needs no HD pack.
+- It works with games that keep their letters in Nintendo's common format, and with Animal Crossing: Wild World. In every other game the row says that the letters stay as they are.
+- Every game keeps its own choice, and all of them start with Original. A change shows at once behind the menu.
+- Titles and buttons that are pictures keep their pixels, and so do texts in the 3D world.
+- It needs OpenGL ES 3.1 and a 3D resolution of 2× or more. The letters of an HD pack come first.
+
+This part is built and tested in the simulator, and it passed a short check on the owner's Thor in a [separate test app](docs/DEVICE-TESTS.md). **It is not published yet.** The [plan](docs/MILESTONE-8.md#smooth-letters) says how it works and what stays as it is, and the [test report](docs/TESTS.md#milestone-8-part-1--smooth-letters) what was tested.
+
 ## Milestone 7 · sharper textures and light
 
 Install the APK from the [newest pre-release](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m7-update-1-debug) over the previous build. It has everything from the milestones below too. The owner of this project has confirmed this milestone on a Thor. Its [update 1](docs/MILESTONE-7.md#update-1--a-faster-emulator), the faster emulator, needs 22 to 33 percent less power on that Thor in two games, [measured](docs/TESTS.md#on-the-thor-in-the-test-app) in a test app with the same code. The [plan](docs/MILESTONE-7.md) says how each part works.
