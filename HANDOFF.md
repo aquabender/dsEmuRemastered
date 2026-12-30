@@ -2,7 +2,9 @@
 
 ## 1. What changed and why
 
-The newest release is [twinleaf-m8-part-1-debug](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m8-part-1-debug): part 1 of [Milestone 8](docs/MILESTONE-8.md#smooth-letters), smooth letters. It was tested in the simulator and with five games on the owner's Thor, there in the test app. **The owner has not reported on it yet, and their own app on the Thor may still have the release before it.**
+The newest release is [twinleaf-m8-part-1-update-1-debug](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m8-part-1-update-1-debug): [update 1](docs/MILESTONE-8.md#update-1--thinner-letters) of part 1 of [Milestone 8](docs/MILESTONE-8.md#smooth-letters). It only makes the smooth letters less bold, which the owner asked for after seeing [part 1](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m8-part-1-debug). Update 1 was tested in the simulator. Part 1 was also tested with five games on the owner's Thor, there in the test app. **The owner has not reported on either from normal play yet, and their own app on the Thor may still have twinleaf-m7-update-1-debug.**
+
+What part 1 brought:
 
 - **Graphics → Letters** has Original and Smooth for every game. The app reads the letters from the file of the game, draws them again with the typeface of the device, and puts them in the place of the old ones on the finished 2D screens. Place, size, thickness and color stay.
 - It knows two kinds of fonts: NFTR, the format of Nintendo's own tools, and the one of Animal Crossing: Wild World. In every other game, the row says that the letters stay as they are.

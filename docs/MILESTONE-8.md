@@ -1,12 +1,12 @@
 # Milestone 8 · Smooth letters and a tab for textures
 
-**Status: the owner answered five questions on 2026-12-29, and with that the milestone has its go-ahead. Part 1 is [published](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m8-part-1-debug) since 2026-12-30. It was tested in the simulator and with five games on the owner's Thor, there in the [test app](DEVICE-TESTS.md). The owner's report from normal play is still open. Part 2 comes next.**
+**Status: the owner answered five questions on 2026-12-29, and with that the milestone has its go-ahead. Part 1 is [published](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m8-part-1-debug) since 2026-12-30. It was tested in the simulator and with five games on the owner's Thor, there in the [test app](DEVICE-TESTS.md). [Update 1](#update-1--thinner-letters) is [published](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m8-part-1-update-1-debug) since the same day and makes the letters less bold. The owner's report from normal play is still open. Part 2 comes next.**
 
 ## What it adds
 
 | Part | What you see | State |
 | --- | --- | --- |
-| 1. [Smooth letters](#smooth-letters) | The texts of a game get clean, round edges, without an HD pack | [Published](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m8-part-1-debug), waits for the owner's report |
+| 1. [Smooth letters](#smooth-letters) | The texts of a game get clean, round edges, without an HD pack | [Published](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m8-part-1-update-1-debug) with update 1, waits for the owner's report |
 | 2. Textures tab | All 3D textures that a game has shown, and an export as the start of your own HD pack | Planned, comes after part 1 |
 
 Each part gets its own release.
@@ -64,6 +64,8 @@ If it finds none, the row says that the letters stay as they are. In the library
 Finding out how to draw a letter takes longer than drawing it, so another thread does it beside the game.
 
 ### Update 1 · thinner letters
+
+This is [published](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m8-part-1-update-1-debug).
 
 The first letters had 13 to 19 percent more ink than those of most games, so texts looked bolder than before. The owner saw both side by side on 2026-12-30 and asked for letters that are a bit less bold. Their strokes are 18 percent thinner now. Thirteen fonts of the owner's five games were measured, and eleven of them have 0.94 to 1.01 times the ink of the game. The other two are bold in the game, and there the smooth letters are thinner than the original: the name you enter in Professor Layton (0.77) and the letters with a frame in Mario Kart DS (0.86). The [test report](TESTS.md#milestone-8-part-1-update-1--thinner-letters) has every number.
 

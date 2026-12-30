@@ -1522,7 +1522,7 @@ The owner has not tried it yet. This list goes into the release notes:
 
 ## Milestone 8, part 1, update 1 · thinner letters
 
-App code [e86ddd37](https://github.com/aquabender/dsEmuRemastered/commit/e86ddd37a57eb854b4cf6618615ea83ee68f8326). The numbers come from the PC and the simulator. The owner's Thor was not connected. [What it is about](MILESTONE-8.md#update-1--thinner-letters).
+App code [e86ddd37](https://github.com/aquabender/dsEmuRemastered/commit/e86ddd37a57eb854b4cf6618615ea83ee68f8326). It is [published](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m8-part-1-update-1-debug). Both files were read back from the public links, and their hashes match. In the simulator, the file from there was installed over the release before it, and the settings stayed. The numbers come from the PC and the simulator. The owner's Thor was not connected. [What it is about](MILESTONE-8.md#update-1--thinner-letters).
 
 Only the pen that draws the letters changed. In the finished APK, everything except the library of the emulator is the same as in the build before, byte by byte.
 
