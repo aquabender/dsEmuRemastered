@@ -16,7 +16,7 @@ Each part gets its own release.
 | Question | Answer |
 | --- | --- |
 | Which part first? | The letters. They show up in the games right away, and nobody has to paint anything |
-| How should the letters look? | First: the same shape as in the game, but smooth. After seeing them on the Thor on 2026-12-30, the owner did not like many of these letters and chose another look from pictures: the letters of the device's typeface with round ends, as large and as thick as those of the game |
+| How should the letters look? | First: the same shape as in the game, but smooth. After seeing them on the Thor on 2026-12-30, the owner did not like many of these letters and chose another look from pictures: the letters of the device's typeface with round ends, as large and as thick as those of the game. On the same day they found them a little too bold, so [update 1](#update-1--thinner-letters) made the strokes thinner |
 | Where do the letters come from? | From the game file: Nintendo's common font format, which many games use, and a reader for the format of Animal Crossing. Other games keep their letters |
 | What does the textures tab show? | Every 3D texture that the game has shown since the start, with those on screen first |
 | What does the export give? | An HD pack as a zip that works at once. Every texture is enlarged four times by the app's own filter, with the original beside it to paint over |
@@ -57,11 +57,15 @@ If it finds none, the row says that the letters stay as they are. In the library
 **How a letter gets smooth**
 
 1. The app reads the pictures of the letters from the file of the game, in memory. It finds out what their colors stand for: ink, the soft edge of the ink, a shadow or a frame. A font that is not clear about it is left out. The file also says which character each picture is.
-2. For each character, the app asks the typeface of the device for its outline, in the thinnest cut. It stretches the outline into the place of the game's letter and follows it with a round pen that is as thick as the strokes of this font. So all strokes are equally thick and end round. Where they are close to each other, the pen gets thinner, and the letter stays open.
+2. For each character, the app asks the typeface of the device for its outline, in the thinnest cut. It stretches the outline into the place of the game's letter and follows it with a round pen. Its size depends on the strokes of this font, so that most fonts have as much ink as they have in the game. All strokes are equally thick and end round. Where they are close to each other, the pen gets thinner, and the letter stays open.
 3. Some fonts are small pictures with the numbers of letters, such as the weekdays in Animal Crossing. So the app compares first. It only takes the typeface if the letters of a font look like it, and it looks at each sign once more. What does not fit is drawn from its own pixels: with a pen that goes through every pixel of a thin letter, or with strokes that would leave the same shades as a letter with soft edges. This also happens to characters that the typeface does not have, and to all of them before Android 8.
 4. In every picture, the app looks for letters on the finished 2D screens. A letter only counts if every pixel of it fits and nothing of its color touches it. Then the app takes it out, fills the place with the background and draws the new one there, in the same color, with the same shadow or frame.
 
 Finding out how to draw a letter takes longer than drawing it, so another thread does it beside the game.
+
+### Update 1 · thinner letters
+
+The first letters had 13 to 19 percent more ink than those of most games, so texts looked bolder than before. The owner saw both side by side on 2026-12-30 and asked for letters that are a bit less bold. Their strokes are 18 percent thinner now. Thirteen fonts of the owner's five games were measured, and eleven of them have 0.94 to 1.01 times the ink of the game. The other two are bold in the game, and there the smooth letters are thinner than the original: the name you enter in Professor Layton (0.77) and the letters with a frame in Mario Kart DS (0.86). The [test report](TESTS.md#milestone-8-part-1-update-1--thinner-letters) has every number.
 
 No game was changed for this. Nothing is written into the memory of the game, its file or its save.
 

@@ -1519,3 +1519,83 @@ The owner has not tried it yet. This list goes into the release notes:
 3. Look at other texts: the title menu, items, numbers, signs. Titles and buttons that are pictures keep their pixels. Is there a text that looks worse than before?
 4. If you have more games on your device: does the row offer **Smooth** there, or does it say that the letters stay as they are? Which games are these?
 5. Play for ten minutes without the charger with **Smooth**. Is it as fluent as before? What does the second line of **Speed** say? The last time it was 11.6 ms, 2.5 W and 27 °C. And is there a new **Last crash** or **Last problem** at the end of **L3 → System**? Then please send the text.
+
+## Milestone 8, part 1, update 1 · thinner letters
+
+App code [e86ddd37](https://github.com/aquabender/dsEmuRemastered/commit/e86ddd37a57eb854b4cf6618615ea83ee68f8326). The numbers come from the PC and the simulator. The owner's Thor was not connected. [What it is about](MILESTONE-8.md#update-1--thinner-letters).
+
+Only the pen that draws the letters changed. In the finished APK, everything except the library of the emulator is the same as in the build before, byte by byte.
+
+### How bold the letters are
+
+The ink of all letters and digits of a font, compared with the pixels of the game. 1.00 means as much ink as in the game. The three fonts with soft edges, two in Phantom Hourglass and one in Spirit Tracks, have two lighter shades. Their strength was read from a picture of Phantom Hourglass.
+
+| Font | Build before | Now |
+| --- | --- | --- |
+| Phantom Hourglass, talk and menus | 1.19 | 1.01 |
+| Phantom Hourglass, thin letters | 1.18 | 0.99 |
+| Phantom Hourglass, small bold letters | 1.08 | 0.94 |
+| Spirit Tracks, talk and menus | 1.16 | 0.99 |
+| Spirit Tracks, small letters | 1.14 | 0.96 |
+| Animal Crossing, talk and menus | 1.13 | 0.96 |
+| Animal Crossing, small letters | 1.16 | 0.99 |
+| Professor Layton, talk | 1.14 | 0.96 |
+| Professor Layton, puzzles | 1.13 | 0.96 |
+| Professor Layton, the name you enter | 0.90 | 0.77 |
+| Mario Kart DS, menus and messages | 1.18 | 0.99 |
+| Mario Kart DS, small letters | 1.14 | 0.96 |
+| Mario Kart DS, letters with a frame | 1.00 | 0.86 |
+
+The app takes the typeface for the same fonts as before, and for one sign more in Professor Layton. The same places in Phantom Hourglass, Animal Crossing and Spirit Tracks were looked at with the old letters, the build before and this one.
+
+### What the tests check now
+
+`scene_test.py` told letters of the typeface from letters drawn from their pixels by the amount of ink. With the thinner pen both have about the same. So it measures now how far the ink has moved, and it checks the thickness by itself. This was tried with three builds:
+
+| Build | As bold as in the game | Come from the typeface |
+| --- | --- | --- |
+| Letters drawn from their pixels, never published | 4 of 4 | 0 of 4 |
+| The build before | 0 of 4 | 4 of 4 |
+| This build | 4 of 4 | 4 of 4 |
+
+Copies of the code got one fault each once more, now 109 of them. At first `test_letters.py` missed three that it had noticed before: with the thinner pen, no letter in it was dense enough for the rule that keeps close strokes apart. Its letters are denser now, and it notices 104 copies. The other five are the ones that [give the same letters as the right code](#do-the-tests-notice-a-fault-2). The app did not change for it.
+
+### Everything on the final file
+
+SHA-256 `d53c25d804aedfac…`, with the libraries for all processor types. The tests ran on two simulators side by side.
+
+| Test | Result |
+| --- | --- |
+| Unit tests | 86 passed |
+| `tools/check_shaders.py` | 52 of 52 programs compile |
+| `tools/letters/test_letters.py`, also with `--checked` | All ten parts passed |
+| `tools/letters/scene_test.py` | 55 of 55 |
+| Letters on Original, ten scenes | The same picture as before Milestone 8, pixel by pixel. In one of them a small square moves all the time, so it was left out |
+| `tools/packs/test_glyphs.py` | All passed |
+| `tools/widescreen/test_widescreen.py` | 145 of 145 and 90750 of 90750 |
+| `tools/states/test_states.py` | 86 of 86 |
+| `tools/light/test_light.py` | 24679 of 24679 |
+| `tools/textures/test_textures.py` | 2649 of 2649 |
+| `tools/light/picture_test.py` | 103 of 103 |
+| `tools/textures/scene_test.py` | 41 of 41 |
+| `tools/widescreen/scene_test.py` | 19 of 19 |
+| `tools/menu/menu_test.py` | 60 of 60 |
+| `tools/menu/one_panel_test.py` | 137 of 137 |
+| `tools/menu/library_test.py` | 94 of 94 |
+| `tools/states/resume_test.py`, two times | 70 of 70 each time |
+| Instrumentation tests | 25 passed |
+
+### Not tested
+
+- This build on the Thor. The speed was not measured again, because the work for a letter is the same.
+- Normal play, and other games than these five.
+
+### Thor verification
+
+The owner has not tried it yet. This list goes into the release notes:
+
+1. Talk to somebody in one of your five games. While the text is there, open **L3 → Graphics** and set **Letters** to **Smooth**. How bold are the letters now: right, still too bold, or too thin?
+2. Look at small texts too: menus, items, numbers. Are they easy to read?
+3. Read on with **Smooth**. Do the letters come one by one as before? Does anything flicker, or is a letter missing, doubled or wrong?
+4. If you have more games on your device: does the row offer **Smooth** there, or does it say that the letters stay as they are? Which games are these?
+5. Play for ten minutes without the charger with **Smooth**. Is it as fluent as before? What does the second line of **Speed** say? And is there a new **Last crash** or **Last problem** at the end of **L3 → System**? Then please send the text.

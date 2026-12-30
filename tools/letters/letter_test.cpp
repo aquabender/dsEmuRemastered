@@ -473,9 +473,10 @@ void FitTypeface()
 
     // Many strokes one above the other in a font with thick ones. There has to be something left between them.
     const std::string close = "########" "########" "##......" "########" "##......" "########" "##......" "########" "########";
-    const TypefacePen::Outline comb = {line(0, 0, 0, 0.45f), line(0, 0, 0.4f, 0), line(0, 0.15f, 0.4f, 0.15f), line(0, 0.3f, 0.4f, 0.3f), line(0, 0.45f, 0.4f, 0.45f)};
+    TypefacePen::Outline comb = {line(0, 0, 0, 0.45f)};
+    for (int i = 0; i < 5; i++) comb.push_back(line(0, 0.1125f * i, 0.4f, 0.1125f * i));
     column = runs(TypefacePen::Paint(thick.Fit(comb, Cover(close).data(), 8, 9), 8, 9, S), 8, 9, false, 5);
-    CHECK(column.size() == 4, "strokes that are close to each other became %zu", column.size());
+    CHECK(column.size() == 5, "strokes that are close to each other became %zu", column.size());
     for (size_t i = 0; i + 1 < column.size(); i++) CHECK(column[i + 1].first - column[i].second > 0.6, "only %.2f is left between two strokes", column[i + 1].first - column[i].second);
 
     // The same with strokes beside each other, as in a small m.
@@ -489,12 +490,12 @@ void FitTypeface()
         std::reverse(points.begin(), points.end());
     }
     row = runs(TypefacePen::Paint(thick.Fit(turned, Cover(upright).data(), 9, 8), 9, 8, S), 9, 8, true, 5);
-    CHECK(row.size() == 4, "strokes that are close beside each other became %zu", row.size());
+    CHECK(row.size() == 5, "strokes that are close beside each other became %zu", row.size());
     for (size_t i = 0; i + 1 < row.size(); i++) CHECK(row[i + 1].first - row[i].second > 0.6, "only %.2f is left beside a stroke", row[i + 1].first - row[i].second);
     // A short stroke beside a long one, as in a 1, does not make the letter thinner.
     std::string one;
-    for (int y = 0; y < 14; y++) one += y < 3 ? "####" : "..##";
-    row = runs(TypefacePen::Paint(thick.Fit({line(0.1f, 0, 0.1f, 0.7f), line(0, 0, 0, 0.1f)}, Cover(one).data(), 4, 14), 4, 14, S), 4, 14, true, 10);
+    for (int y = 0; y < 14; y++) one += y < 3 ? "###" : ".##";
+    row = runs(TypefacePen::Paint(thick.Fit({line(0.1f, 0, 0.1f, 0.7f), line(0, 0, 0, 0.1f)}, Cover(one).data(), 3, 14), 3, 14, S), 3, 14, true, 10);
     CHECK(row.size() == 1 && near(row[0].second - row[0].first, 1.55), "a short stroke made a long one %.2f thick", row.empty() ? 0 : row[0].second - row[0].first);
 
     // Two short strokes stay apart, and a narrow letter does not become a wide one.

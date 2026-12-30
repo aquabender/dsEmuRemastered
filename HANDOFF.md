@@ -1,4 +1,4 @@
-# Twinleaf DS · Milestone 8, part 1
+# Twinleaf DS · Milestone 8, part 1, update 1
 
 ## 1. What changed and why
 
@@ -13,7 +13,9 @@ The newest release is [twinleaf-m8-part-1-debug](https://github.com/aquabender/d
 
 ## 2. Files
 
-Changed since the release before it (twinleaf-m7-update-1-debug, app code 17b1ae81):
+Update 1 changed one line of code in the app since part 1 (twinleaf-m8-part-1-debug, app code 004053c1): the size of the pen in `app/src/main/cpp/renderer/TypefacePen.cpp`. The tests in `tools/letters/letter_test.cpp` and `tools/letters/scene_test.py` changed with it.
+
+Part 1 changed these files since the release before it (twinleaf-m7-update-1-debug, app code 17b1ae81):
 
 - **Gradle:** `app/build.gradle.kts` (`-PtestApp` and `-PplainEmulator` for tests on a real device; the normal build is the same).
 - **CMake:** `app/CMakeLists.txt` (the new files, one more line in the copy of the core's geometry code, more optimization for the two pens and the search).
@@ -24,13 +26,13 @@ Changed since the release before it (twinleaf-m7-update-1-debug, app code 17b1ae
 
 ## 3. Build status
 
-Passing. It is built for all processor types from 004053c1, SHA-256 `c7054fbaa9cea4222a0a5d2b3ffe7fa813b1adb2aee02e63e953fe468d96f312`. The local package is `../Milestone-8-part-1/`.
+Passing. It is built for all processor types from e86ddd37, SHA-256 `d53c25d804aedfacb507ac45fc2c7a9ec9fd6b9d303d3d3c1882b32055d41d5f`. The local package is `../Milestone-8-part-1-update-1/`.
 
-Every test passed on this file: 86 unit tests, 52 shaders, the tests of the older milestones, `tools/letters/test_letters.py`, and `tools/letters/scene_test.py` with all its checks. While the choice is Original, every still picture is the same as in the published build. The [test report](docs/TESTS.md#milestone-8-part-1--smooth-letters) has all numbers, also those from the owner's Thor.
+Every test passed on this file: 86 unit tests, 52 shaders, the tests of the older milestones, `tools/letters/test_letters.py`, and `tools/letters/scene_test.py` with all its checks. While the choice is Original, every still picture is the same as in the published build. The [test report](docs/TESTS.md#milestone-8-part-1-update-1--thinner-letters) has all numbers. Those from the owner's Thor belong to [part 1](docs/TESTS.md#milestone-8-part-1--smooth-letters).
 
 ## 4. Known bugs and open points
 
-- **Smooth letters:** texts that are pictures, that a game fades, or that belong to the 3D world keep their pixels. So do letters that touch each other. A shadow that a game makes by writing the same text twice stays behind the smooth letter. Very small, dense signs can look full. One letter can keep its old look for one picture. See the [list](docs/MILESTONE-8.md#smooth-letters).
+- **Smooth letters:** texts that are pictures, that a game fades, or that belong to the 3D world keep their pixels. So do letters that touch each other. A shadow that a game makes by writing the same text twice stays behind the smooth letter. Very small, dense signs can look full. Two fonts that are bold in the game look thinner than there. One letter can keep its old look for one picture. See the [list](docs/MILESTONE-8.md#smooth-letters).
 - **What smooth letters cost:** on the owner's Thor, 0.2 to 0.4 ms more processor time per picture with text in four games, and 0.9 ms in a race of Mario Kart DS, where everything moves. The power changes by 0.1 W at most, and two measurements of the same thing differ by up to 0.16 W. A new page of text costs 1.5 ms once.
 - **Sharper textures and light cost about 0.7 W on the Thor** when all of them are on Strong at 4×, measured in one place of each of the two games. The graphics chip is then busy for 33 to 40 percent of the time. Heavier places and the battery in daily use are open.
 - The second line of Speed works on the Thor on battery: the owner read 11.6 ms per picture, 2.5 W and 27 °C there. How long the battery lasts is not known.
@@ -66,7 +68,7 @@ Every test passed on this file: 86 unit tests, 52 shaders, the tests of the olde
 
 1. **Ask the owner what comes next**, if they have not said it: the textures tab, or a small redesign of the menus after their [video](docs/MILESTONE-6.md). They brought up the redesign on 2026-12-30. It needs five questions before any code.
 2. **Go on with [Milestone 8](docs/MILESTONE-8.md), part 2, the textures tab** with its export. The owner's five answers cover it. It gets its own release.
-3. If the owner reports from the Thor on the [list of checks](docs/TESTS.md#thor-verification-16) or the [one before it](docs/TESTS.md#thor-verification-15), where the battery and new crashes are still open, act on that first. For letters that look wrong, start with `GlyphFinder.cpp` (which letter goes where) and with `LetterPen.cpp` or `SoftPen.cpp` (how it looks). For the library, start with `ui/romlist/LibraryPanels.kt` (panels, pad, which game is chosen) and `LibraryMenu.kt` (content of the tabs). For the menu in a game, start with `ui/menu/TabbedMenu.kt` and `EmulatorMenu.kt`. For the screens on one panel, start with `impl/layout/OnePanel.kt` and `EmulatorActivity.arrange`. For a panel that stays black, a picture that stands still or a crash while the panels change, start with `EmulatorSurfaceView.kt` and `FrameRenderCoordinator.kt`. For the sides, start with `SideLines.cpp`. For things that the game leaves out, start with `wide3d.txt` and `Widescreen.kt`. For wrong shadows, start with `SunView.cpp` (where the sun stands, what throws a shadow) and `SceneLight.cpp` (what the picture gets). For going on after a game was left, start with `EmulatorViewModel.kt` and `FileSystemSaveStatesRepository.kt`.
+3. If the owner reports from the Thor on the [list of checks](docs/TESTS.md#thor-verification-17) or the [one of Milestone 7, update 1](docs/TESTS.md#thor-verification-15), where the battery and new crashes are still open, act on that first. For letters that look wrong, start with `GlyphFinder.cpp` (which letter goes where) and with `LetterPen.cpp` or `SoftPen.cpp` (how it looks). For the library, start with `ui/romlist/LibraryPanels.kt` (panels, pad, which game is chosen) and `LibraryMenu.kt` (content of the tabs). For the menu in a game, start with `ui/menu/TabbedMenu.kt` and `EmulatorMenu.kt`. For the screens on one panel, start with `impl/layout/OnePanel.kt` and `EmulatorActivity.arrange`. For a panel that stays black, a picture that stands still or a crash while the panels change, start with `EmulatorSurfaceView.kt` and `FrameRenderCoordinator.kt`. For the sides, start with `SideLines.cpp`. For things that the game leaves out, start with `wide3d.txt` and `Widescreen.kt`. For wrong shadows, start with `SunView.cpp` (where the sun stands, what throws a shadow) and `SceneLight.cpp` (what the picture gets). For going on after a game was left, start with `EmulatorViewModel.kt` and `FileSystemSaveStatesRepository.kt`.
 4. **Use the owner's Thor for a short check before each release.** They allow it whenever it is plugged in. [DEVICE-TESTS.md](docs/DEVICE-TESTS.md) has their answers, the rules and the commands. Everything that resets settings and saves or makes the app crash stays in the simulator.
 
 For reports on the sides of a game:
