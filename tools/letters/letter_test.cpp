@@ -455,9 +455,9 @@ void FitTypeface()
     auto picture = TypefacePen::Paint(thick.Fit(shapeOfH, Cover(h).data(), 12, 14), 12, 14, S);
     CHECK(picture.size() == size_t(14 * S) * 16 * S, "the picture has %zu bytes", picture.size());
     auto row = runs(picture, 12, 14, true, 3), column = runs(picture, 12, 14, false, 0.95f);
-    CHECK(row.size() == 2 && near(row[0].first, 0) && near(row[0].second, 1.9) && near(row[1].first, 10.1) && near(row[1].second, 12), "the strokes of H are at the wrong places");
+    CHECK(row.size() == 2 && near(row[0].first, 0) && near(row[0].second, 1.55) && near(row[1].first, 10.45) && near(row[1].second, 12), "the strokes of H are at the wrong places");
     CHECK(column.size() == 1 && near(column[0].first, 0) && near(column[0].second, 14), "H is not as high as it should be");
-    CHECK(runs(picture, 12, 14, true, 0.1f).size() == 2 && runs(picture, 12, 14, true, 0.1f)[0].first > 0.25 && runs(picture, 12, 14, true, 0.1f)[0].second < 1.65, "the ends of H are not round");
+    CHECK(runs(picture, 12, 14, true, 0.1f).size() == 2 && runs(picture, 12, 14, true, 0.1f)[0].first > 0.15 && runs(picture, 12, 14, true, 0.1f)[0].second < 1.4, "the ends of H are not round");
 
     // The same letter in thin strokes, and with soft edges that end in the middle of a pixel.
     std::string thinH;
@@ -465,7 +465,7 @@ void FitTypeface()
     TypefacePen thin;
     for (int i = 0; i < 5; i++) thin.Learn(Cover(thinH).data(), 12, 14);
     row = runs(TypefacePen::Paint(thin.Fit(shapeOfH, Cover(thinH).data(), 12, 14), 12, 14, S), 12, 14, true, 3);
-    CHECK(row.size() == 2 && near(row[0].second - row[0].first, 1.1), "thin strokes are not thin");
+    CHECK(row.size() == 2 && near(row[0].second - row[0].first, 0.9), "thin strokes are not thin");
     std::vector<u8> soft = Cover(h);
     for (int y = 0; y < 14; y++) soft[size_t(y) * 12] = 128;
     row = runs(TypefacePen::Paint(thick.Fit(shapeOfH, soft.data(), 12, 14), 12, 14, S), 12, 14, true, 3);
@@ -495,7 +495,7 @@ void FitTypeface()
     std::string one;
     for (int y = 0; y < 14; y++) one += y < 3 ? "####" : "..##";
     row = runs(TypefacePen::Paint(thick.Fit({line(0.1f, 0, 0.1f, 0.7f), line(0, 0, 0, 0.1f)}, Cover(one).data(), 4, 14), 4, 14, S), 4, 14, true, 10);
-    CHECK(row.size() == 1 && near(row[0].second - row[0].first, 1.9), "a short stroke made a long one %.2f thick", row.empty() ? 0 : row[0].second - row[0].first);
+    CHECK(row.size() == 1 && near(row[0].second - row[0].first, 1.55), "a short stroke made a long one %.2f thick", row.empty() ? 0 : row[0].second - row[0].first);
 
     // Two short strokes stay apart, and a narrow letter does not become a wide one.
     const TypefacePen::Outline marks = {line(0, 0, 0, 0.2f), line(0.2f, 0, 0.2f, 0.2f)};
@@ -506,10 +506,10 @@ void FitTypeface()
     CHECK(row.size() == 2 && row[1].second - row[0].first < 8 && near(row[0].first + row[1].second, 12), "a narrow letter became %.1f wide", row.empty() ? 0 : row.back().second - row[0].first);
     // A single stroke stays one, wherever the box ends.
     row = runs(TypefacePen::Paint(thin.Fit({line(0, 0, 0, 0.7f)}, Cover(thinH).data(), 12, 14), 12, 14, S), 12, 14, true, 7);
-    CHECK(row.size() == 1 && near(row[0].second - row[0].first, 1.1) && near(row[0].first + row[0].second, 12), "a single stroke did not stay one");
+    CHECK(row.size() == 1 && near(row[0].second - row[0].first, 0.9) && near(row[0].first + row[0].second, 12), "a single stroke did not stay one");
 
     column = runs(TypefacePen::Paint(thin.Fit({line(0, 0, 0.5f, 0)}, Cover(thinH).data(), 12, 14), 12, 14, S), 12, 14, false, 6);
-    CHECK(column.size() == 1 && near(column[0].second - column[0].first, 1.1) && near(column[0].first + column[0].second, 14), "a level stroke did not stay one");
+    CHECK(column.size() == 1 && near(column[0].second - column[0].first, 0.9) && near(column[0].first + column[0].second, 14), "a level stroke did not stay one");
     // A low sign is as wide as in the game.
     row = runs(TypefacePen::Paint(thin.Fit({line(0, 0, 0.4f, 0), line(0, 0.2f, 0.4f, 0.2f)}, Cover("########" "........" "########").data(), 8, 3), 8, 3, S), 8, 3, true, 0.55f);
     CHECK(row.size() == 1 && near(row[0].first, 0) && near(row[0].second, 8), "a low sign is %.1f wide", row.empty() ? 0 : row[0].second - row[0].first);

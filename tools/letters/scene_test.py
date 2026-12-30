@@ -110,8 +110,10 @@ def look():
         near = around(around(around(ink)))
         check(f'{name}: only letters change', not (touched & ~near).any(), (touched & ~near).sum())
         amounts = [np.abs((picture - paper).sum()) for picture in (before, after)]
-        # Its pen is a little wider than a pixel. Letters drawn from their pixels have less than 8 percent more.
-        check(f'{name}: they come from the typeface', 1.09 < amounts[1] / amounts[0] < 1.2, amounts[1] / amounts[0])
+        check(f'{name}: they are as bold as in the game', .92 < amounts[1] / amounts[0] < 1.03, amounts[1] / amounts[0])
+        # The strokes of the typeface lie a little beside those of the game. Letters drawn from their pixels stay closer.
+        moved, least = np.abs(after - before).sum() / 2 / np.abs(before - paper).sum(), .09 if 'soft' in name else .185
+        check(f'{name}: they come from the typeface', least < moved < least * 1.7, moved)
     frames = np.ones((192, 256), bool)
     for x, y, w, h in (*LINES.values(), BUTTONS):
         frames[y:y + h, x:x + w] = False

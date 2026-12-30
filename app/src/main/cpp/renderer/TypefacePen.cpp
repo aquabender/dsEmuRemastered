@@ -127,12 +127,12 @@ TypefacePen::Letter TypefacePen::Fit(const Outline& outline, const u8* cover, in
                 point = {(left + right) / 2 + (point.X - (least.X + most.X) / 2) * scale.X, (top + bottom) / 2 + (point.Y - (least.Y + most.Y) / 2) * scale.Y};
     };
 
-    // A little more than one pixel for thin strokes, and a little less than several for thick ones. Some signs have
-    // thinner strokes than the rest of their font.
+    // With pens of this size, most fonts have as much ink as they have in the game. Some signs have thinner strokes
+    // than the rest of their font.
     TypefacePen alone;
     alone.Learn(cover, width, height);
     if (alone.Stroke() > std::max(Stroke() * 2, Stroke() + 1.5f)) return {};
-    const float usual = 0.3f + 0.8f * std::min(Stroke(), alone.Stroke() * 1.2f);
+    const float usual = 0.25f + 0.65f * std::min(Stroke(), alone.Stroke() * 1.2f);
 
     // Where strokes are close to each other, they become thinner, or there would be nothing left between them.
     constexpr int Fine = 8;
