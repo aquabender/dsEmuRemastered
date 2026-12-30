@@ -1,12 +1,12 @@
 # Milestone 8 · Smooth letters and a tab for textures
 
-**Status: the owner answered five questions on 2026-12-29, and with that the milestone has its go-ahead. Part 1 is built and tested in the simulator, and it passed a short check on the owner's Thor in the [test app](DEVICE-TESTS.md). It is not published yet.**
+**Status: the owner answered five questions on 2026-12-29, and with that the milestone has its go-ahead. Part 1 is [published](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m8-part-1-debug) since 2026-12-30. It was tested in the simulator and with five games on the owner's Thor, there in the [test app](DEVICE-TESTS.md). The owner's report from normal play is still open. Part 2 comes next.**
 
 ## What it adds
 
 | Part | What you see | State |
 | --- | --- | --- |
-| 1. [Smooth letters](#smooth-letters) | The texts of a game get clean, round edges, without an HD pack | Built and tested, not published yet |
+| 1. [Smooth letters](#smooth-letters) | The texts of a game get clean, round edges, without an HD pack | [Published](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m8-part-1-debug), waits for the owner's report |
 | 2. Textures tab | All 3D textures that a game has shown, and an export as the start of your own HD pack | Planned, comes after part 1 |
 
 Each part gets its own release.

@@ -1407,7 +1407,7 @@ After the update:
 
 ## Milestone 8, part 1 · smooth letters
 
-App code [004053c1](https://github.com/aquabender/dsEmuRemastered/commit/004053c1f4e17244c4e052b66a022ad248557b6b). The numbers come from the PC and the simulator, except those [from the owner's Thor](#smooth-letters-on-the-thor). [What it is about](MILESTONE-8.md#smooth-letters).
+App code [004053c1](https://github.com/aquabender/dsEmuRemastered/commit/004053c1f4e17244c4e052b66a022ad248557b6b). It is [published](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m8-part-1-debug). Both files were read back from the public links, and their hashes match. The numbers come from the PC and the simulator, except those [from the owner's Thor](#smooth-letters-on-the-thor). [What it is about](MILESTONE-8.md#smooth-letters).
 
 The first build of this part (8c79fd19) drew every letter from its own pixels. The owner did not like many of these letters, looked at pictures of other ways to draw them, and chose the one that is in the app now. The first build was never published.
 

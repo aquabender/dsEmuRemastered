@@ -5,7 +5,7 @@ The simulator cannot tell how fast the Thor is, how warm it gets or how its grap
 | Question | Their choice |
 | --- | --- |
 | A separate app for the tests? | Yes, beside the app they play with, so that this one stays as it is |
-| Which games may it run? | This project's test scenes, and copies of the owner's two games. The copies are deleted from the Thor after each session |
+| Which games may it run? | This project's test scenes, and copies of the owner's games, two at first and five since 2026-12-30. The copies are deleted from the Thor after each session |
 | When may the tests use the Thor? | Whenever a test needs it, as long as it is plugged in. The owner widened this later the same day. At first it was only when they said that it is free |
 | What comes first? | Speed and heat, the old build against the new one |
 | May published builds go into the owner's own app over the cable? | Yes, but only after they said that the build may be published |
@@ -42,7 +42,7 @@ python -B tools/device/speed_test.py <adb serial> scenes before=old.apk after=ne
 - For each place it writes down the processor time per second, how evenly the pictures come, how fast the processor cores run, how busy the graphics chip is, the power and the temperatures. Then it switches fast forward on and takes nine pictures of the app's speed display. Look at these pictures for the numbers.
 - With `--heat` it plays the first place for several minutes with each build. In between it waits until the device is as cool as at the start, for 15 minutes at most.
 - It keeps a picture of every place, to see that the right one was measured. It stops when no game is running.
-- Instead of `scenes`, it takes a file with other places. For the owner's two games, that file, the states and all pictures stay outside of the repository.
+- Instead of `scenes`, it takes a file with other places. For the owner's games, that file, the states and all pictures stay outside of the repository.
 - **Power works over the cable too.** The Thor tells how much comes in through USB and how much goes into its battery. The difference is what the whole device uses, with both displays. **L3 → Graphics → Speed** says it when the cable is off.
 - The display has to stay on. The app and the script see to that, but the owner has to unlock the Thor once and leave it open.
 
