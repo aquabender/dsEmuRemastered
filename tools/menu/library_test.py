@@ -57,7 +57,7 @@ def library(panels='', profiles='', dark=False, keep=False):
     write('game_profiles', profiles)
     shell(f'am start -W -n {LIBRARY}')
     if not until(lambda: Screen().has(*GAMES)):
-        sys.exit(f'The library does not show the eight scenes. Is {FOLDER} its folder?')
+        sys.exit(f'The library does not show the nine scenes. Is {FOLDER} its folder?')
 
 
 def values(**values):
@@ -76,13 +76,15 @@ def open_tabs(screen=None):
 
 
 def to(game):
-    """Takes the pad to a card. The first press after a finger only shows where the pad is."""
+    """Takes the pad to a card, first to its row. The first press after a finger only shows where the pad is."""
     press(RIGHT, wait=.2)
     for _ in GAMES:
-        at = chosen()
+        screen = Screen()
+        at = chosen(screen)
         if at == game:
             return
-        press(RIGHT if at in GAMES and GAMES.index(at) < GAMES.index(game) else LEFT, wait=.2)
+        here, there = screen.place(at if at in GAMES else game), screen.place(game)
+        press(UP if here[1] > there[1] else DOWN if here[1] < there[1] else RIGHT if here[0] < there[0] else LEFT, wait=.2)
     sys.exit(f'The pad does not get to {game}.')
 
 
