@@ -23,7 +23,7 @@ def by_code(cells):
 
 def main():
     thin, soft, shadowed = map(by_code, (fonts.thin(), fonts.soft(), fonts.shadowed()))
-    own = [fonts.nftr(thin, 1), fonts.nftr(soft, 2), fonts.nftr(shadowed, 2)]
+    own = [fonts.nftr(cells, bits, first=32) for cells, bits in ((thin, 1), (soft, 2), (shadowed, 2))]
     # The program has its own copies, because reading a file from a DS card takes a lot of code.
     places, content = b'', b''
     for data in own:
@@ -34,7 +34,7 @@ def main():
     files = {'readme.txt': b'Fonts of Prism Letters, an own test program of Twinleaf DS.\n',
              'font/soft.narc': fonts.pack_lz(fonts.archive([own[1]])),
              'font/shadowed.nftr': own[2],
-             **{f'font/thin_{name}.bin': data for name, data in fonts.plain(thin).items()}}
+             **{f'font/thin_{name}.bin': data for name, data in fonts.plain(thin, first=32).items()}}
     rom = bytearray(START)
     end = fonts.add_files(rom, files, START)
     # First what the header of the ROM says about them.

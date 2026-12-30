@@ -6,7 +6,7 @@ An Android 13 handheld fork of [melonDS Android 2.0.1](UPSTREAM.md). It keeps th
 
 ![Texts with the letters of the game and with smooth ones](docs/avd/letters.jpg)
 
-DS games write their texts with small pictures of letters, and a large panel shows every pixel of them. **Graphics → Letters → Smooth** draws the same letters with round edges, in the full resolution of the picture. Shape, place and color stay.
+DS games write their texts with small pictures of letters, and a large panel shows every pixel of them. **Graphics → Letters → Smooth** draws them again with the clear typeface of your device, in the full resolution of the picture. Their place, size, thickness and color stay.
 
 - The app reads the letters from the file of the game. Nothing in the file changes, and it needs no HD pack.
 - It works with games that keep their letters in Nintendo's common format, and with Animal Crossing: Wild World. In every other game the row says that the letters stay as they are.

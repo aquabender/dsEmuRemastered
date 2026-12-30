@@ -76,7 +76,7 @@ def width_of(cell):
     return max((x + 1 for row in cell for x, shade in enumerate(row) if shade), default=0)
 
 
-def nftr(cells, bits, turn=0):
+def nftr(cells, bits, turn=0, first=None):
     """The font format of Nintendo's own tools."""
     height, width = len(cells[0]), len(cells[0][0])
     data = pictures(cells, bits)
@@ -88,9 +88,13 @@ def nftr(cells, bits, turn=0):
 
     letters = block(b'PLGC', pack('<BBHbBBB', width, height, size, height - 2, width, bits, turn) + data)
     widths = block(b'HDWC', pack('<HHI', 0, len(cells) - 1, 0) + b''.join(pack('<bBb', 0, width_of(c), width_of(c) + 1) for c in cells))
-    # Which character has which cell, as pairs.
-    pairs = b''.join(pack('<HH', ord(c), i) for i, c in enumerate(CHARACTERS[:len(cells)]))
-    codes = block(b'PAMC', pack('<HHHHIH', 0, 0xFFFF, 2, 0, 0, len(cells)) + pairs + bytes(2))
+    if first is None:
+        # Which character has which cell, as pairs.
+        pairs = b''.join(pack('<HH', ord(c), i) for i, c in enumerate(CHARACTERS[:len(cells)]))
+        codes = block(b'PAMC', pack('<HHHHIH', 0, 0xFFFF, 2, 0, 0, len(cells)) + pairs + bytes(2))
+    else:
+        # The characters have the cells in a row.
+        codes = block(b'PAMC', pack('<HHHHI', first, first + len(cells) - 1, 0, 0, 0) + pack('<HH', 0, 0))
     start = 16 + 28
     facts = block(b'FNIF', pack('<BBHbBBBIII', 0, height, 0, 0, width, width, 1, start + 8, start + len(letters) + 8,
                                 start + len(letters) + len(widths) + 8))
@@ -98,11 +102,12 @@ def nftr(cells, bits, turn=0):
     return b'RTFN' + pack('<HHIHH', 0xFEFF, 0x0101, 16 + len(body), 16, 4) + body
 
 
-def plain(cells):
+def plain(cells, first=None):
     """The three files of a simpler format: the size, the widths and the pictures, in one bit for each pixel."""
     height, width = len(cells[0]), len(cells[0][0])
     head = pack('<4H', len(cells), 0, width, height)
-    widths = b''.join(pack('<HBB', ord(c), width_of(cell), 0) for c, cell in zip(CHARACTERS, cells))
+    characters = map(ord, CHARACTERS) if first is None else range(first, first + len(cells))
+    widths = b''.join(pack('<HBB', character, width_of(cell), 0) for character, cell in zip(characters, cells))
     return {'head': head, 'attr': b'LZ77' + pack_lz(widths), 'img': b'LZ77' + pack_lz(pictures(cells, 1))}
 
 
