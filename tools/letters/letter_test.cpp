@@ -349,6 +349,13 @@ void ReadCharacters(const std::vector<u8>& rom)
     fonts = ReadAll(game(MakeFont(8, 8, std::vector<u8>(64, 0x5A))).data(), game(MakeFont(8, 8, std::vector<u8>(64, 0x5A))).size());
     CHECK(fonts.size() == 1 && fonts[0].Characters == std::vector<u16>(8), "characters came from nowhere");
 
+    // A table that ends too early says nothing about the rest, and nothing about the first letter.
+    std::vector<u8> cut = MakeFont(8, 8, std::vector<u8>(64, 0x5A));
+    AddBlock(cut, "FNIF", {0, 0, 0, 1 << 8});
+    AddBlock(cut, "PAMC", {'a', 'z', 1, 0, 0, 0, 3});
+    fonts = ReadAll(game(cut).data(), game(cut).size());
+    CHECK(fonts.size() == 1 && fonts[0].Characters == std::vector<u16>({0, 0, 0, 'a', 0, 0, 0, 0}), "a table that ends too early gave names to other letters");
+
     // Damaged files can have much more to read than there is.
     for (int i = 0; i < 900; i++) AddBlock(file, "PAMC", {0, 0xFFFF, 0, 0, 0, 0, 0});
     std::vector<u8> nested(100, 7);
@@ -471,6 +478,25 @@ void FitTypeface()
     CHECK(column.size() == 4, "strokes that are close to each other became %zu", column.size());
     for (size_t i = 0; i + 1 < column.size(); i++) CHECK(column[i + 1].first - column[i].second > 0.6, "only %.2f is left between two strokes", column[i + 1].first - column[i].second);
 
+    // The same with strokes beside each other, as in a small m.
+    std::string upright;
+    for (int y = 0; y < 8; y++)
+        for (int x = 0; x < 9; x++) upright += close[x * 8 + y];
+    TypefacePen::Outline turned = comb;
+    for (auto& points : turned)
+    {
+        for (Point& point : points) std::swap(point.X, point.Y);
+        std::reverse(points.begin(), points.end());
+    }
+    row = runs(TypefacePen::Paint(thick.Fit(turned, Cover(upright).data(), 9, 8), 9, 8, S), 9, 8, true, 5);
+    CHECK(row.size() == 4, "strokes that are close beside each other became %zu", row.size());
+    for (size_t i = 0; i + 1 < row.size(); i++) CHECK(row[i + 1].first - row[i].second > 0.6, "only %.2f is left beside a stroke", row[i + 1].first - row[i].second);
+    // A short stroke beside a long one, as in a 1, does not make the letter thinner.
+    std::string one;
+    for (int y = 0; y < 14; y++) one += y < 3 ? "####" : "..##";
+    row = runs(TypefacePen::Paint(thick.Fit({line(0.1f, 0, 0.1f, 0.7f), line(0, 0, 0, 0.1f)}, Cover(one).data(), 4, 14), 4, 14, S), 4, 14, true, 10);
+    CHECK(row.size() == 1 && near(row[0].second - row[0].first, 1.9), "a short stroke made a long one %.2f thick", row.empty() ? 0 : row[0].second - row[0].first);
+
     // Two short strokes stay apart, and a narrow letter does not become a wide one.
     const TypefacePen::Outline marks = {line(0, 0, 0, 0.2f), line(0.2f, 0, 0.2f, 0.2f)};
     row = runs(TypefacePen::Paint(thin.Fit(marks, Cover("#..#" "#..#" "#..#").data(), 4, 3), 4, 3, S), 4, 3, true, 1.5f);
@@ -482,6 +508,12 @@ void FitTypeface()
     row = runs(TypefacePen::Paint(thin.Fit({line(0, 0, 0, 0.7f)}, Cover(thinH).data(), 12, 14), 12, 14, S), 12, 14, true, 7);
     CHECK(row.size() == 1 && near(row[0].second - row[0].first, 1.1) && near(row[0].first + row[0].second, 12), "a single stroke did not stay one");
 
+    column = runs(TypefacePen::Paint(thin.Fit({line(0, 0, 0.5f, 0)}, Cover(thinH).data(), 12, 14), 12, 14, S), 12, 14, false, 6);
+    CHECK(column.size() == 1 && near(column[0].second - column[0].first, 1.1) && near(column[0].first + column[0].second, 14), "a level stroke did not stay one");
+    // A low sign is as wide as in the game.
+    row = runs(TypefacePen::Paint(thin.Fit({line(0, 0, 0.4f, 0), line(0, 0.2f, 0.4f, 0.2f)}, Cover("########" "........" "########").data(), 8, 3), 8, 3, S), 8, 3, true, 0.55f);
+    CHECK(row.size() == 1 && near(row[0].first, 0) && near(row[0].second, 8), "a low sign is %.1f wide", row.empty() ? 0 : row[0].second - row[0].first);
+
     // Nothing can be said about these.
     CHECK(thin.Fit({}, Cover(h).data(), 12, 14).Lines.empty() && thin.Fit(shapeOfH, Cover(std::string(168, '.')).data(), 12, 14).Lines.empty()
         && thin.Fit({{{0, 0}, {1, 0}}}, Cover(h).data(), 12, 14).Lines.empty(), "a letter came from nothing");
@@ -491,6 +523,11 @@ void FitTypeface()
     const auto area = [](const std::vector<u8>& ink) { return std::accumulate(ink.begin(), ink.end(), 0.) / 255 / S / S; };
     const TypefacePen::Letter dot = {{{{5, 5}, {5.01f, 5}, {5.01f, 5.01f}, {5, 5.01f}}}, {2, 1}};
     CHECK(near(area(TypefacePen::Paint(dot, 10, 10, S)), M_PI * 2, 0.1) && near(area(TypefacePen::Paint(dot, 10, 10, S, 1)), M_PI * 6, 0.2), "a flat pen has %.2f and %.2f", area(TypefacePen::Paint(dot, 10, 10, S)), area(TypefacePen::Paint(dot, 10, 10, S, 1)));
+    // Its borders are as soft as those of a round one. Here they lie a quarter of a pixel away from the middle of one.
+    const float quarter = 5 + 0.25f / S;
+    const auto level = TypefacePen::Paint({{{{2, quarter}, {8, quarter}, {8, quarter}, {2, quarter}}}, {2, 1}}, 10, 10, S);
+    const int upper = level[size_t(100) * 12 * S + 6 * S], lower = level[size_t(140) * 12 * S + 6 * S];
+    CHECK(std::abs(upper - 191) < 6 && std::abs(lower - 64) < 6, "the borders of a flat pen have %d and %d", upper, lower);
     std::vector<Point> outside = {{1, 1}, {9, 1}, {9, 9}, {1, 9}}, inside = {{3, 3}, {3, 7}, {7, 7}, {7, 3}};
     CHECK(near(area(TypefacePen::Paint({{outside, inside}, {}}, 10, 10, S)), 48, 0.4), "the hole has the wrong size");
     std::reverse(inside.begin(), inside.end());
@@ -579,6 +616,32 @@ void DrawTypeface(const std::vector<GameFont>& expected)
     // A single sign that is something else keeps its look too.
     const auto one = draw({thin}, TypefaceOf(thin, [](int character, int cell) { return character == 'L' ? cell - 'L' + 'P' : cell; }));
     const auto all = draw({thin}, TypefaceOf(thin)), none = draw({thin}, {});
+    // The punctuation does not decide about a font, however many of its letters are wrong. Here it comes first, three times.
+    GameFont mixed = thin;
+    mixed.Characters.clear(), mixed.Shades.clear();
+    for (const int copies : {3, 0})
+        for (int cell = 0; cell < thin.Count; cell++)
+            for (int i = 0; i < (isalnum(thin.Characters[cell]) ? !copies : copies); i++)
+            {
+                mixed.Characters.push_back(thin.Characters[cell]);
+                mixed.Shades.insert(mixed.Shades.end(), thin.Cell(cell), thin.Cell(cell) + thin.Width * thin.Height);
+            }
+    mixed.Count = int(mixed.Characters.size());
+    const auto plain = draw({mixed}, {});
+    int accepted = 0;
+    for (int wrong = 0; wrong < 62; wrong += 3)
+    {
+        const auto taken = [&](bool right) {
+            return count(plain, draw({mixed}, TypefaceOf(thin, [&](int character, int cell) {
+                if (!isalnum(character)) return right ? cell : 0;
+                return character * 37 % 62 < wrong ? (cell + 5) % 62 : cell;
+            }))) > 0;
+        };
+        const bool now = taken(true);
+        CHECK(now == taken(false), "with %d wrong letters the punctuation decided", wrong);
+        accepted += now;
+    }
+    CHECK(accepted > 3 && accepted < 15, "the font was taken with %d of 21 numbers of wrong letters", accepted);
     CHECK(count(one, all) == 1 && count(one, none) == count(all, none) - 1, "a wrong sign was taken, or changed others: %d, %d, %d", count(one, all), count(one, none), count(all, none));
 
     // The second of two fonts can know what the first one does not say.

@@ -72,6 +72,12 @@ def around(marks):
     return np.logical_or.reduce([np.roll(wide, (y, x), (0, 1)) for y in (-1, 0, 1) for x in (-1, 0, 1)])[1:-1, 1:-1]
 
 
+def strays(picture, done, empty):
+    """How wide and high the part is that looks neither like the finished text nor like the empty box, in pixels of the DS."""
+    strange = (np.abs(picture - done).max(2) > 2) & (np.abs(picture - empty).max(2) > 2)
+    return tuple(int(np.ptp(np.flatnonzero(strange.any(side)))) // SCALE + 1 if strange.any() else 0 for side in (0, 1))
+
+
 def summary():
     """What the end of the Graphics tab says about the letters: those of the app and those of a pack."""
     step(MENU)
@@ -150,9 +156,14 @@ def play():
     step(SWAP)
     for text in (1, 2):
         press(TEXT, wait=0)
-        typing = [part(capture(), *SPEECH) for _ in range(4)]
-        check(f'text {text + 1} is smooth while the game writes it', all(scene.clean(area) for area in typing[1:]), [scene.slanted(area) for area in typing])
+        typing = [part(capture(), *SPEECH).astype(int) for _ in range(4)]
         time.sleep(2)
+        done = part(capture(), *SPEECH).astype(int)
+        check(f'text {text + 1} is smooth', scene.clean(done), scene.slanted(done))
+        # The letters are dark, so the brightest color of a pixel is that of the box. The letter that came last may have its old look for a moment.
+        sizes = [strays(area, done, np.maximum.reduce([*typing, done])) for area in typing[1:]]
+        check(f'text {text + 1}: what the game has written so far looks as it does at the end', all(w <= 12 and h <= 16 for w, h in sizes), sizes)
+        check(f'text {text + 1}: and it was still writing', any((area != done).any() for area in typing[1:]))
         said = summary()[0]
         check(f'text {text + 1}: every letter is drawn again', said == whole + texts[text], (said, whole + texts[text]))
     press(RESET)

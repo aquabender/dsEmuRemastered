@@ -1407,25 +1407,28 @@ After the update:
 
 ## Milestone 8, part 1 · smooth letters
 
-App code [8c79fd19](https://github.com/aquabender/dsEmuRemastered/commit/8c79fd19). It is not published yet. The numbers come from the PC and the simulator, except those [from the owner's Thor](#smooth-letters-on-the-thor). [What it is about](MILESTONE-8.md#smooth-letters).
+App code [004053c1](https://github.com/aquabender/dsEmuRemastered/commit/004053c1f4e17244c4e052b66a022ad248557b6b). The numbers come from the PC and the simulator, except those [from the owner's Thor](#smooth-letters-on-the-thor). [What it is about](MILESTONE-8.md#smooth-letters).
+
+The first build of this part (8c79fd19) drew every letter from its own pixels. The owner did not like many of these letters, looked at pictures of other ways to draw them, and chose the one that is in the app now. The first build was never published.
 
 These tests are new:
 
 | Test | What it checks | Result |
 | --- | --- | --- |
-| `tools/letters/test_letters.py <serial>` | The letters without a game. It reads made-up fonts from a made-up game file, with every way to pack them, from 6000 damaged ones, and from files that try to take up all the memory or time. It draws thin letters, soft ones and those with a shadow: straight lines stay straight, corners stay corners, and letters made of known strokes come back with the same strokes. It looks for letters on light and dark paper, in noise and in 1500 random changes | All parts passed, also with `--checked`, where the program ends as soon as it does something that C++ does not define |
-| `tools/letters/scene_test.py <serial>` | The picture on the display with [Prism Letters](../tools/panel-test/README.md#prism-letters). All 244 letters get smooth, and nothing else changes. Texts that are still being written, a running number, a darker picture, the menu, a restart, other resolutions, and an HD pack at the same time | 47 of 47 checks passed |
+| `tools/letters/test_letters.py <serial>` | The letters without a game. It reads made-up fonts from a made-up game file, with every way to pack them and to number their characters, from 6000 damaged ones, and from files that try to take up all the memory or time. It draws letters with a made-up typeface: they fill the place of the game's letter, their strokes are as thick, their ends are round, and close strokes stay apart. Letters with wrong numbers and signs that are pictures are refused. It also draws thin letters, soft ones and those with a shadow or a frame from their pixels. It looks for letters on light and dark paper, in noise and in 1500 random changes | All ten parts passed, also with `--checked`, where the program ends as soon as it does something that C++ does not define |
+| `tools/letters/scene_test.py <serial>` | The picture on the display with [Prism Letters](../tools/panel-test/README.md#prism-letters). All 244 letters are drawn with the typeface of the device, and nothing else changes. Texts that are still being written, a running number, a darker picture, the menu, a restart, other resolutions, and an HD pack at the same time | 51 of 51 checks passed |
+| `LetterOutlinesTest` on the device | The outlines that the app gets from Android: their size and lines, the four ways to number characters, and signs that are no characters | 4 tests passed |
 | `tools/packs/test_glyphs.py <pack> <serial>` | The letters of an HD pack, which the same code finds now | All passed |
 
 The shaders for the letters are the ones that HD packs already had. They compile for OpenGL ES 3.1 and 3.2.
 
 ### While it is off
 
-With **Original**, the app does none of this work, and the picture is the one of the release before. Ten test scenes were compared on both screens, as pictures of the whole display with both builds: plain ones, wide 3D, smooth and sharp textures, shadows with rim light and sunlight, and an HD pack. Nine are the same in every pixel. The tenth is the panel test, where a little white square always moves, and it differs only there.
+With **Original**, the app does none of this work, and the picture is the one of the release before. Ten test scenes were compared on both screens, as pictures of the whole display with both builds: plain ones, wide 3D, smooth and sharp textures, shadows with rim light and sunlight, and an HD pack. All ten are the same in every pixel.
 
 ### Do the tests notice a fault?
 
-Copies of the code got one fault each, and `test_letters.py` had to notice it. Of 70 such copies, the test notices 67. The other three give the same letters as the right code: two of them lack a check that has a second one behind it, and one only searches more than it has to. The first run had noticed 46, so the test got more to look at, for example files that try to fill the memory, letters made of known strokes, letters that stand alone, and the brightness of a screen. None of it showed a fault of the app.
+Copies of the code got one fault each, and `test_letters.py` had to notice it. Of 108 such copies, the test notices 103. The other five give the same letters as the right code: three lack a check or a rule that has a second one behind it, and two only search more than they have to. The first runs noticed fewer, so the test got more to look at, for example files that try to fill the memory, letters made of known strokes, letters that stand alone, the brightness of a screen, strokes that are close beside each other, and a font whose punctuation is right while its letters are not. None of it showed a fault of the app.
 
 The new tests also found two faults of this work before anybody saw them:
 
@@ -1436,12 +1439,14 @@ The new tests also found two faults of this work before anybody saw them:
 
 ### The owner's games
 
-Phantom Hourglass (USA) and Animal Crossing: Wild World (USA, Rev 1) ran in the simulator and in the test app on the owner's Thor, with the owner's own copies. No picture of them and no letter from them is in this repository.
+Five games ran in the test app on the owner's Thor, with the owner's own copies: Phantom Hourglass (USA), Spirit Tracks (USA, Rev 1), Mario Kart DS (USA), Professor Layton and the Curious Village (USA, Australia), and Animal Crossing: Wild World (USA, Rev 1). No picture of them and no letter from them is in this repository.
 
-- The app finds 856 letters in the five fonts of Phantom Hourglass, and 460 letters in the five fonts of Animal Crossing.
-- Speech boxes, name tags, the story at the beginning, a help text and the name of a player got smooth, in the same places and colors, also green words in a black text. In recorded pictures, the app found 30 of 30 letters in Phantom Hourglass and 23 of 23 in Animal Crossing.
-- Seven places without such a text showed no false letters on the Thor: maps, rooms, houses, a shop sign that is part of the 3D world.
-- The words "Menu", "Adventure", "Battle" and "Options" in Phantom Hourglass are pictures, so they keep their pixels.
+- The app finds 856 letters in Phantom Hourglass, 777 in Spirit Tracks, 1409 in Mario Kart DS, 403 in Professor Layton and 460 in Animal Crossing. It draws nearly all of them with the typeface. Three fonts of Animal Crossing keep the shape of their pixels, because they are pictures such as a heart or the weekdays.
+- **Would it take wrong letters?** With the letters of the typeface moved in the alphabet on purpose, the app refused every font of the five games. With the right ones it took every font that has the letters of the alphabet.
+- Speech boxes, name tags, questions, the text of a puzzle, message boxes, a help text and the name of a player got smooth, in the same places and colors, also green words in a black text.
+- Places without such a text showed no false letters: maps, rooms, houses, a race, a shop sign that is part of the 3D world.
+- "Menu" in Phantom Hourglass, the buttons of a puzzle in Professor Layton and the titles in Mario Kart are pictures, so they keep their pixels. So does the white text of the story in Professor Layton, which belongs to its 3D picture.
+- Mario Kart writes the name of a kart twice, the second time as a shadow. The letters are smooth there, and a thin dark line of old pixels stays below them.
 
 ### Speed
 
@@ -1451,34 +1456,35 @@ The numbers of `test_letters.py`:
 | --- | --- | --- |
 | Search for letters on a new page of text with 231 letters | 1.8 ms | 1.5 ms |
 | The same page after a small change | 0.2 ms | 0.2 ms |
-| Search in a screen full of noise in 8 colors, which has no letter | 6.7 ms | 6.5 ms |
+| Search in a screen full of noise in 8 colors, which has no letter | 6.0 ms | 6.3 ms |
 | The same after a small change | 0.5 ms | 0.5 ms |
-| Sort out 7000 letters after the start of a game | 10 ms | 9 ms |
-| Draw one thin letter at 4× and at 8× | 0.03 and 0.09 ms | 0.02 and 0.05 ms |
+| Sort out 7000 letters after the start of a game | 11 ms | 9 ms |
+| Draw one thin letter at 4× | 0.04 ms | 0.02 ms |
 
-So a text that comes letter by letter costs little, and only a whole new screen costs a millisecond or two once. Letters with soft edges take longer to draw, so another thread does that beside the game.
+So a text that comes letter by letter costs little, and only a whole new screen costs a millisecond or two once. Finding out how to draw a letter takes longer, 1 to 2 ms each, so another thread does that beside the game.
 
 ### Smooth letters on the Thor
 
-The owner allows the tests to use their Thor whenever it is plugged in. On 2026-12-30, [Twinleaf Test](DEVICE-TESTS.md) ran there, built from the same code, with Prism Letters and with copies of the two games. The copies were deleted afterwards.
+The owner allows the tests to use their Thor whenever it is plugged in. On 2026-12-30, [Twinleaf Test](DEVICE-TESTS.md) ran there, built from the same code, with copies of the five games. The copies were deleted afterwards.
 
-- **The look:** Prism Letters, 16 saved places in the two games and the row in the menu, on both panels. Every text of the kinds above was smooth and in its place. Where there was none, no false letters appeared.
-- **The code:** all parts of `test_letters.py` and `test_glyphs.py` passed on its processor too.
-- **The speed:** the means of four measurements for each number of the games and eight for those of Prism Letters, by turns with Original and Smooth, at 4× resolution:
+- **The look:** Speech boxes, questions, messages, the values of a kart, the text of a puzzle and a story, as pictures of both panels. Every text of the kinds above was smooth and in its place. Where there was none, no false letters appeared.
+- **The code:** all parts of `test_letters.py` passed on its processor too, also with `--checked`. Eight checks came into it afterwards, and those only ran in the simulator.
+- **The speed:** the means of two measurements for each number, by turns with Original and Smooth, at 4× resolution:
 
 | Place | Processor time per picture, Original | Smooth | Power of the whole Thor, Original | Smooth |
 | --- | --- | --- | --- | --- |
-| Phantom Hourglass, a speech box | 10.5 ms | 10.7 ms | 2.6 W | 2.7 W |
-| Animal Crossing, a speech box | 10.3 ms | 10.6 ms | 2.6 W | 2.7 W |
-| Prism Letters, two screens full of text | 8.7 ms | 8.8 ms | 2.3 W | 2.5 W |
+| Spirit Tracks, a question with two answers | 9.5 ms | 9.8 ms | 2.5 W | 2.6 W |
+| Professor Layton, the text of a puzzle | 8.8 ms | 9.1 ms | 2.6 W | 2.5 W |
+| Phantom Hourglass, a speech box | 10.4 ms | 10.8 ms | 2.7 W | 2.8 W |
+| Animal Crossing, a speech box | 10.7 ms | 11.0 ms | 2.6 W | 2.6 W |
+| Mario Kart DS, a race | 11.4 ms | 12.3 ms | 2.7 W | 2.8 W |
 
-Every place ran at 59.5 to 59.7 pictures a second, and 95 percent of them came within 16.7 ms. The power is less certain than the time. With Prism Letters and Smooth, two of the first four measurements came out half a watt higher than the rest, with the same work for the processor and the graphics chip. Four more of each, strictly by turns, showed no difference: 2.28 W with Original and 2.32 W with Smooth.
+Every place ran at 59.7 pictures a second, and 95 percent of them came within 16.7 ms. The race costs the most, because everything moves there and the app looks for letters in the whole picture. Smooth changes the power by 0.1 W at most, and two measurements of the same thing differ by up to 0.16 W.
 
-Four older states of Animal Crossing were black for some seconds after loading, with Original as well. The game had noticed that it was another day, and began it.
 
 ### Everything that worked before
 
-All of it ran on the final file, which has the libraries for all processor types (SHA-256 `1c506c083b170849…`).
+All of it ran on the final file, which has the libraries for all processor types (SHA-256 `c7054fbaa9cea422…`).
 
 | Test | Result |
 | --- | --- |
@@ -1495,21 +1501,21 @@ All of it ran on the final file, which has the libraries for all processor types
 | `tools/menu/one_panel_test.py` | 137 of 137 |
 | `tools/menu/library_test.py` | 94 of 94 |
 | `tools/states/resume_test.py`, two times | 70 of 70 each time |
-| Instrumentation tests | 21 passed |
+| Instrumentation tests | 25 passed |
 
 `library_test.py` needed a correction. The ninth scene makes the second row of cards longer, and from its end the test did not find the way to a card in the first row. The app did not change for it.
 
 ### Not tested
 
-- Normal play on the Thor. The check there took a few minutes, in the test app and with its own settings.
-- Other commercial games than Phantom Hourglass and Animal Crossing. Fonts with thousands of signs, as in Japanese games, only with made-up letters.
+- Normal play on the Thor. The checks there took some minutes, in the test app and with its own settings.
+- Other commercial games than these five. Fonts with thousands of signs, as in Japanese games, only with made-up letters. Other devices, whose typeface can be another one.
 
 ### Thor verification
 
 The owner has not tried it yet. This list goes into the release notes:
 
-1. Load a state in Phantom Hourglass or Animal Crossing and talk to somebody. While the text is there, open **L3 → Graphics** and set **Letters** to **Smooth**. Does the text get smooth, in the same place, size and color? Is it as before when you set it back to **Original**?
+1. Talk to somebody in one of your five games. While the text is there, open **L3 → Graphics** and set **Letters** to **Smooth**. Do you like the letters? Are they in the same place, size and color? Is it as before when you set it back to **Original**?
 2. Go back to the game with **Smooth** and read on. Do the letters come one by one as before? Does anything flicker, or is a letter missing, doubled or wrong?
 3. Look at other texts: the title menu, items, numbers, signs. Titles and buttons that are pictures keep their pixels. Is there a text that looks worse than before?
-4. Try one or two of your other games. Does the row offer **Smooth**, or does it say that the letters stay as they are? Which games are these?
+4. If you have more games on your device: does the row offer **Smooth** there, or does it say that the letters stay as they are? Which games are these?
 5. Play for ten minutes without the charger with **Smooth**. Is it as fluent as before? What does the second line of **Speed** say? The last time it was 11.6 ms, 2.5 W and 27 °C. And is there a new **Last crash** or **Last problem** at the end of **L3 → System**? Then please send the text.

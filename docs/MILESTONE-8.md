@@ -71,7 +71,7 @@ No game was changed for this. Nothing is written into the memory of the game, it
 - Fonts in other formats, and letters that a game draws itself.
 - Texts that the game fades or shows see-through, letters that touch each other, and letters that are cut off at the edge of the screen.
 - Texts that are part of the 3D world.
-- A shadow that a game makes by writing the same text twice. The letter gets smooth, and the old shadow stays behind it.
+- A shadow that a game makes by writing the same text twice. The letter gets smooth, and the old shadow stays behind it. The names of the karts in Mario Kart DS have one, so a thin dark line of old pixels stays below them.
 - One letter can keep its old look for one picture, for example when a text appears.
 
 Very small and dense signs, such as % or ½ in a small font, can look a little full.
