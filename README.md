@@ -14,7 +14,7 @@ DS games write their texts with small pictures of letters, and a large panel sho
 - Titles and buttons that are pictures keep their pixels, and so do texts in the 3D world.
 - It needs OpenGL ES 3.1 and a 3D resolution of 2× or more. The letters of an HD pack come first.
 
-Install the APK from the [newest pre-release](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m8-part-1-update-1-debug) over the previous build. It has everything from the milestones below too. This part was tested in the simulator and with five games on a Thor, there in a [separate test app](docs/DEVICE-TESTS.md). [Update 1](docs/MILESTONE-8.md#update-1--thinner-letters) made the letters less bold and was only tested in the simulator. A report from normal play is still open. The [plan](docs/MILESTONE-8.md#smooth-letters) says how it works and what stays as it is, and the [test report](docs/TESTS.md#milestone-8-part-1--smooth-letters) what was tested.
+Install the APK from the [newest pre-release](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m8-part-2-debug) over the previous build. It has everything from the milestones below too. This part was tested in the simulator and with five games on a Thor, there in a [separate test app](docs/DEVICE-TESTS.md). [Update 1](docs/MILESTONE-8.md#update-1--thinner-letters) made the letters less bold and was only tested in the simulator. A report from normal play is still open. The [plan](docs/MILESTONE-8.md#smooth-letters) says how it works and what stays as it is, and the [test report](docs/TESTS.md#milestone-8-part-1--smooth-letters) what was tested.
 
 ### All textures of a game, as the start of an HD pack
 
@@ -26,11 +26,11 @@ Install the APK from the [newest pre-release](https://github.com/aquabender/dsEm
 - Backgrounds and figures of the 2D screens are not among them, and films are left out.
 - The pictures belong to the makers of the game. Only share what you have drawn yourself.
 
-This part is built and tested in the simulator, and it is not published yet. The [plan](docs/MILESTONE-8.md#textures-tab) says how it works, the [pack guide](docs/packs/README.md#start-from-the-textures-of-a-game) how to make your own pack from the file, and the [test report](docs/TESTS.md#milestone-8-part-2--textures-tab) what was tested.
+This part was tested in the simulator, there also with five commercial games. It has not been tried on a Thor yet. The [plan](docs/MILESTONE-8.md#textures-tab) says how it works, the [pack guide](docs/packs/README.md#start-from-the-textures-of-a-game) how to make your own pack from the file, and the [test report](docs/TESTS.md#milestone-8-part-2--textures-tab) what was tested.
 
 ## Milestone 7 · sharper textures and light
 
-Install the APK from the [newest pre-release](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m8-part-1-update-1-debug) over the previous build. It has everything from the milestones below too. The owner of this project has confirmed this milestone on a Thor. Its [update 1](docs/MILESTONE-7.md#update-1--a-faster-emulator), the faster emulator, needs 22 to 33 percent less power on that Thor in two games, [measured](docs/TESTS.md#on-the-thor-in-the-test-app) in a test app with the same code. The [plan](docs/MILESTONE-7.md) says how each part works.
+Install the APK from the [newest pre-release](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m8-part-2-debug) over the previous build. It has everything from the milestones below too. The owner of this project has confirmed this milestone on a Thor. Its [update 1](docs/MILESTONE-7.md#update-1--a-faster-emulator), the faster emulator, needs 22 to 33 percent less power on that Thor in two games, [measured](docs/TESTS.md#on-the-thor-in-the-test-app) in a test app with the same code. The [plan](docs/MILESTONE-7.md) says how each part works.
 
 ### Sharper textures
 
@@ -79,7 +79,7 @@ Since [update 1](docs/MILESTONE-7.md#update-1--a-faster-emulator), the emulator 
 
 Press **L3** in a game. One menu with tabs opens on the lower panel, and the game stays visible on the upper one. Every change counts at once. The [plan](docs/MILESTONE-6.md) shows what comes next. The owner of this project has confirmed it on a Thor.
 
-Install the APK from the [newest pre-release](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m8-part-1-update-1-debug) over the previous build. It has everything from the milestones below too. It also fixes a sound fault: in Milestone 5 and its update 1, a new volume during a game made it silent until the next pause.
+Install the APK from the [newest pre-release](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m8-part-2-debug) over the previous build. It has everything from the milestones below too. It also fixes a sound fault: in Milestone 5 and its update 1, a new volume during a game made it silent until the next pause.
 
 ![Games, states, graphics and controls in the new menu](docs/avd/menu.jpg)
 

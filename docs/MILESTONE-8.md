@@ -1,13 +1,13 @@
 # Milestone 8 · Smooth letters and a tab for textures
 
-**Status: the owner answered five questions on 2026-12-29, and with that the milestone has its go-ahead. Part 1 is [published](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m8-part-1-debug) since 2026-12-30. It was tested in the simulator and with five games on the owner's Thor, there in the [test app](DEVICE-TESTS.md). [Update 1](#update-1--thinner-letters) is [published](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m8-part-1-update-1-debug) since the same day and makes the letters less bold. The owner's report from normal play is still open. Part 2, the [Textures tab](#textures-tab), is built and tested in the simulator since 2026-12-31. It is not published yet.**
+**Status: the owner answered five questions on 2026-12-29, and with that the milestone has its go-ahead. Part 1 is [published](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m8-part-1-debug) since 2026-12-30. It was tested in the simulator and with five games on the owner's Thor, there in the [test app](DEVICE-TESTS.md). [Update 1](#update-1--thinner-letters) is [published](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m8-part-1-update-1-debug) since the same day and makes the letters less bold. The owner's report from normal play is still open. Part 2, the [Textures tab](#textures-tab), is [published](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m8-part-2-debug) since 2026-12-31. It was tested in the simulator, and the owner's report from the Thor is open.**
 
 ## What it adds
 
 | Part | What you see | State |
 | --- | --- | --- |
 | 1. [Smooth letters](#smooth-letters) | The texts of a game get clean, round edges, without an HD pack | [Published](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m8-part-1-update-1-debug) with update 1, waits for the owner's report |
-| 2. [Textures tab](#textures-tab) | All 3D textures that a game has shown, and an export as the start of your own HD pack | Built and tested in the simulator, not published yet |
+| 2. [Textures tab](#textures-tab) | All 3D textures that a game has shown, and an export as the start of your own HD pack | [Published](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m8-part-2-debug), waits for the owner's report |
 
 Each part gets its own release.
 

@@ -1602,7 +1602,7 @@ The owner has not tried it yet. This list goes into the release notes:
 
 ## Milestone 8, part 2 · Textures tab
 
-App code [73a38050](https://github.com/aquabender/dsEmuRemastered/commit/73a380500d80a47e1f1b73b8e433908dc64a8462). It is not published yet. The numbers come from the PC and the simulator. The owner's Thor was not connected. [What it is about](MILESTONE-8.md#textures-tab).
+App code [73a38050](https://github.com/aquabender/dsEmuRemastered/commit/73a380500d80a47e1f1b73b8e433908dc64a8462). It is [published](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m8-part-2-debug). Both files were read back from the public links, and their hashes match. The numbers come from the PC and the simulator. The owner's Thor was not connected. [What it is about](MILESTONE-8.md#textures-tab).
 
 ### The list
 
