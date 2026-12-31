@@ -95,12 +95,31 @@ The app copies only `pack.json` and the files it names, and one extra folder aro
 
 ## Making a pack
 
+### Start from the textures of a game
+
+The app can save the textures of a game as a pack that works at once. You only paint over what you want to change. This works with every game that has 3D graphics.
+
+1. Start the game, open the menu with **L3** and choose **Enhanced** and a 3D resolution under **Graphics**.
+2. Walk through the places whose textures you want. The app collects every texture that the 3D scene shows, until the game ends.
+3. Go to **Textures** in the menu, press **Save file** and choose a place for the zip.
+4. Unpack the zip on a PC. The folder `textures` has every texture four times as large, and `originals` has them as the game does. The app ignores the originals.
+5. Paint over the images in `textures` and keep their names. They can have any size up to 4096 pixels a side.
+6. Take out what you do not want to replace: delete the image and its entry in `pack.json`. Such a texture keeps its original look, or **Graphics → Textures** draws it.
+7. Give the pack its own `id` and `name` in `pack.json`. The app calls every pack that it saves `my-textures`, so an import would take the place of the one before.
+8. Zip everything again and import it under **Packs**.
+
+The tab shows the id of a texture when you choose it. If the colors of a texture change, it is in the pack once for every set of colors. When one image fits them all, keep one entry, put `any` in the place of the last part of its id, and delete the others.
+
+Textures come from the 3D scene only. Backgrounds and figures of the 2D screens and their letters are not among them, and films are left out. More about the tab is in the [plan](../MILESTONE-8.md#textures-tab).
+
+The pictures belong to the makers of the game. Keep a pack that has them to yourself, and only share art that you have drawn yourself or have the right to share.
+
+### With the tools
+
 [twinpack.py](../../tools/packs/twinpack.py) computes ids from texture data and writes the zip. [gallery_art.py](../../tools/panel-test/gallery_art.py) uses it to build a complete pack for the [Prism Gallery](../../tools/panel-test/README.md#prism-gallery) test scene:
 
 ```
 python tools/panel-test/gallery_art.py --pack tools/panel-test/Gallery.nds prism-gallery-hd.zip
 ```
-
-The app cannot list a game's texture ids yet, so for now you need the texture data itself. Only share art you have the right to share.
 
 To check a font against text drawn the way DS games draw it, connect a device and run `python -B tools/packs/test_glyphs.py PACK.zip`.

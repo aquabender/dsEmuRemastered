@@ -224,7 +224,7 @@ def settings():
     check('Sound: a new volume counts and the game keeps its sound', changed != volume and has_sound())
 
     press(L3, wait=1)
-    press(L1, L1, L1, L1, RIGHT, wait=1)
+    press(L1, L1, L1, L1, L1, RIGHT, wait=1)
     screen = Screen()
     check('Controls: the stylus stick shows its picture and its values', profile().get('steering') == 1
           and screen.has('Try the left stick', 'Center X: 128'))
@@ -236,7 +236,7 @@ def settings():
     check('Cheats: the switch counts for all games', (setting('cheats_enabled') == 'true') != cheats)
     press(A)
 
-    press(R1, R1, wait=.6)
+    press(R1, R1, R1, wait=.6)
     shell('input swipe 480 800 480 300 300')  # this tab is longer than one panel
     time.sleep(.6)
     Screen().tap('Dark look', wait=1)  # on the words, not on the switch

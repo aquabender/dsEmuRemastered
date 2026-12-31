@@ -1,13 +1,13 @@
 # Milestone 8 · Smooth letters and a tab for textures
 
-**Status: the owner answered five questions on 2026-12-29, and with that the milestone has its go-ahead. Part 1 is [published](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m8-part-1-debug) since 2026-12-30. It was tested in the simulator and with five games on the owner's Thor, there in the [test app](DEVICE-TESTS.md). [Update 1](#update-1--thinner-letters) is [published](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m8-part-1-update-1-debug) since the same day and makes the letters less bold. The owner's report from normal play is still open. Part 2 comes next.**
+**Status: the owner answered five questions on 2026-12-29, and with that the milestone has its go-ahead. Part 1 is [published](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m8-part-1-debug) since 2026-12-30. It was tested in the simulator and with five games on the owner's Thor, there in the [test app](DEVICE-TESTS.md). [Update 1](#update-1--thinner-letters) is [published](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m8-part-1-update-1-debug) since the same day and makes the letters less bold. The owner's report from normal play is still open. Part 2, the [Textures tab](#textures-tab), is built and tested in the simulator since 2026-12-31. It is not published yet.**
 
 ## What it adds
 
 | Part | What you see | State |
 | --- | --- | --- |
 | 1. [Smooth letters](#smooth-letters) | The texts of a game get clean, round edges, without an HD pack | [Published](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m8-part-1-update-1-debug) with update 1, waits for the owner's report |
-| 2. Textures tab | All 3D textures that a game has shown, and an export as the start of your own HD pack | Planned, comes after part 1 |
+| 2. [Textures tab](#textures-tab) | All 3D textures that a game has shown, and an export as the start of your own HD pack | Built and tested in the simulator, not published yet |
 
 Each part gets its own release.
 
@@ -28,7 +28,7 @@ Each part gets its own release.
 - Letters stay where the game puts them, in the same size. Spacing, line breaks and colors stay as they are.
 - A letter is only swapped if the app is sure about it. Everything else keeps its pixels.
 - The letters and images of an HD pack always come first.
-- The method and the code are our own. The typeface is the one that the device already has, so the app brings none along. No letters of a game go into this repository, a release or a test report.
+- The method and the code are our own. The typeface is the one that the device already has, so the app brings none along. No letters or textures of a game go into this repository, a release or a test report.
 - The choice only appears where it works.
 
 ## Smooth letters
@@ -83,3 +83,43 @@ No game was changed for this. Nothing is written into the memory of the game, it
 Very small and dense signs, such as % or ½ in a small font, can look a little full.
 
 **With an HD pack.** The letters of a pack always come first. With **Smooth**, the app draws what the pack leaves out.
+
+## Textures tab
+
+![The Textures tab beside the picture of a test scene](avd/textures-tab.jpg)
+
+An HD pack needs a picture for every texture it replaces, and until now nobody could get these pictures from the app. **Textures** is a new tab in the menu of a running game. It shows every texture that the 3D scene has used since the start of the game. One button saves all of them as an HD pack that works at once, so you only paint over what you want to change.
+
+**How to use it**
+
+1. The graphics chip has to draw the 3D scene. For that, choose **Enhanced** and a 3D resolution under **Graphics**. If this is missing, the tab says so.
+2. Play. What you see in 3D comes into the list by itself, also while the menu is closed.
+3. Open the menu with **L3** and go to **Textures**. What is on the screens now comes first. Choose a picture to see it large, once as the game has it and once four times as large. Below are its size, its kind of colors and its name in a pack.
+4. **Save file** asks for a place and writes a zip. That goes on when you close the menu. **Cancel** ends it and removes the unfinished file.
+5. Import the zip under **Packs** to see it in the game. The [pack guide](packs/README.md#start-from-the-textures-of-a-game) says how to make your own pack from it.
+
+**What the zip holds**
+
+| Place | Content |
+| --- | --- |
+| `textures` | Every texture four times as large. The filter behind **Graphics → Textures** draws them: Smooth if this game uses Smooth, and Sharp otherwise |
+| `originals` | The same textures as the game has them. The app ignores this folder |
+| `pack.json` | Which image belongs to which texture |
+| `READ-ME.txt` | How to go on, in short |
+
+**How it works**
+
+Every third picture, the app looks through the polygons that the 3D scene is made of, and finds the texture of each one in the video memory of the DS. A new one is copied into a list, with the colors it uses. The app only reads there. Nothing in the memory of the game, its file or its save changes.
+
+A place in the memory that gets one new picture after the other shows a film or something like it. There, a picture only counts if three looks have seen it. So a film adds a few pictures to the list and not thousands.
+
+**What to expect**
+
+- It works with every game that has 3D graphics, because it reads the memory of the DS and knows nothing about single games. Five commercial games were looked at, with the owner's own copies in the simulator. **No other one has been tested.**
+- The backgrounds and figures of the 2D screens are not in the list. A game without 3D has no textures at all.
+- The list starts empty with every start of the game, and it only has what you have seen. For a pack of a whole place, walk through all of it first.
+- Some games draw texts and figures as small flat pieces in 3D. Professor Layton is one of them. These pieces are in the list too.
+- If the colors of a texture change, it is in the list once for every set of colors.
+- A pack also replaces pictures that **Graphics → Textures** leaves alone, for example flat ones that are shown in exactly their own size. The figures in Professor Layton are such pictures, and they get smooth with a pack.
+- The list has room for 16,384 textures or 64 MB. A pack has room for 512 MB. If a game has more, the app saves as many as fit, those on the screens first, and says how many these are.
+- The pictures belong to the makers of the game. Only share what you have drawn yourself.

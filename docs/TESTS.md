@@ -1599,3 +1599,111 @@ The owner has not tried it yet. This list goes into the release notes:
 3. Read on with **Smooth**. Do the letters come one by one as before? Does anything flicker, or is a letter missing, doubled or wrong?
 4. If you have more games on your device: does the row offer **Smooth** there, or does it say that the letters stay as they are? Which games are these?
 5. Play for ten minutes without the charger with **Smooth**. Is it as fluent as before? What does the second line of **Speed** say? And is there a new **Last crash** or **Last problem** at the end of **L3 → System**? Then please send the text.
+
+## Milestone 8, part 2 · Textures tab
+
+App code [73a38050](https://github.com/aquabender/dsEmuRemastered/commit/73a380500d80a47e1f1b73b8e433908dc64a8462). It is not published yet. The numbers come from the PC and the simulator. The owner's Thor was not connected. [What it is about](MILESTONE-8.md#textures-tab).
+
+### The list
+
+`tools/textures/texture_test.cpp` has 4728 checks now, 2079 more than before. The new ones fill the list with textures of all seven formats and compare each one with the picture that the scene shows. They also check the names, the order, both limits, and that nothing of the game before stays behind.
+
+`tools/textures/list_test.py` is new. It opens the tab in the running app and looks at the scenes of this project:
+
+| Part | Checks | What it checks |
+| --- | --- | --- |
+| list | 10 | The list has what the scene shows, with names that fit into a pack. Other colors make another texture, and another place in memory does not. On **Original**, the tab says why nothing new comes in, and keeps the list. Another game starts with an empty one |
+| save | 70 | The saved file, see below |
+| film | 2 | Eight seconds of a film add a few pictures. An eye that blinks adds all of its pictures |
+
+The tab was looked at on panels that are 590, 538 and 400 dp wide, and in the light and the dark look. The lower panel of the Thor is 538 dp wide. The pad alone reaches everything.
+
+### The saved file
+
+The scene [Prism Gallery](../tools/panel-test/README.md#prism-gallery) has textures of all seven formats. The test saves them in the app and opens the zip by itself:
+
+- Every file in it is complete, and `pack.json` names all images.
+- The originals look like the art that went into the scene. The test has its own decoder for that, and no color is off by more than 1 of 255.
+- The app imports its own file, and the picture is then like that with **Textures → Sharp**.
+
+Ten more tests cover what is hard to reach by hand: Cancel, a file that would get too large, a place that cannot be written to, and a game that ends while the app is writing.
+
+### Five commercial games
+
+These are the owner's own copies, in the simulator. The app saved the textures of each game, which took about three seconds, and imported the file again. Every file was complete and accepted. Then the same places were compared with the pack, with **Textures → Sharp** and with **Original**:
+
+| Game | Textures in the list | On the screens | Pixels that differ, pack and Sharp | Pixels that differ, Original and Sharp |
+| --- | --- | --- | --- | --- |
+| Phantom Hourglass, two places | 33 | 23 | 3.5 and 1.1 % | 22.7 and 31.0 % |
+| Animal Crossing: Wild World, two places | 42 | 28 | 0.1 and 0.4 % | 15.1 and 17.7 % |
+| Spirit Tracks | 14 | 13 | 0.8 % | 7.0 % |
+| Mario Kart DS, a race | 15 | 15 | 1.6 % | 20.7 % |
+| Professor Layton and the Curious Village, two places | 120 | 15 | 4.0 and 1.1 % | 0 % |
+
+So the pack looks like the filter. The rest has two reasons: things move between two pictures, and a pack also replaces flat pictures that the filter leaves alone. Professor Layton draws its figures that way. The filter changes nothing there, and with the pack the figures get smooth.
+
+### What it costs
+
+Processor time of the app for one second of a game in the simulator, two rounds by turns, with no pack and no filter:
+
+| Game | Published build | This build |
+| --- | --- | --- |
+| Phantom Hourglass | 574 and 577 ms | 571 and 549 ms |
+| Mario Kart DS | 550 and 552 ms | 545 and 560 ms |
+
+The two rounds of the same build differ as much as the builds do. The first version of the list cost about two percent. It read the texture memory in every picture, and this one only does so for every third one or when a bank of the memory moves.
+
+### Faults that the tests found
+
+- The end of the zip was damaged, because Android cannot change the compression in the middle of a file. The app's own import refused it. The images are packed already, so nothing is compressed a second time now.
+- For four formats, a setting that has no effect there got into the name of the texture, and no pack could match it.
+- After **Cancel**, the tab stayed at "Writing".
+- A file could get larger than the app can import.
+- When the home screen started another game while the menu was open, the menu of the game before stayed open. This is older than the tab. `tools/menu/menu_test.py` has a new part for it.
+
+### Do the tests notice a fault?
+
+Copies of the code of the list got one fault each, 16 in all, for example a missing limit, another order, or the colors of the wrong place. The native tests notice 15 of them, one only since a check was added for it. The other one gives the same list as the right code.
+
+### Everything on the final file
+
+SHA-256 `8e996340b29b9fd4…`, with the libraries for all processor types. The tests ran on two simulators side by side.
+
+| Test | Result |
+| --- | --- |
+| Unit tests | 92 passed |
+| Tests in the app | 29 passed |
+| `tools/check_shaders.py` | 52 of 52 programs compile |
+| `tools/textures/test_textures.py` | 4728 of 4728 |
+| `tools/textures/list_test.py` | 82 of 82 |
+| `tools/textures/scene_test.py` | 41 of 41 |
+| `tools/letters/test_letters.py`, also with `--checked` | All ten parts passed |
+| `tools/letters/scene_test.py` | 55 of 55 |
+| `tools/packs/test_glyphs.py` | All passed |
+| `tools/widescreen/test_widescreen.py` | 145 of 145 and 90750 of 90750 |
+| `tools/widescreen/scene_test.py` | 19 of 19 |
+| `tools/states/test_states.py` | 86 of 86 |
+| `tools/states/resume_test.py`, two times | 70 of 70 each time |
+| `tools/light/test_light.py` | 24679 of 24679 |
+| `tools/light/picture_test.py` | 103 of 103 |
+| `tools/menu/menu_test.py` | 66 of 66 |
+| `tools/menu/one_panel_test.py` | 137 of 137 |
+| `tools/menu/library_test.py` | 94 of 94 |
+| Original, ten scenes | The same picture as in the published build, pixel by pixel. In one of them a small square moves all the time, so it was left out |
+| Installed over the published build | All 30 files with settings, profiles and saves stay as they were |
+
+### Not tested
+
+- This build on the Thor: how it looks there, and what the list costs.
+- Other games than these five, and long sessions. The limits of the list and of the file were tested with small numbers.
+- Painting over the images in a real program. The test only changes them by itself.
+
+### Thor verification
+
+The owner has not tried it yet. This list goes into the release notes:
+
+1. Start one of your 3D games with **Enhanced** and walk around for a moment. Press **L3** and go to **Textures**. Are the textures of this place there? Move through them with the pad and with a finger, and choose some. Do both large pictures look right?
+2. Press **Save file** and choose a place. Close the menu while it is still writing. Does the game go on, and does a message tell you when the file is there?
+3. Go to **Packs** and import this file. Every texture in the game should be sharper now. Is one missing, or does one look wrong?
+4. If you like, open the zip on a PC, paint something big over one image in the folder **textures**, zip everything again and import it. Do you see it in the game?
+5. Play for ten minutes without the charger. Is it as fluent as before? What does the second line of **Speed** say? And is there a new **Last crash** or **Last problem** at the end of **L3 → System**? Then please send the text.
