@@ -16,6 +16,7 @@ import me.magnum.melonds.domain.model.rom.Rom
 import me.magnum.melonds.impl.system.CrashReport
 import me.magnum.melonds.packs.GameTexture
 import me.magnum.melonds.packs.PackExport
+import me.magnum.melonds.packs.PackPainter
 import me.magnum.melonds.packs.SeenTextures
 import me.magnum.melonds.profiles.CartInfo
 import me.magnum.melonds.profiles.Field
@@ -199,7 +200,8 @@ internal class EmulatorMenu(private val activity: EmulatorActivity) : GameMenu(a
     private fun largeStyle() = profile()?.let { if (it[Field.textures] == GameTexture.SMOOTH) GameTexture.SMOOTH else GameTexture.SHARP }
 
     fun exportTextures(uri: Uri) {
-        val export = PackExport(profile()?.game ?: return, title, largeStyle() ?: return)
-        PackExport.start(activity, uri, export, SeenTextures.all().textures)
+        val export = PackExport(profile()?.game ?: return, title, draw = PackPainter(largeStyle() ?: return)::draw)
+        val textures = SeenTextures.all().textures
+        PackExport.start(activity, uri, textures.size) { file, progress -> export.write(textures, file, progress) }
     }
 }

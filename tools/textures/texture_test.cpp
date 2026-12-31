@@ -1147,6 +1147,8 @@ void list()
     int fit = 0;
     while (fit < 100 && narrow.Add(small(fit)) >= 0) fit++;
     CHECK(fit == int(5000 / (32 + 256 * 4)) && narrow.Order().Full);
+    narrow.Clear();
+    CHECK(narrow.Add(small(1)) >= 0 && !narrow.Order().Full);
 
     // A film gets a new picture in every look, an eye blinks a few times a second, and a sign changes now and then.
     for (const auto& [every, wild] : {std::pair {3, true}, {12, true}, {45, false}, {60, false}})

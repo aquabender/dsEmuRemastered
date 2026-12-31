@@ -904,8 +904,11 @@ class EmulatorActivity : AppCompatActivity() {
                     .setTitle(getString(R.string.title_emulator_running))
                     .setMessage(getString(R.string.message_stop_emulation))
                     .setPositiveButton(R.string.ok) { _, _ ->
-                        setIntent(intent)
-                        viewModel.relaunchWithNewArgs(launchArgs)
+                        // An open menu belongs to the game before.
+                        closeMenu {
+                            setIntent(intent)
+                            viewModel.relaunchWithNewArgs(launchArgs)
+                        }
                     }
                     .setNegativeButton(R.string.no) { dialog, _ ->
                         dialog.cancel()
@@ -914,7 +917,7 @@ class EmulatorActivity : AppCompatActivity() {
                         activeOverlays.removeActiveOverlay(EmulatorOverlay.SWITCH_NEW_ROM_DIALOG)
                     }
                     .setOnCancelListener {
-                        viewModel.resumeEmulator()
+                        if (menu == null) viewModel.resumeEmulator()
                     }
                     .show()
         }

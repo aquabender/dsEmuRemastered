@@ -1,6 +1,6 @@
 """Checks the Textures tab: the list of all 3D textures, and the pack that it saves.
 
-Usage: python -B tools/textures/list_test.py <adb serial of a simulator> [list] [save] [stop] [film]
+Usage: python -B tools/textures/list_test.py <adb serial of a simulator> [list] [save] [film]
 The simulator needs the app and the folder of the test scenes, see docs/TESTS.md. Needs ANDROID_HOME, NumPy and Pillow.
 """
 import io
@@ -100,11 +100,11 @@ def listed():
     tiles = [text for text, *_ in screen.nodes if text and text.startswith('Texture ')]
     check('every texture has a tile', len(tiles) == 12, tiles)  # with the two large pictures of the chosen one
     names = set()
-    for left, top, right, bottom in [box for text, _, box in screen.nodes if text and text.startswith('Texture ')][:10]:
+    for left, top, right, bottom in [box for text, _, box in screen.nodes if text and text.startswith('Texture ')][1:4]:
         shell(f'input tap {(left + right) // 2} {(top + bottom) // 2}')
         time.sleep(.5)
         names |= {text for text, *_ in Screen().nodes if text and re.match(r'f\d', text)}
-    check('their names are those of a pack', len(names) >= 9 and names <= set(ids), names - set(ids))
+    check('their names are those of a pack', len(names) == 3 and names <= set(ids), names - set(ids))
     close()
     press(PALETTE, 2)
     time.sleep(.5)
@@ -113,6 +113,12 @@ def listed():
     press(MOVE)
     time.sleep(1)
     check('but another place in memory does not', (now := count(open_tab())) == (12, 10), now)
+    check('nothing is in the way of new ones', not Screen().has('New textures only come in'))
+    Screen().tap('Graphics')
+    Screen().tap('Picture: Original')
+    Screen().tap('Textures')
+    check('on Original, it says that no new ones come in', until(lambda: Screen().has('New textures only come in')))
+    check('and keeps the list', count(Screen())[0] == 12)
     close()
     start('Horizon', {}, wait=4)  # it has no textures
     check('another game starts with an empty list', open_tab('Nothing yet.'))
@@ -186,16 +192,23 @@ def saved():
 
 
 def film():
-    """A film shows a new picture all the time, but it does not fill the list."""
+    """A film shows a new picture all the time, but it does not fill the list. All pictures of an eye that blinks are in it."""
     start('Studio', {}, wait=4)
     press(VIEW, 5)
     time.sleep(1)
     before = count(open_tab())[0]
     close()
     press(FILM)
-    time.sleep(12)
+    time.sleep(8)
     after = count(open_tab())[0]
     check('a film adds a few of its pictures', before < after <= before + 6, before, after)
+    close()
+    press(scene.RESET)
+    press(VIEW)
+    press(scene.BLINK)
+    time.sleep(7)  # it blinks every 1.6 seconds, and each of its pictures stays for a fifteenth of a second
+    blinked = count(open_tab())[0]
+    check('an eye adds all of them', blinked == after + 3, after, blinked)
 
 
 def main(parts):

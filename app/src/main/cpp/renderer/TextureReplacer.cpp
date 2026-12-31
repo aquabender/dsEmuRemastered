@@ -181,9 +181,13 @@ bool TextureReplacer::BeginFrame(melonDS::GPU& gpu)
     }
 
     Frame++;
-    FollowMemory();
-    if (Frame % FramesPerLook == 0) Look();
-    if (!PackImages && !Filter) return false;
+    const bool replaces = PackImages || Filter, looks = Frame % FramesPerLook == 0;
+    // Changes add up until somebody reads them, as long as every bank of video memory stays in its place.
+    if (replaces || looks || memcmp(TexelBanks.data(), gpu.VRAMMap_Texture, sizeof(TexelBanks))
+        || memcmp(ColorBanks.data(), gpu.VRAMMap_TexPal, sizeof(ColorBanks)))
+        FollowMemory();
+    if (looks) Look();
+    if (!replaces) return false;
 
     Seen = Replaced = 0;
     Borders.Clear();
@@ -239,6 +243,10 @@ void TextureReplacer::FollowMemory()
             if (colors[block]) ColorsChanged[block] = Frame;
     }
     if (texelsChanged || colorsChanged) Epoch++;
+
+    static_assert(sizeof(TexelBanks) == sizeof(Gpu->VRAMMap_Texture) && sizeof(ColorBanks) == sizeof(Gpu->VRAMMap_TexPal));
+    memcpy(TexelBanks.data(), Gpu->VRAMMap_Texture, sizeof(TexelBanks));
+    memcpy(ColorBanks.data(), Gpu->VRAMMap_TexPal, sizeof(ColorBanks));
 }
 
 /// Tells the list of all textures which ones the scene uses now.

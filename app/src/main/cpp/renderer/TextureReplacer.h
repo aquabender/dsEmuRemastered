@@ -170,6 +170,9 @@ private:
     std::unordered_map<Content, int, ContentHash> PictureNumbers;
     std::vector<Picture> Pictures;
     std::unordered_map<u64, Spot> Spots;
+    /// The banks of video memory with texels and colors, as FollowMemory has seen them.
+    std::array<u32, 4> TexelBanks {};
+    std::array<u32, 8> ColorBanks {};
     /// Pictures of something like a film, and how many looks have seen them.
     std::unordered_map<TextureContent, int, TextureContentHash> Fleeting;
     std::vector<int> OnScreen;

@@ -9,7 +9,6 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -35,16 +34,21 @@ import java.util.zip.ZipOutputStream
  * Writes textures of a game as an HD pack that works at once: every image is four times as large. The original of each
  * lies beside them for somebody who wants to paint it again. An import takes only what pack.json names.
  */
-internal class PackExport(private val game: GameKey, title: String, private val style: Int) {
-    private class Files(val id: String, val image: ByteArray, val original: ByteArray)
+internal class PackExport(
+    private val game: GameKey,
+    title: String,
+    private val limit: Long = PackStore.MAX_ZIP,
+    private val draw: suspend (GameTexture) -> Files,
+) {
+    /** Both images of a texture as PNG files. */
+    class Files(val id: String, val image: ByteArray, val original: ByteArray)
 
     private val name = "${title.take(60)} textures"
-    private val large = Mutex()
 
     /** Returns how many textures it has written. The rest would make the file larger than an import allows. */
     suspend fun write(textures: List<GameTexture>, output: OutputStream, progress: (Int) -> Unit): Int = coroutineScope {
         val named = mutableListOf<PackManifest.Texture>()
-        var room = PackStore.MAX_ZIP - ROOM_FOR_LIST
+        var room = limit - ROOM_FOR_LIST
         val workers = Dispatchers.Default.limitedParallelism(WORKERS)
         ZipOutputStream(output.buffered()).use { zip ->
             // Images are packed already, so the zip only holds everything together.
@@ -75,24 +79,6 @@ internal class PackExport(private val game: GameKey, title: String, private val 
         named.size
     }
 
-    private suspend fun draw(texture: GameTexture): Files {
-        // One of these takes a few hundred megabytes for a moment.
-        if (texture.width * texture.height > 256 * 256) return large.withLock { files(texture) }
-        return files(texture)
-    }
-
-    private fun files(texture: GameTexture): Files {
-        val images = listOf(texture.large(style), texture.original(exact = true)).map { bitmap ->
-            // Another game has started, and the list is empty.
-            requireNotNull(bitmap) { "The game has ended" }
-            ByteArrayOutputStream().also {
-                check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it))
-                bitmap.recycle()
-            }.toByteArray()
-        }
-        return Files(texture.id, images[0], images[1])
-    }
-
     /** What the menu shows. [done] of [all] textures are written, or else [news] says how it went. */
     class State(val done: Int = 0, val all: Int = 0, val news: String? = null) {
         val running get() = all > 0
@@ -102,7 +88,8 @@ internal class PackExport(private val game: GameKey, title: String, private val 
         /** A new export takes the place of an older one if both are imported. */
         private const val ID = "my-textures"
         private const val WORKERS = 3
-        private const val ROOM_FOR_LIST = 16L shl 20
+        /** For pack.json and the note. A pack can name 16384 textures. */
+        const val ROOM_FOR_LIST = 4L shl 20
         /** The names of both files stand in the zip twice. */
         private const val ROOM_FOR_NAMES = 600
         private val JSON = Json { prettyPrint = true }
@@ -114,8 +101,8 @@ internal class PackExport(private val game: GameKey, title: String, private val 
             pack.json  Says which image belongs to which texture.
 
             To make your own pack, paint over the images in "textures" and keep their names. They can have any size up
-            to 4096 pixels a side. Leave out what you do not change: delete the file and its line in pack.json. Then zip
-            everything again.
+            to 4096 pixels a side. If you do not want to replace a texture, delete its image and its entry in pack.json.
+            An entry with "filter": "pixel" keeps hard pixels. Then zip everything again.
 
             The pictures belong to the makers of the game. Only share what you have drawn yourself.
         """.trimIndent().replace("\n", "\r\n") + "\r\n"
@@ -126,23 +113,22 @@ internal class PackExport(private val game: GameKey, title: String, private val 
         private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
         private var job: Job? = null
 
-        fun start(context: Context, file: Uri, export: PackExport, textures: List<GameTexture>) {
+        /** [write] fills the open file, tells how many of [all] textures are in it, and returns that number at the end. */
+        fun start(context: Context, file: Uri, all: Int, write: suspend (OutputStream, (Int) -> Unit) -> Int) {
             if (state.value.running) return
             val app = context.applicationContext
-            state.value = State(0, textures.size)
+            state.value = State(0, all)
             job = scope.launch {
                 val news = try {
                     val saved = withContext(Dispatchers.IO) {
                         requireNotNull(app.contentResolver.openOutputStream(file, "wt")) { "Cannot write this file" }
-                            .use { output -> export.write(textures, output) { state.value = State(it, textures.size) } }
+                            .use { output -> write(output) { state.value = State(it, all) } }
                     }
-                    (if (saved < textures.size) "$saved of ${count(textures.size)} saved, as many as fit in one pack" else "${count(saved)} saved") +
+                    (if (saved < all) "$saved of ${count(all)} saved, as many as fit in one pack" else "${count(saved)} saved") +
                         ". Import the file under Packs to see them in the game"
-                } catch (error: Exception) {
-                    // A part of a pack is of no use to anybody.
-                    withContext(NonCancellable + Dispatchers.IO) {
-                        runCatching { DocumentsContract.deleteDocument(app.contentResolver, file) }
-                    }
+                } catch (error: Throwable) {  // also when no memory is left
+                    // A part of a pack is of no use to anybody. This job may be cancelled, so another one deletes it.
+                    scope.launch(Dispatchers.IO) { runCatching { DocumentsContract.deleteDocument(app.contentResolver, file) } }
                     if (error is CancellationException) null else "Not saved: ${error.message?.take(100)}"
                 }
                 state.value = State(news = news)
@@ -156,5 +142,28 @@ internal class PackExport(private val game: GameKey, title: String, private val 
         }
 
         fun count(textures: Int) = if (textures == 1) "1 texture" else "$textures textures"
+    }
+}
+
+/** Draws the images of an export. The [style] is that of the filter behind Graphics → Textures. */
+internal class PackPainter(private val style: Int) {
+    private val large = Mutex()
+
+    suspend fun draw(texture: GameTexture): PackExport.Files {
+        // One of these takes a few hundred megabytes for a moment.
+        if (texture.width * texture.height > 256 * 256) return large.withLock { files(texture) }
+        return files(texture)
+    }
+
+    private fun files(texture: GameTexture) =
+        PackExport.Files(texture.id, png(texture.large(style)), png(texture.original(exact = true)))
+
+    private fun png(bitmap: Bitmap?): ByteArray {
+        // Another game has started, and the list is empty.
+        requireNotNull(bitmap) { "The game has ended" }
+        val file = ByteArrayOutputStream()
+        check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, file))
+        bitmap.recycle()
+        return file.toByteArray()
     }
 }

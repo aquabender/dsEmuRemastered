@@ -1,6 +1,6 @@
 """Drives the menu of a running game in the simulator and checks what each control really does.
 
-Usage: python -B tools/menu/menu_test.py <adb serial of a simulator> [games] [settings] [speed] [pad] [panels] [touch] [crash]
+Usage: python -B tools/menu/menu_test.py <adb serial of a simulator> [games] [settings] [speed] [pad] [panels] [touch] [launcher] [crash]
 Needs ANDROID_HOME, the debug app and one display of 1920x1080 with 260 dpi (adb shell "wm size 1920x1080; wm density 260").
 It plays Prism Isle and replaces the game profiles, some settings and the panel pairing in the app,
 so it refuses to run on a real device. It takes about four minutes.
@@ -23,7 +23,7 @@ ADB = str(Path(os.environ['ANDROID_HOME'], 'platform-tools/adb'))
 APP = 'io.github.aquabender.twinleaf.dev'
 FOLDER = '/storage/emulated/0/Download/DS'
 SAVES = f'/storage/emulated/0/Android/data/{APP}/files/saves'
-TABS = ['Games', 'States', 'Display', 'Graphics', 'Sound', 'Controls', 'Cheats', 'Packs', 'System']
+TABS = ['Games', 'States', 'Display', 'Graphics', 'Sound', 'Controls', 'Cheats', 'Packs', 'Textures', 'System']
 UP, DOWN, LEFT, RIGHT, A, B, L1, R1, L3, VIEW = 19, 20, 21, 22, 96, 97, 102, 103, 106, 100
 passed = failed = 0
 
@@ -164,7 +164,7 @@ def games_and_states():
     before = Capture().area(*title)
     press(L3, wait=1)
     screen = Screen()
-    check('L3 opens the menu with nine tabs', screen.has(*TABS))
+    check('L3 opens the menu with ten tabs', screen.has(*TABS))
     check('the cursor starts on the running game', 'Resume' in screen.cursor())
 
     press(R1, A)
@@ -505,6 +505,25 @@ def last_crash():
         shell(f'settings delete global hide_error_dialogs; am clear-exit-info --user all {APP}')
 
 
+def launcher():
+    """The home screen starts another game while the menu is open."""
+    def another():
+        shell(f'am start -W -a {APP}.LAUNCH_ROM -n {APP}/me.magnum.melonds.ui.emulator.EmulatorActivity --es PATH {FOLDER}/Horizon.nds')
+        check('the app asks first', until(lambda: Screen().has('Emulator running')))
+    play('')
+    press(L3, wait=1)
+    another()
+    Screen().tap('NO')
+    check('No keeps the menu', until(lambda: Screen().has('Close menu', 'Prism Isle')))
+    check('and the game waits behind it', not has_sound())
+    another()
+    Screen().tap('OK')
+    check('OK closes the menu of the game before', until(lambda: not Screen().has('Close menu')))
+    time.sleep(2)
+    press(L3, wait=1)
+    check('and the next one is that of the new game', until(lambda: Screen().has('Close menu', 'Prism Horizon', 'Textures')))
+
+
 def main():
     if shell('getprop ro.kernel.qemu') != '1' and shell('getprop ro.boot.qemu') != '1':
         sys.exit('This is not a simulator.')
@@ -513,7 +532,7 @@ def main():
     forget_played()
     # Rewind adds a row to the States tab.
     shell(f"run-as {APP} sed -i 's/name=\"enable_rewind\" value=\"true\"/name=\"enable_rewind\" value=\"false\"/' shared_prefs/{APP}_preferences.xml")
-    parts = {'games': games_and_states, 'settings': settings, 'speed': speed, 'pad': real_pad, 'panels': two_panels, 'touch': touch, 'crash': last_crash}
+    parts = {'games': games_and_states, 'settings': settings, 'speed': speed, 'pad': real_pad, 'panels': two_panels, 'touch': touch, 'launcher': launcher, 'crash': last_crash}
     for name in sys.argv[2:] or parts:
         parts[name]()
     shell(f'am force-stop {APP}')
