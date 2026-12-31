@@ -12,5 +12,5 @@ import test_widescreen
 
 if __name__ == '__main__':
     # The decoder of the core is only here to compare with. The app uses its own.
-    test_widescreen.main({'texture_test': ['TextureFilter.cpp', 'SurfaceBorders.cpp', ROOT / 'melonDS-android-lib/src/GPU3D_Texcache.cpp']},
+    test_widescreen.main({'texture_test': ['TextureFilter.cpp', 'SurfaceBorders.cpp', 'SeenTextures.cpp', 'TexturePack.cpp', ROOT / 'melonDS-android-lib/src/GPU3D_Texcache.cpp']},
                          ROOT / 'tools/textures', options=['-O3', '-ffast-math'])

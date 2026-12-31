@@ -714,10 +714,11 @@ int Enlargement(int width, int height)
     return longer <= 128 ? 4 : longer <= 512 ? 2 : 1;
 }
 
-LargeTexture Enlarge(const PlainTexture& texture, TextureStyle style, const std::atomic<bool>& stop)
+LargeTexture Enlarge(const PlainTexture& texture, TextureStyle style, const std::atomic<bool>& stop, int scale)
 {
     LargeTexture result;
-    const int width = texture.Width, height = texture.Height, scale = Enlargement(width, height);
+    const int width = texture.Width, height = texture.Height;
+    if (!scale) scale = Enlargement(width, height);
     if (width < 1 || height < 1 || scale < 2 || texture.Texels.size() != size_t(width) * height * 4) return result;
 
     int wrap[2];

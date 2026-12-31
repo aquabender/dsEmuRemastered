@@ -63,7 +63,7 @@ internal abstract class GameMenu(
     protected val settings: SharedPreferences = PreferenceManager.getDefaultSharedPreferences(host)
     protected val panels = ThorSettings(host)
     protected val scope = MainScope()
-    private val canScale = host.supportsScaled3D()
+    protected val canScale = host.supportsScaled3D()
 
     /** Null for the DS's own menu. */
     protected abstract val rom: Rom?

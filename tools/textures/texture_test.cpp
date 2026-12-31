@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "GPU3D.h"
+#include "SeenTextures.h"
 #include "SurfaceBorders.h"
 #include "TextureFilter.h"
 
@@ -1052,10 +1053,187 @@ void threads()
         CHECK(std::chrono::steady_clock::now() - start < normal / 4);
     }
 }
+
+/// A texture out of memory, as the list keeps it, with a number in place of its hashes.
+SeenTextures::Texture cut(u32 param, u32 palette, const std::vector<u8>& texels, const std::vector<u8>& colors, u64 number)
+{
+    constexpr int Bits[] = {0, 8, 2, 4, 8, 2, 8, 16};
+    const u32 format = param >> 26 & 7, address = (param & 0xFFFF) << 3;
+    const u32 size = ((64u << (param >> 20 & 7)) << (param >> 23 & 7)) * Bits[format] / 8;
+    SeenTextures::Texture result;
+    result.Content = {{ShapeAttributes(param), number}, format == 7 ? 0 : number};
+    result.Wrap = param & 0xF0000;
+    result.Data.assign(texels.begin() + address, texels.begin() + address + size);
+    if (format == 5)
+    {
+        const auto blocks = texels.begin() + 0x20000 + ((address & 0x1FFFF) >> 1) + (address >= 0x40000 ? 0x10000 : 0);
+        result.Data.insert(result.Data.end(), blocks, blocks + size / 2);
+    }
+    const u32 base = palette << (format == 2 ? 3 : 4), entries = format == 5 ? 32770 : format == 7 ? 0 : 256;
+    for (u32 entry = 0; entry < entries; entry++)
+    {
+        u16 color;
+        memcpy(&color, &colors[(base + entry * 2) & 0x1FFFF], 2);
+        result.Colors.emplace_back(entry, color & 0x7FFF);
+    }
+    return result;
+}
+
+SeenTextures::Texture small(u64 number) { return cut(3 << 26, 0, std::vector<u8>(0x80000), std::vector<u8>(0x20000), number); }
+
+/// The list of everything that a game has shown.
+void list()
+{
+    std::vector<u8> texels(0x80000), colors(0x20000);
+    for (u8& value : texels) value = random(256);
+    for (u8& value : colors) value = random(256);
+    for (u32 format = 1; format < 8; format++)
+        for (u32 size = 0; size < 64; size++)
+        {
+            // The largest one of 16 bits per texel fills everything.
+            if ((size & 7) + (size >> 3) > (format == 7 ? 12 : 11)) continue;
+            const bool whole = (size & 7) + (size >> 3) > (format == 5 ? 10 : 8);
+            const u32 address = whole ? 0 : random(0x1000) | (random(2) ? 0x8000 : 0), wrap = random(16);
+            const u32 param = address | wrap << 16 | size << 20 | format << 26 | random(2) << 29, palette = random(0x400);
+            const auto texture = cut(param, palette, texels, colors, 1);
+            const PlainTexture kept = SeenTextures::Decode(texture);
+            const PlainTexture real = DecodeTexture(param, palette, texels.data(), colors.data());
+            CHECK(kept.Width == real.Width && kept.Height == real.Height && !memcmp(kept.Wrap, real.Wrap, sizeof(real.Wrap)));
+            CHECK(kept.Texels == real.Texels);
+
+            TextureShape shape;
+            TexturePack::Colors rule;
+            u64 hash = 0;
+            CHECK(ParseTextureName(SeenTextures::Name(texture), shape, rule, hash));
+            CHECK(shape == texture.Content.Shape && hash == texture.Content.Colors);
+            CHECK(rule == (format == 7 ? TexturePack::Colors::None : TexturePack::Colors::Exact));
+        }
+
+    SeenTextures seen(4, 1 << 20);
+    using Numbers = std::vector<int>;
+    CHECK(seen.Order().Numbers.empty() && !seen.Order().Full && !seen.Get(0) && !seen.Get(-1));
+    const int a = seen.Add(small(1)), b = seen.Add(small(2)), c = seen.Add(small(3));
+    CHECK(a >= 0 && b > a && c > b);
+    CHECK(seen.Find(small(2).Content, 0) == b && seen.Find(small(9).Content, 0) == -1);
+    CHECK(seen.Add(small(2)) == b && seen.Order().Numbers.size() == 3);
+    CHECK(seen.Order().OnScreen == 0);
+    seen.Show({b});
+    CHECK((seen.Order().Numbers == Numbers {b, a, c}) && seen.Order().OnScreen == 1);
+    // The other screen of the DS has its turn. Both are there now, in the order of the list.
+    seen.Show({a});
+    CHECK((seen.Order().Numbers == Numbers {a, b, c}) && seen.Order().OnScreen == 2);
+    seen.Show({c});
+    CHECK((seen.Order().Numbers == Numbers {a, c, b}) && seen.Order().OnScreen == 2);
+    seen.Show({});
+    seen.Show({});
+    CHECK((seen.Order().Numbers == Numbers {c, a, b}) && seen.Order().OnScreen == 0);
+    // The game repeats it in one place and mirrors it in another one.
+    seen.Find(small(1).Content, 1 << 16);
+    seen.Find(small(1).Content, 1 << 17);
+    CHECK(seen.Get(a)->Wrap == 3 << 16 && seen.Get(b)->Wrap == 0);
+
+    const int d = seen.Add(small(4));
+    CHECK(d > c && !seen.Order().Full);
+    CHECK(seen.Add(small(5)) == -1 && seen.Order().Full && seen.Order().Numbers.size() == 4);
+    CHECK(seen.Add(small(4)) == d || seen.Find(small(4).Content, 0) == d);
+    const u32 game = seen.Game();
+    seen.Clear();
+    CHECK(seen.Game() != game && seen.Order().Numbers.empty() && !seen.Order().Full && !seen.Get(a) && !seen.Get(d));
+    seen.Show({a, d});
+    const int e = seen.Add(small(1));
+    CHECK(e > d && seen.Get(e) && seen.Order().OnScreen == 0);
+    // Memory runs out before the number of textures does.
+    SeenTextures narrow(100, 5000);
+    int fit = 0;
+    while (fit < 100 && narrow.Add(small(fit)) >= 0) fit++;
+    CHECK(fit == int(5000 / (32 + 256 * 4)) && narrow.Order().Full);
+
+    // A film gets a new picture in every look, an eye blinks a few times a second, and a sign changes now and then.
+    for (const auto& [every, wild] : {std::pair {3, true}, {12, true}, {45, false}, {60, false}})
+    {
+        Unrest place;
+        bool ever = false;
+        for (int frame = 600; frame < 3000; frame += every)
+        {
+            place.Rise(frame);
+            ever |= place.TooMuch();
+        }
+        CHECK(ever == wild && place.TooMuch() == wild);
+        place.Rise(3300);
+        CHECK(!place.TooMuch());
+    }
+
+    // The emulator adds textures while the app reads them, and another game starts now and then.
+    SeenTextures busy(500, 1 << 22);
+    std::atomic<bool> stop = false;
+    std::atomic<int> wrong = 0, reads = 0;
+    std::thread game1([&] {
+        for (u64 number = 1; !stop; number++)
+        {
+            auto texture = small(number % 700);
+            texture.Data[0] = u8(number % 700);
+            const int place = busy.Add(std::move(texture));
+            busy.Show({place, place - 1});
+        }
+    });
+    std::vector<std::thread> readers;
+    for (int i = 0; i < 2; i++) readers.emplace_back([&] {
+        while (!stop)
+        {
+            const auto order = busy.Order();
+            wrong += order.OnScreen > order.Numbers.size() || order.OnScreen > 4;
+            for (const int number : order.Numbers)
+                if (const auto texture = busy.Get(number))
+                {
+                    reads++;
+                    wrong += texture->Data.size() != 32 || texture->Data[0] != u8(texture->Content.Colors);
+                }
+        }
+    });
+    for (int i = 0; i < 20; i++)
+    {
+        std::this_thread::sleep_for(std::chrono::milliseconds(20));
+        busy.Clear();
+    }
+    stop = true;
+    game1.join();
+    for (std::thread& reader : readers) reader.join();
+    CHECK(wrong == 0);
+    CHECK(reads > 1000);
+}
+
+/// An HD pack starts with images of four times the size, whatever the game itself would get.
+void fourTimes()
+{
+    for (const TextureStyle style : Styles)
+    {
+        const PlainTexture plain = shapes(256, 64);
+        const LargeTexture two = enlarge(plain, style), four = Enlarge(plain, style, Go, 4);
+        CHECK(two.Image.Width == 512 && four.Image.Width == 1024 && four.Image.Height == 256);
+        // Both show the same picture.
+        double error = 0;
+        for (int y = 0; y < 128; y++)
+            for (int x = 0; x < 512; x++)
+            {
+                int sum = 0;
+                for (int i = 0; i < 4; i++) sum += pixel(four, x * 2 + i % 2, y * 2 + i / 2)[1];
+                error += abs(sum / 4. - pixel(two, x, y)[1]);
+            }
+        CHECK(error / (128 * 512) < 3);
+        const LargeTexture wide = Enlarge(noise(1024, 8), style, Go, 4);
+        CHECK(wide.Image.Valid() && wide.Image.Width == 4096 && wide.Image.Height == 32);
+    }
+    const PlainTexture largest = shapes(1024, 512);
+    const auto start = std::chrono::steady_clock::now();
+    CHECK(Enlarge(largest, TextureStyle::Sharp, Go, 4).Image.Valid());
+    printf("1024x512 takes %.0f ms\n", std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count());
+}
 }
 
 int main()
 {
+    list();
+    fourTimes();
     formats();
     sizes();
     plainAreas();

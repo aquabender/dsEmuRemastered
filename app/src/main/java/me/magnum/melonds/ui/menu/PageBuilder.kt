@@ -120,11 +120,12 @@ internal class PageBuilder(val ui: TwinUi, val width: Int, private val refresh: 
         row(title, note, control, Stop(control, control::turn) {})
     }
 
-    fun action(title: String, note: String?, vararg presses: Press) {
+    fun action(title: String, note: String?, vararg presses: Press): Words {
         val words = words(title, note)
         val controls = presses.map { button(it, words.ask, title) }
         val stops = controls.map(::stop).toTypedArray()
         row(words, controls.singleOrNull() ?: Wrap(ui).apply { controls.forEach(::addView) }, *stops)
+        return words
     }
 
     fun buttons(vararg presses: Press) {

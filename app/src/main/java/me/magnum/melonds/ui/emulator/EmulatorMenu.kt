@@ -1,9 +1,12 @@
 package me.magnum.melonds.ui.emulator
 
 import android.graphics.Bitmap
+import android.net.Uri
 import android.view.Gravity
 import android.view.View
 import android.widget.LinearLayout
+import androidx.activity.result.ActivityResultCaller
+import androidx.activity.result.contract.ActivityResultContracts
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import me.magnum.melonds.MelonEmulator
@@ -11,17 +14,28 @@ import me.magnum.melonds.R
 import me.magnum.melonds.domain.model.SaveStateSlot
 import me.magnum.melonds.domain.model.rom.Rom
 import me.magnum.melonds.impl.system.CrashReport
+import me.magnum.melonds.packs.GameTexture
+import me.magnum.melonds.packs.PackExport
+import me.magnum.melonds.packs.SeenTextures
 import me.magnum.melonds.profiles.CartInfo
+import me.magnum.melonds.profiles.Field
 import me.magnum.melonds.ui.emulator.model.EmulatorState
 import me.magnum.melonds.ui.emulator.model.LaunchArgs
 import me.magnum.melonds.ui.menu.GameCard
 import me.magnum.melonds.ui.menu.GameMenu
 import me.magnum.melonds.ui.menu.MenuHeader
 import me.magnum.melonds.ui.menu.MenuPage
+import me.magnum.melonds.ui.menu.MenuResults
 import me.magnum.melonds.ui.menu.PageBuilder
 import me.magnum.melonds.ui.menu.Press
 import me.magnum.melonds.ui.menu.TabbedMenu
 import me.magnum.melonds.ui.menu.title
+
+internal class EmulatorResults(caller: ActivityResultCaller, tell: (EmulatorMenu.() -> Unit) -> Unit) : MenuResults<EmulatorMenu>(caller, tell) {
+    val textures = caller.registerForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
+        if (uri != null) tell { exportTextures(uri) }
+    }
+}
 
 /** The menu of a running game, or of the DS's own menu. Every change counts at once. */
 internal class EmulatorMenu(private val activity: EmulatorActivity) : GameMenu(activity, activity.gameData, activity.menuResults) {
@@ -32,6 +46,9 @@ internal class EmulatorMenu(private val activity: EmulatorActivity) : GameMenu(a
     private val title = rom?.title ?: "DS system menu"
     private var icon: Bitmap? = null
     private var recent = emptyList<Entry>()
+    private val textures = TexturePage(scope, { menu.refresh() }) {
+        activity.menuResults.textures.launch("${title.filter { it.isLetterOrDigit() || it in " -" }.trim()} textures.zip")
+    }
 
     private val pages = listOfNotNull(
         MenuPage("Games", R.drawable.menu_games) { games() },
@@ -42,6 +59,7 @@ internal class EmulatorMenu(private val activity: EmulatorActivity) : GameMenu(a
         MenuPage("Controls", R.drawable.menu_controls, ::moveStick) { controls() },
         rom?.let { MenuPage("Cheats", R.drawable.menu_cheats) { cheats() } },
         rom?.let { MenuPage("Packs", R.drawable.menu_packs) { packs() } },
+        rom?.let { MenuPage("Textures", R.drawable.menu_textures) { textures() } },
         MenuPage("System", R.drawable.menu_system) {
             MelonEmulator.takeShaderProblem()?.let { CrashReport.problem("The graphics chip cannot draw a part of the picture", it) }
             system("press Reset in the Games tab")
@@ -167,5 +185,21 @@ internal class EmulatorMenu(private val activity: EmulatorActivity) : GameMenu(a
             if (model.showingOriginal) 0 else 1) { activity.applyGraphics(original = it == 0) }
         drawing(profile)
         info("Speed", activity.graphicsSummary())
+    }
+
+    private fun PageBuilder.textures() {
+        if (!canScale) return text("The list of textures needs OpenGL ES 3.1.")
+        val style = largeStyle() ?: return text(describeMissingGame())
+        val collects = model.runtimeRendererConfiguration.value?.usesGl != false
+        textures.show(this, style, if (collects) null
+            else "New textures only come in while the graphics chip draws the 3D scene. For that, choose Enhanced and a 3D resolution under Graphics.")
+    }
+
+    /** The style of the game's own profile, or the one that is clearer. */
+    private fun largeStyle() = profile()?.let { if (it[Field.textures] == GameTexture.SMOOTH) GameTexture.SMOOTH else GameTexture.SHARP }
+
+    fun exportTextures(uri: Uri) {
+        val export = PackExport(profile()?.game ?: return, title, largeStyle() ?: return)
+        PackExport.start(activity, uri, export, SeenTextures.all().textures)
     }
 }

@@ -43,8 +43,8 @@ struct LargeTexture
 /// How many times wider and higher a texture gets. 1 means that it stays as it is.
 int Enlargement(int width, int height);
 
-/// Gives up and returns an empty image as soon as stop is set.
-LargeTexture Enlarge(const PlainTexture& texture, TextureStyle style, const std::atomic<bool>& stop);
+/// Gives up and returns an empty image as soon as stop is set. The scale can be 2 or 4, or 0 for that of Enlargement.
+LargeTexture Enlarge(const PlainTexture& texture, TextureStyle style, const std::atomic<bool>& stop, int scale = 0);
 
 /// Enlarges textures beside the emulation, on threads of its own.
 class TextureFilter

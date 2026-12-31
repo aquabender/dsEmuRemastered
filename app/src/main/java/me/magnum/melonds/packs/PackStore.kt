@@ -141,9 +141,9 @@ class PackStore(private val root: File) {
 
     companion object {
         private const val INDEX = "pack.json"
-        private const val MAX_ZIP = 512L shl 20
+        const val MAX_ZIP = 512L shl 20
         private const val MAX_UNPACKED = 1L shl 30
-        private const val MAX_IMAGE = 32L shl 20
+        const val MAX_IMAGE = 32L shl 20
         private const val MAX_INDEX = 8L shl 20
 
         /**

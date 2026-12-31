@@ -130,6 +130,10 @@ private:
 /// Splits a name such as f3z-64x64-fcef6b06ba426f84-3fad723e165474db.
 bool ParseTextureName(const std::string& name, TextureShape& shape, TexturePack::Colors& rule, u64& palette);
 
+/// The part of the texture register that belongs to the shape. Only textures with 4, 16 and 256 colors have the color 0
+/// rule. The DS ignores its bit for others, but a game can still set it.
+u32 ShapeAttributes(u32 textureParam);
+
 /// Writes the name of a texture in the same form.
 std::string TextureName(const TextureShape& shape, TexturePack::Colors rule, u64 palette);
 

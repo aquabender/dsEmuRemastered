@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "PlatformOGL.h"
+#include "SeenTextures.h"
 #include "SurfaceBorders.h"
 #include "TextureFilter.h"
 #include "TexturePack.h"
@@ -34,8 +35,8 @@ public:
     TextureReplacer& operator=(const TextureReplacer&) = delete;
     ~TextureReplacer();
 
-    /// Picks up the current pack and style, video memory changes and finished images.
-    /// Returns false when nothing can be replaced this frame.
+    /// Picks up the current pack and style, video memory changes and finished images. Also tells the list of all
+    /// textures what is on the screens. Returns false when nothing can be replaced this frame.
     bool BeginFrame(melonDS::GPU& gpu);
 
     /// What to bind for a polygon, or 0 to draw the original art. The number is its place in the list of the renderer.
@@ -118,11 +119,25 @@ private:
         u32 LastChecked = 0;
         int Picture = -1;
         u64 Texels = 0;
-        /// Rises with every new picture and falls with time.
-        float Unrest = 0;
-        u32 LastChanged = 0;
+        Unrest Changes;
     };
 
+    /// The same for the list of all textures.
+    struct Spot
+    {
+        u32 Epoch = 0;
+        u32 LastChecked = 0, LastLook = 0;
+        /// -1 if the list does not have the texture.
+        int Number = -1;
+        /// It could be part of a film, so it has to stay for a moment first.
+        bool Waiting = false;
+        TextureContent Content;
+        Unrest Changes;
+    };
+
+    void FollowMemory();
+    void Look();
+    void Examine(Spot& spot, u32 textureParam, u32 texturePalette);
     void Clear();
     void ClearPictures();
     void ForgetOldPictures();
@@ -136,6 +151,7 @@ private:
     void Hash(Texels& texels, u32 textureParam);
     void ListColors(Texels& texels);
     u64 HashColors(const Texels& texels, u32 paletteBase);
+    bool Recolored(const Texels& texels, u32 paletteBase, u32 since) const;
     const u8* Bytes(u32 start, u32 size, std::vector<u8>& wrapped) const;
     GLuint Sampler(u32 index, bool smooth);
 
@@ -153,6 +169,12 @@ private:
     std::unordered_map<u64, Place> Places;
     std::unordered_map<Content, int, ContentHash> PictureNumbers;
     std::vector<Picture> Pictures;
+    std::unordered_map<u64, Spot> Spots;
+    /// Pictures of something like a film, and how many looks have seen them.
+    std::unordered_map<TextureContent, int, TextureContentHash> Fleeting;
+    std::vector<int> OnScreen;
+    /// The game of the spots, see SeenTextures.
+    u32 Game = 0;
     /// For every 512 bytes of palette memory, the frame of the last change.
     std::array<u32, 256> ColorsChanged {};
     std::array<GLuint, 32> Samplers {};

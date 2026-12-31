@@ -75,6 +75,12 @@ bool ParseTextureName(const std::string& name, TextureShape& shape, TexturePack:
     return (format == 7) == (rule == TexturePack::Colors::None);
 }
 
+u32 ShapeAttributes(u32 textureParam)
+{
+    const u32 format = textureParam >> 26 & 7;
+    return textureParam & (format >= 2 && format <= 4 ? 0x3FF00000 : 0x1FF00000);
+}
+
 std::string TextureName(const TextureShape& shape, TexturePack::Colors rule, u64 palette)
 {
     char name[80];

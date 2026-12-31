@@ -25,6 +25,7 @@ target_sources(core PRIVATE
         ${RENDERER}/LetterPen.cpp
         ${RENDERER}/PackCompositor.cpp
         ${RENDERER}/ScreenLetters.cpp
+        ${RENDERER}/SeenTextures.cpp
         ${RENDERER}/SmoothLetters.cpp
         ${RENDERER}/SoftPen.cpp
         ${RENDERER}/TypefacePen.cpp
@@ -152,6 +153,7 @@ add_library(
         src/main/cpp/MelonDSAndroidInterface.cpp
         src/main/cpp/MelonDSNandJNI.cpp
         src/main/cpp/PackJNI.cpp
+        src/main/cpp/SeenTexturesJNI.cpp
         src/main/cpp/NativeGlContext.cpp
         src/main/cpp/UriFileHandler.cpp
         src/main/cpp/JniEnvHandler.cpp

@@ -31,6 +31,7 @@
 #include "renderer/Widescreen.h"
 #include "renderer/SceneLight.h"
 #include "renderer/SmoothLetters.h"
+#include "renderer/SeenTextures.h"
 #include "renderer/TextureFilter.h"
 #include "renderer/WideView.h"
 #include "MelonInstance.h"
@@ -325,6 +326,7 @@ Java_me_magnum_melonds_MelonEmulator_setupEmulator(JNIEnv* env, jobject thiz, jo
     Twinleaf::SceneLight::Rim = 0;
     Twinleaf::SceneLight::Sun = 0;
     Twinleaf::SmoothLetters::Reset();
+    Twinleaf::SeenTextures::Current().Clear();
     queueConfiguration(nullptr);
     MelonDSAndroid::setConfiguration(std::move(finalEmulatorConfiguration));
     {

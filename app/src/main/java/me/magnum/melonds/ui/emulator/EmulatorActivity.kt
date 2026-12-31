@@ -109,7 +109,6 @@ import me.magnum.melonds.ui.emulator.ui.PendingSubmissionsDialog
 import me.magnum.melonds.ui.layouteditor.model.LayoutTarget
 import me.magnum.melonds.ui.menu.GameData
 import me.magnum.melonds.ui.menu.MenuPanel
-import me.magnum.melonds.ui.menu.MenuResults
 import me.magnum.melonds.ui.theme.MelonTheme
 import java.text.DateFormat
 import java.util.Date
@@ -254,7 +253,7 @@ class EmulatorActivity : AppCompatActivity() {
         }
     }
     // The open menu keeps the game paused in the meantime.
-    internal val menuResults = MenuResults<EmulatorMenu>(this) { menu?.it() }
+    internal val menuResults = EmulatorResults(this) { menu?.it() }
 
     internal fun applySettings() {
         viewModel.onSettingsChanged()
