@@ -9,12 +9,12 @@ import android.view.Gravity
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.ViewGroup
+import android.view.ViewTreeObserver
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.graphics.Insets
 import androidx.core.view.children
-import androidx.core.view.doOnLayout
 import androidx.core.view.isVisible
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.GridLayoutManager
@@ -270,12 +270,28 @@ internal class Shelf(
 
     /** Brings the chosen game into sight, at once or [softly]. */
     fun reveal(softly: Boolean = true) {
+        if (softly) {
+            outOfSight()?.let(grid::smoothScrollToPosition)
+            return
+        }
+        // Only once the tiles are there, the grid moves no further than it has to. Android forgets what a view wishes during
+        // its own layout, so this waits until the next picture is about to be drawn.
+        grid.viewTreeObserver.addOnPreDrawListener(object : ViewTreeObserver.OnPreDrawListener {
+            override fun onPreDraw(): Boolean {
+                grid.viewTreeObserver.removeOnPreDrawListener(this)
+                val index = outOfSight() ?: return true
+                layout.scrollToPosition(index)
+                return false
+            }
+        })
+        grid.invalidate()
+    }
+
+    /** The place of the chosen game, unless all of its tile is in sight. */
+    private fun outOfSight(): Int? {
         val index = games.indexOfFirst { it.uri == library.chosen }
-        if (index < 0) return
-        // Only once the tiles are there, the grid moves no further than it has to.
-        if (!softly) return grid.doOnLayout { layout.scrollToPosition(index) }
         val tile = layout.findViewByPosition(index)
-        if (tile == null || tile.top < 0 || tile.bottom > grid.height) grid.smoothScrollToPosition(index)
+        return index.takeIf { it >= 0 && (tile == null || tile.top < 0 || tile.bottom > grid.height) }
     }
 
     /** Shows again which game is the chosen one, and where the pad is. */
