@@ -1,9 +1,12 @@
 package me.magnum.melonds.ui.emulator.render
 
+import android.graphics.Bitmap
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.Message
 import androidx.core.os.bundleOf
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.withTimeoutOrNull
 import me.magnum.melonds.MelonDSAndroidInterface
 import me.magnum.melonds.MelonEmulator
 import me.magnum.melonds.domain.model.render.PresentFrameWrapper
@@ -21,7 +24,7 @@ private const val LONGEST_WAIT_NS = 2 * 1_000_000_000L / 60
  */
 internal fun limitWait(deadlineNanos: Long, now: Long): Long = minOf(deadlineNanos, now + LONGEST_WAIT_NS)
 
-class FrameRenderCoordinator {
+class FrameRenderCoordinator(private val camera: SceneCamera) {
 
     internal val frameSamples = FrameSamples()
     private val glContext: GlContext
@@ -51,6 +54,12 @@ class FrameRenderCoordinator {
 
     fun renderFrame(frameDeadlineNanos: Long?) {
         frameRenderThread.requestFrameRender(frameDeadlineNanos)
+    }
+
+    /** What the game shows now. Null if it has shown nothing yet, or if the drawing thread has no time for it. */
+    suspend fun takeScene(): Bitmap? {
+        val scene = CompletableDeferred<Bitmap?>()
+        return if (frameRenderThread.takeScene(scene)) withTimeoutOrNull(SCENE_TIMEOUT_MS) { scene.await() } else null
     }
 
     fun stop() {
@@ -121,6 +130,19 @@ class FrameRenderCoordinator {
             }
         }
 
+        fun takeScene(scene: CompletableDeferred<Bitmap?>) = running && handler?.post {
+            var picture: Bitmap? = null
+            try {
+                // Without a panel so far, there is nothing that the context could draw on.
+                if (running && glContext.isCurrent) MelonEmulator.presentFrame(0) { isValidFrame, textureId, shape, sides ->
+                    if (isValidFrame) picture = camera.take(PresentFrameWrapper(true, textureId, shape, sides))
+                }
+            } catch (error: Exception) {
+                CrashReport.problem("The last scene of the game cannot be copied", error)
+            }
+            scene.complete(picture)
+        } == true
+
         fun requestStop() {
             running = false
             handler?.sendEmptyMessage(MSG_STOP)
@@ -175,5 +197,6 @@ class FrameRenderCoordinator {
         const val MSG_RENDER_FRAME_FRAME_DEADLINE_NS = "frame-deadline"
 
         const val LEAVE_WINDOW_TIMEOUT_MS = 1000L
+        const val SCENE_TIMEOUT_MS = 800L
     }
 }

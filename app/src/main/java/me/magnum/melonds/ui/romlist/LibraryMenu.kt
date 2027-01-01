@@ -71,8 +71,6 @@ internal class LibraryMenu(
     private val results: LibraryResults,
     rom: Rom,
     tab: Int,
-    /** Whether it lies over the library. Otherwise it is on the lower panel. */
-    val covers: Boolean,
 ) : GameMenu(host, data, results) {
     public override var rom = rom
         private set
@@ -80,7 +78,7 @@ internal class LibraryMenu(
         private set
     override val letters get() = game?.let { data.profiles.letters(host, it.key) }
     override val two get() = library.two
-    private var icon: Bitmap? = null
+    private var icon = data.knownIcon(rom)
     private var cart = data.profiles.knownCart(rom)
     private var hardcore = false
 
@@ -98,19 +96,12 @@ internal class LibraryMenu(
             version()
         },
     )
-    override val menu = TabbedMenu(host, pages, ::header, INSIDE, tab, covers) { library.leave() }
+    override val menu = TabbedMenu(host, pages, ::header, "L1  R1   Change tab       A   Choose       B   Back to the games", tab) { library.leave() }
     val tab get() = menu.chosen
 
-    /** Whether the pad is in the tabs. It always is as long as they lie over the library. */
-    var entered = true
-        set(value) {
-            field = value
-            menu.entered = value
-            menu.hint = if (value) INSIDE else OUTSIDE
-        }
-
     private val about = scope.launch {
-        icon = data.icon(rom)
+        icon = icon ?: data.icon(rom)
+        menu.picture = library.picture(rom)
         cart = cart ?: data.profiles.cart(host, rom)
         menu.rebuild()
     }
@@ -192,7 +183,7 @@ internal class LibraryMenu(
     }
 
     private fun header() = cart.let { cart ->
-        MenuHeader(rom.title, rom.developerName, cart?.badges.orEmpty(), cart?.id.orEmpty(), icon)
+        MenuHeader(rom.title, listOf(rom.developerName) + cart?.badges.orEmpty() + cart?.id, icon)
     }
 
     // Game
@@ -346,10 +337,5 @@ internal class LibraryMenu(
     private fun PageBuilder.version() {
         val game = game ?: return
         info("Version of the game", listOfNotNull(game.version, "SHA-256 ${game.key.sha256.take(16)}…").joinToString("  ·  "))
-    }
-
-    private companion object {
-        const val INSIDE = "L1  R1   Change tab       A   Choose       B   Back to the games"
-        const val OUTSIDE = "A   Play       L1  R1   Use these tabs"
     }
 }

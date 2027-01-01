@@ -3,49 +3,56 @@ package me.magnum.melonds.ui.menu
 import android.annotation.SuppressLint
 import android.graphics.Bitmap
 import android.graphics.Canvas
-import android.graphics.Color
-import android.graphics.ColorFilter
-import android.graphics.LinearGradient
 import android.graphics.Paint
-import android.graphics.Path
-import android.graphics.PixelFormat
-import android.graphics.Rect
-import android.graphics.Shader
-import android.graphics.drawable.Drawable
+import android.text.SpannableString
+import android.text.style.ForegroundColorSpan
 import android.view.View
-import android.view.accessibility.AccessibilityNodeInfo
 import android.view.ViewGroup
+import android.view.accessibility.AccessibilityNodeInfo
+import me.magnum.melonds.profiles.GameColor
 import me.magnum.melonds.profiles.TwinUi
 
-/** What the bar at the top says about the game. */
-internal class MenuHeader(
-    val title: String,
-    val maker: String = "",
-    val badges: List<String> = emptyList(),
-    val detail: String = "",
-    val icon: Bitmap? = null,
-)
+/** What the bar at the top says about the game. Empty [facts] are left out. */
+internal class MenuHeader(val title: String, val facts: List<String?> = emptyList(), val icon: Bitmap? = null) {
+    val line get() = facts.filterNot { it.isNullOrBlank() }.joinToString("  ·  ")
+    val color get() = icon?.color ?: GameColor.NONE
+}
 
-/** The name and the picture of a page. */
+/** The color of a game with this icon. */
+internal val Bitmap.color get() = IntArray(width * height).let {
+    getPixels(it, 0, width, 0, 0, width, height)
+    GameColor.of(it)
+}
+
+/** A line about what the keys do. Their names stand out. */
+internal fun TwinUi.keys(text: String) = SpannableString(text).apply {
+    for (key in KEYS.findAll(text)) setSpan(ForegroundColorSpan(ink), key.range.first, key.range.last + 1, 0)
+}
+
+private val KEYS = Regex("(?:^|(?<= {2}))(?:[LR][123]|[ABXY])(?= {2})")
+
+/** The name and the picture of a page. The open one has both, on a light pill. */
 @SuppressLint("ViewConstructor")
 internal class Tab(private val ui: TwinUi, private val name: String, icon: Int) : View(ui.context) {
-    private val picture = ui.icon(icon, 19, ui.soft)
+    private val picture = ui.icon(icon, 20, ui.soft)
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        typeface = ui.medium
-        textSize = 14f * resources.displayMetrics.scaledDensity
+        typeface = ui.strong
+        textSize = 14.5f * resources.displayMetrics.scaledDensity
     }
-    private val gap = ui.dp(6)
+    private val gap = ui.dp(7)
+    private val color get() = if (!chosen) ui.soft else if (ui.dark) ui.ink else ui.blue
     var chosen = false
         set(value) {
             field = value
-            picture.setTint(if (value) ui.blue else ui.soft)
+            picture.setTint(color)
+            background = if (!value) null else if (ui.dark) ui.tile(0x2effffff, ui.edge, 20) else ui.sheet(20)
             invalidate()
         }
     var named = true
 
     init {
         contentDescription = name
-        foreground = ui.ring(12)
+        foreground = ui.ring(20)
         isClickable = true
     }
 
@@ -55,42 +62,35 @@ internal class Tab(private val ui: TwinUi, private val name: String, icon: Int) 
     }
 
     fun room(named: Boolean) =
-        picture.bounds.width() + ui.dp(18) + if (named) gap + paint.measureText(name).toInt() + 1 else 0
+        picture.bounds.width() + if (named) gap + paint.measureText(name).toInt() + ui.dp(30) else ui.dp(16)
 
     override fun onDraw(canvas: Canvas) {
         val size = picture.bounds.width()
-        val text = if (named) paint.measureText(name) else 0f
-        val x = (width - size - if (named) gap + text else 0f) / 2
+        val middle = (height - if (ui.dark) 0 else ui.dp(TwinUi.SHADE)) / 2f
+        val x = (width - size - if (named) gap + paint.measureText(name) else 0f) / 2
         canvas.save()
-        canvas.translate(x, (height - size) / 2f)
+        canvas.translate(x, middle - size / 2f)
         picture.draw(canvas)
         canvas.restore()
         if (!named) return
-        paint.color = if (chosen) ui.ink else ui.soft
-        canvas.drawText(name, x + size + gap, (height - paint.ascent() - paint.descent()) / 2, paint)
+        paint.color = color
+        canvas.drawText(name, x + size + gap, middle - (paint.ascent() + paint.descent()) / 2, paint)
     }
 }
 
-/** The tabs and the page of the chosen one, with one outline around both. */
+/** The tabs in one line, and the page of the chosen one below them. */
 @SuppressLint("ViewConstructor")
 internal class Folder(private val ui: TwinUi, val tabs: List<Tab>, private val page: View) : ViewGroup(ui.context) {
-    private val bar = ui.dp(42)
-    private val rim = ui.dp(8)
-    private val corner = ui.dp(15f)
-    private val joint = ui.dp(8f)
-    private val margin = (corner + joint).toInt() + ui.dp(1)
-    private val outline = Path()
-    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val bar = ui.dp(48)
+    private val margin = ui.dp(10)
     var chosen = 0
         set(value) {
             field = value
             tabs.forEachIndexed { index, tab -> tab.chosen = index == value }
             requestLayout()
-            invalidate()
         }
 
     init {
-        setWillNotDraw(false)
         tabs.forEach(::addView)
         addView(page)
     }
@@ -104,8 +104,8 @@ internal class Folder(private val ui: TwinUi, val tabs: List<Tab>, private val p
         tabs.forEachIndexed { index, tab -> tab.named = all || index == chosen }
         val wanted = tabs.map { it.room(it.named) }
         val spare = ((room - wanted.sum()) / tabs.size).coerceAtMost(ui.dp(26))
-        tabs.forEachIndexed { index, tab -> tab.measure(exactly(wanted[index] + spare), exactly(bar - ui.dp(3))) }
-        page.measure(exactly(width - 2 * rim), exactly(height - bar - 2 * rim))
+        tabs.forEachIndexed { index, tab -> tab.measure(exactly(wanted[index] + spare), exactly(bar - ui.dp(8))) }
+        page.measure(exactly(width), exactly(height - bar))
         setMeasuredDimension(width, height)
     }
 
@@ -117,128 +117,6 @@ internal class Folder(private val ui: TwinUi, val tabs: List<Tab>, private val p
             tab.layout(x, ui.dp(2), x + tab.measuredWidth, ui.dp(2) + tab.measuredHeight)
             x += tab.measuredWidth
         }
-        page.layout(rim, bar + rim, rim + page.measuredWidth, bar + rim + page.measuredHeight)
-        trace()
-    }
-
-    private fun trace() {
-        val left = ui.dp(1f)
-        val right = width - left
-        val top = bar.toFloat()
-        val bottom = height - ui.dp(3f)
-        val tab = tabs[chosen]
-        val from = tab.left.toFloat()
-        val to = tab.right.toFloat()
-        val high = tab.top.toFloat()
-        val round = ui.dp(12f)
-        with(outline) {
-            rewind()
-            moveTo(left + corner, top)
-            lineTo(from - joint, top)
-            quadTo(from, top, from, top - joint)
-            lineTo(from, high + round)
-            quadTo(from, high, from + round, high)
-            lineTo(to - round, high)
-            quadTo(to, high, to, high + round)
-            lineTo(to, top - joint)
-            quadTo(to, top, to + joint, top)
-            lineTo(right - corner, top)
-            quadTo(right, top, right, top + corner)
-            lineTo(right, bottom - corner)
-            quadTo(right, bottom, right - corner, bottom)
-            lineTo(left + corner, bottom)
-            quadTo(left, bottom, left, bottom - corner)
-            lineTo(left, top + corner)
-            quadTo(left, top, left + corner, top)
-            close()
-        }
-    }
-
-    override fun onDraw(canvas: Canvas) {
-        paint.style = Paint.Style.FILL
-        paint.shader = null
-        if (!ui.dark) for ((drop, shade) in listOf(3f to 0x0c000000, 1.5f to 0x14000000)) {
-            canvas.save()
-            canvas.translate(0f, ui.dp(drop))
-            paint.color = shade
-            canvas.drawPath(outline, paint)
-            canvas.restore()
-        }
-        paint.color = ui.card
-        paint.shader = LinearGradient(0f, 0f, 0f, height.toFloat(), ui.card, ui.rim, Shader.TileMode.CLAMP)
-        canvas.drawPath(outline, paint)
-        paint.shader = null
-        paint.style = Paint.Style.STROKE
-        paint.strokeWidth = ui.dp(1f)
-        paint.color = ui.edge
-        canvas.drawPath(outline, paint)
-    }
-}
-
-/** The colors of the game's icon as a soft light behind the upper part of the menu. */
-internal class Glow(private val ui: TwinUi, icon: Bitmap?) : Drawable() {
-    private val paint = Paint(Paint.FILTER_BITMAP_FLAG)
-    private val area = Rect()
-    private val light = icon?.let { source ->
-        val colors = IntArray(COLUMNS) { color(source, it) }
-        val strength = if (ui.dark) intArrayOf(110, 100, 45, 0) else intArrayOf(150, 130, 60, 0)
-        // Only a few pixels. Stretching them over the whole width makes one soft area of them.
-        Bitmap.createBitmap(IntArray(COLUMNS * strength.size) {
-            colors[it % COLUMNS] and 0xffffff or (strength[it / COLUMNS] shl 24)
-        }, COLUMNS, strength.size, Bitmap.Config.ARGB_8888)
-    }
-
-    /** The mean of one upright strip of the icon, a little brighter and stronger than it is. */
-    private fun color(icon: Bitmap, column: Int): Int {
-        val sum = IntArray(3)
-        var count = 0
-        for (x in column * icon.width / COLUMNS until (column + 1) * icon.width / COLUMNS) for (y in 0 until icon.height) {
-            val pixel = icon.getPixel(x, y)
-            if (pixel ushr 24 < 128) continue
-            for (part in 0..2) sum[part] += pixel shr (16 - 8 * part) and 255
-            count++
-        }
-        if (count == 0) return ui.paper
-        val hsv = FloatArray(3)
-        Color.RGBToHSV(sum[0] / count, sum[1] / count, sum[2] / count, hsv)
-        hsv[1] = minOf(1f, hsv[1] * 1.4f)
-        hsv[2] = maxOf(.75f, hsv[2])
-        return Color.HSVToColor(hsv)
-    }
-
-    override fun draw(canvas: Canvas) {
-        area.set(bounds.left, bounds.top, bounds.right, bounds.top + ui.dp(185))
-        light?.let { canvas.drawBitmap(it, null, area, paint) }
-    }
-
-    override fun setAlpha(alpha: Int) {}
-    override fun setColorFilter(filter: ColorFilter?) {}
-    @Deprecated("Deprecated in Java")
-    override fun getOpacity() = PixelFormat.TRANSLUCENT
-
-    private companion object {
-        const val COLUMNS = 6
-    }
-}
-
-/** Two rows of small holes, like those in front of a loudspeaker. */
-@SuppressLint("ViewConstructor")
-internal class Holes(private val ui: TwinUi) : View(ui.context) {
-    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-
-    override fun onDraw(canvas: Canvas) {
-        val gap = ui.dp(9f)
-        val size = ui.dp(2f)
-        for (line in 0 until 2) {
-            val y = height / 2f + (line - .5f) * ui.dp(8f)
-            var x = ui.dp(14f) + line * gap / 2
-            while (x < width - ui.dp(12f)) {
-                paint.color = if (ui.dark) 0x30ffffff else 0xb0ffffff.toInt()
-                canvas.drawCircle(x, y + ui.dp(.8f), size, paint)
-                paint.color = if (ui.dark) 0xc0000000.toInt() else 0x40101828
-                canvas.drawCircle(x, y, size, paint)
-                x += gap
-            }
-        }
+        page.layout(0, bar, page.measuredWidth, bar + page.measuredHeight)
     }
 }

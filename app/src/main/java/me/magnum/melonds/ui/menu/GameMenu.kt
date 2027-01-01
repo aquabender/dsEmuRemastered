@@ -43,6 +43,7 @@ import me.magnum.melonds.profiles.GameKey
 import me.magnum.melonds.profiles.GameProfile
 import me.magnum.melonds.profiles.HorizonCamera
 import me.magnum.melonds.profiles.StickPreview
+import me.magnum.melonds.profiles.TwinUi
 import me.magnum.melonds.profiles.Widescreen
 import me.magnum.melonds.profiles.supportsScaled3D
 import me.magnum.melonds.ui.cheats.CheatsActivity
@@ -235,8 +236,8 @@ internal abstract class GameMenu(
         val buttons = presses.map { button(it, words.ask, name) }
         val view = with(ui) {
             row().apply {
-                setPadding(dp(8), dp(8), dp(8), dp(8))
-                background = raised(radius = 12)
+                setPadding(dp(10), dp(10), dp(10), dp(10 + TwinUi.SHADE))
+                background = sheet()
                 addView(picture, LinearLayout.LayoutParams(dp(60), dp(90)))
                 addView(column().apply {
                     setPadding(dp(12), 0, 0, 0)
@@ -251,7 +252,7 @@ internal abstract class GameMenu(
 
     /** Both screens, as they were when the state was saved. */
     protected fun PageBuilder.statePicture(slot: SaveStateSlot): View = FrameLayout(ui.context).apply {
-        background = ui.tile(0xff22262e.toInt(), 0xff22262e.toInt(), 8)
+        background = ui.tile(0xff22262e.toInt(), radius = 11)
         clipToOutline = true
         val image = ImageView(context).apply { scaleType = ImageView.ScaleType.FIT_XY }
         if (!slot.exists) addView(ui.label("Empty", 11, 0xff9aa0ae.toInt()).apply {

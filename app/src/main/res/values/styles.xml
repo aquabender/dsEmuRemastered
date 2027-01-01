@@ -53,14 +53,6 @@
     </style>
 
     <!-- Its bar and its title are drawn by TwinUi. -->
-    <style name="Toolbar.Library">
-        <item name="android:background">@null</item>
-        <!-- An inset would swallow the space between the logo and the title. -->
-        <item name="contentInsetStart">0dp</item>
-        <item name="android:paddingStart">14dp</item>
-        <item name="android:elevation">0dp</item>
-        <item name="android:theme">@style/ThemeOverlay.AppCompat.DayNight.ActionBar</item>
-    </style>
 
     <style name="Toolbar.Button.Navigation" parent="Widget.AppCompat.Toolbar.Button.Navigation">
         <item name="tint">@color/colorOnPrimary</item>

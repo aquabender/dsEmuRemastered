@@ -42,6 +42,7 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.window.layout.FoldingFeature
 import androidx.window.layout.WindowInfoTracker
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
@@ -49,20 +50,15 @@ import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import me.magnum.melonds.MelonEmulator
-import me.magnum.melonds.profiles.Field
-import me.magnum.melonds.profiles.GameIdentity
-import me.magnum.melonds.profiles.GraphicsChoice
-import me.magnum.melonds.profiles.supportsScaled3D
-import kotlinx.coroutines.CancellationException
 import me.magnum.melonds.R
 import me.magnum.melonds.common.PermissionHandler
 import me.magnum.melonds.databinding.ActivityEmulatorBinding
 import me.magnum.melonds.domain.model.ConsoleType
 import me.magnum.melonds.domain.model.ControllerConfiguration
 import me.magnum.melonds.domain.model.FpsCounterPosition
+import me.magnum.melonds.domain.model.Input
 import me.magnum.melonds.domain.model.Rect
 import me.magnum.melonds.domain.model.RuntimeBackground
-import me.magnum.melonds.domain.model.Input
 import me.magnum.melonds.domain.model.layout.Insets
 import me.magnum.melonds.domain.model.layout.LayoutComponent
 import me.magnum.melonds.domain.model.layout.ScreenFold
@@ -79,6 +75,10 @@ import me.magnum.melonds.impl.layout.panel
 import me.magnum.melonds.impl.system.AppForegroundStateObserver
 import me.magnum.melonds.impl.system.CrashReport
 import me.magnum.melonds.parcelables.RomParcelable
+import me.magnum.melonds.profiles.Field
+import me.magnum.melonds.profiles.GameIdentity
+import me.magnum.melonds.profiles.GraphicsChoice
+import me.magnum.melonds.profiles.supportsScaled3D
 import me.magnum.melonds.ui.common.rom.EmulatorLaunchValidatorDelegate
 import me.magnum.melonds.ui.emulator.component.EmulatorOverlayTracker
 import me.magnum.melonds.ui.emulator.input.ConnectedControllerManager
@@ -100,6 +100,7 @@ import me.magnum.melonds.ui.emulator.render.ChoreographerFrameRendererFactory
 import me.magnum.melonds.ui.emulator.render.ExternalPresentation
 import me.magnum.melonds.ui.emulator.render.FrameRenderCoordinator
 import me.magnum.melonds.ui.emulator.render.PlayCost
+import me.magnum.melonds.ui.emulator.render.SceneCamera
 import me.magnum.melonds.ui.emulator.rewind.EdgeSpacingDecorator
 import me.magnum.melonds.ui.emulator.rewind.RewindSaveStateAdapter
 import me.magnum.melonds.ui.emulator.rewind.model.RewindWindow
@@ -331,7 +332,8 @@ class EmulatorActivity : AppCompatActivity() {
             }
         })
         emulatorRumbleManager = EmulatorRumbleManager(this, lifecycleScope, connectedControllerManager)
-        frameRenderCoordinator = FrameRenderCoordinator()
+        frameRenderCoordinator = FrameRenderCoordinator(SceneCamera(this))
+        viewModel.takeScene = frameRenderCoordinator::takeScene
         choreographerFrameRenderer = ChoreographerFrameRendererFactory.createFrameRenderer(frameRenderCoordinator)
         melonTouchHandler = MelonTouchHandler()
         melonTouchHandler.pens.redraw = {
@@ -1101,6 +1103,8 @@ class EmulatorActivity : AppCompatActivity() {
         next()
     }
 
+    internal suspend fun takeScene() = frameRenderCoordinator.takeScene()
+
     internal val hasPeer get() = presentation != null
     internal val canUseTwoPanels get() = secondaryDisplaySelector.candidates(this).isNotEmpty()
     internal val screensSwapped get() = binding.viewLayoutControls.areScreensSwapped()
@@ -1329,6 +1333,7 @@ class EmulatorActivity : AppCompatActivity() {
         menu = null
         detachPeer()
         super.onDestroy()
+        viewModel.takeScene = null
         frameRenderCoordinator.stop()
     }
 }

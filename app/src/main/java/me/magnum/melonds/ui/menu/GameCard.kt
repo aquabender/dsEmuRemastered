@@ -32,7 +32,7 @@ internal fun splitTitle(title: String): Pair<String, String> {
 
 /** A small gray label, for example with the region of a game. */
 internal fun TwinUi.badge(value: String) = label(value, 12, ink).apply {
-    background = tile(well, well, 9)
+    background = tile(well, radius = 9)
     setPadding(dp(8), dp(2), dp(8), dp(2))
     maxLines = 1
     ellipsize = TextUtils.TruncateAt.END
@@ -42,7 +42,7 @@ internal fun TwinUi.badge(value: String) = label(value, 12, ink).apply {
 @SuppressLint("ViewConstructor", "AppCompatCustomView")
 internal class GameIcon(private val ui: TwinUi, private val size: Int) : ImageView(ui.context) {
     init {
-        background = ui.tile(if (ui.dark) 0xff1d212b.toInt() else Color.WHITE, ui.edge, size / 4)
+        background = ui.tile(Color.WHITE, radius = size / 4)
         scaleType = ScaleType.CENTER
         clipToOutline = true
         outlineProvider = object : ViewOutlineProvider() {
@@ -53,7 +53,7 @@ internal class GameIcon(private val ui: TwinUi, private val size: Int) : ImageVi
     }
 
     fun show(icon: Bitmap?, smooth: Boolean = false) = setImageDrawable(if (icon == null) {
-        ui.icon(R.drawable.menu_games, size / 2, ui.soft)
+        ui.icon(R.drawable.menu_games, size / 2, 0xff565d6c.toInt())
     } else {
         val pixels = maxOf(1, ui.dp(size - 8) / icon.width) * icon.width
         BitmapDrawable(resources, icon.scale(pixels, pixels, smooth))
@@ -72,8 +72,8 @@ internal class GameCard(private val ui: TwinUi, val button: TextView, frame: Dra
     init {
         orientation = VERTICAL
         gravity = Gravity.CENTER_HORIZONTAL
-        setPadding(ui.dp(10), ui.dp(10), ui.dp(10), ui.dp(10))
-        background = ui.ripple(ui.raised(radius = 14))
+        setPadding(ui.dp(10), ui.dp(12), ui.dp(10), ui.dp(10 + TwinUi.SHADE))
+        background = ui.ripple(ui.sheet())
         foreground = frame
         addView(icon, LayoutParams(ui.dp(64), ui.dp(64)).apply { bottomMargin = ui.dp(6) })
         addView(series)

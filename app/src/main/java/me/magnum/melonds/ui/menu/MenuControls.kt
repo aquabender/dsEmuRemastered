@@ -3,9 +3,7 @@ package me.magnum.melonds.ui.menu
 import android.annotation.SuppressLint
 import android.graphics.Canvas
 import android.graphics.Color
-import android.graphics.LinearGradient
 import android.graphics.Paint
-import android.graphics.Shader
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
@@ -28,7 +26,7 @@ internal class Segments(private val ui: TwinUi, title: String, options: List<Str
     private val inset = ui.dp(3)
 
     init {
-        background = ui.tile(ui.well, ui.edge, 21)
+        background = ui.tile(ui.well, radius = 21)
         foreground = ui.ring(21)
         options.forEachIndexed { index, name ->
             addView(object : TextView(context) {
@@ -44,10 +42,10 @@ internal class Segments(private val ui: TwinUi, title: String, options: List<Str
                 val arrow = name.length == 1 && name[0] in '\u2190'..'\u21ff'
                 textSize = if (arrow) 22f else 14.5f
                 includeFontPadding = !arrow
-                typeface = ui.medium
+                typeface = ui.strong
                 gravity = Gravity.CENTER
                 maxLines = 1
-                setTextColor(if (index == selected) Color.WHITE else ui.ink)
+                setTextColor(if (index == selected) ui.onAccent else ui.ink)
                 if (index == selected) background = ui.raised(true, 18)
                 setOnClickListener { if (index != selected) pick(index) }
             })
@@ -97,18 +95,12 @@ internal class Toggle(private val ui: TwinUi, title: String, private var on: Boo
     override fun onDraw(canvas: Canvas) {
         val pad = ui.dp(3f)
         val round = height / 2f - pad
-        val track = if (on) ui.raised(true, 14) else ui.tile(ui.well, ui.edge, 14)
+        val track = ui.tile(if (on) ui.accent else if (ui.dark) ui.key else 0xffcdd4e1.toInt(), radius = 14)
         track.setBounds(pad.toInt(), pad.toInt(), width - pad.toInt(), height - pad.toInt())
         track.draw(canvas)
         val x = if (on) width - pad - round else pad + round
-        paint.shader = null
-        paint.style = Paint.Style.FILL
-        paint.color = if (ui.dark && !on) ui.soft else Color.WHITE
-        canvas.drawCircle(x, height / 2f, round - ui.dp(2f), paint)
-        paint.style = Paint.Style.STROKE
-        paint.strokeWidth = ui.dp(1f)
-        paint.color = if (on) ui.accent else ui.edge
-        canvas.drawCircle(x, height / 2f, round - ui.dp(2f), paint)
+        paint.color = if (on) ui.onAccent else Color.WHITE
+        canvas.drawCircle(x, height / 2f, round - ui.dp(3f), paint)
     }
 
     override fun getAccessibilityClassName(): CharSequence = Switch::class.java.name
@@ -130,7 +122,7 @@ internal class Slider(
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val text = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = ui.ink
-        typeface = ui.medium
+        typeface = ui.strong
         textSize = 14.5f * resources.displayMetrics.scaledDensity
         textAlign = Paint.Align.RIGHT
     }
@@ -168,19 +160,13 @@ internal class Slider(
         val x = from + (to - from) * part
         canvas.drawText(describe(value), ui.dp(60f), y - (text.ascent() + text.descent()) / 2, text)
         val half = ui.dp(4f)
-        paint.style = Paint.Style.FILL
-        paint.shader = null
-        paint.color = ui.well
+        paint.color = if (ui.dark) ui.key else 0xffdbe1ec.toInt()
         canvas.drawRoundRect(from - half, y - half, to + half, y + half, half, half, paint)
-        paint.shader = LinearGradient(0f, y - half, 0f, y + half, 0xff4583e4.toInt(), ui.accent, Shader.TileMode.CLAMP)
+        paint.color = ui.accent
         canvas.drawRoundRect(from - half, y - half, x, y + half, half, half, paint)
-        paint.shader = null
-        paint.color = if (ui.dark) 0xffdfe4ee.toInt() else Color.WHITE
         canvas.drawCircle(x, y, knob - ui.dp(1f), paint)
-        paint.style = Paint.Style.STROKE
-        paint.strokeWidth = ui.dp(1.5f)
-        paint.color = ui.edge
-        canvas.drawCircle(x, y, knob - ui.dp(1f), paint)
+        paint.color = if (ui.dark) ui.onAccent else Color.WHITE
+        canvas.drawCircle(x, y, knob - ui.dp(4f), paint)
     }
 
     @SuppressLint("ClickableViewAccessibility")
@@ -214,36 +200,39 @@ internal class Slider(
     }
 }
 
-/** A setting. The control is beside the text, or below if there is too little room for both. */
+/** A setting on a card of its own. The control is beside the text, or below if there is too little room for both. */
 @SuppressLint("ViewConstructor")
 internal class SettingRow(private val ui: TwinUi, private val text: View, private val control: View?) : ViewGroup(ui.context) {
+    private val side = ui.dp(15)
+    private val pad = ui.dp(9)
+    private val shade = ui.dp(TwinUi.SHADE)
     private var below = false
 
     init {
+        background = ui.sheet()
         addView(text)
         control?.let { addView(it) }
     }
 
     override fun onMeasure(widthSpec: Int, heightSpec: Int) {
-        val width = MeasureSpec.getSize(widthSpec)
+        val width = MeasureSpec.getSize(widthSpec) - 2 * side
         val free = MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED)
         control?.measure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.AT_MOST), free)
         val rest = width - (control?.run { measuredWidth + ui.dp(12) } ?: 0)
         below = control != null && rest < ui.dp(150)
         text.measure(MeasureSpec.makeMeasureSpec(if (below) width else rest, MeasureSpec.EXACTLY), free)
-        val height = if (below) text.measuredHeight + control!!.measuredHeight + ui.dp(4)
+        val height = if (below) text.measuredHeight + control!!.measuredHeight + ui.dp(6)
             else maxOf(text.measuredHeight, control?.measuredHeight ?: 0)
-        setMeasuredDimension(width, height + 2 * ui.dp(8))
+        setMeasuredDimension(width + 2 * side, height + 2 * pad + shade)
     }
 
     override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
-        val pad = ui.dp(8)
-        val inner = height - 2 * pad
+        val inner = height - 2 * pad - shade
         val textTop = if (below) pad else pad + (inner - text.measuredHeight) / 2
-        text.layout(0, textTop, text.measuredWidth, textTop + text.measuredHeight)
+        text.layout(side, textTop, side + text.measuredWidth, textTop + text.measuredHeight)
         control?.let {
-            val top = if (below) height - pad - it.measuredHeight else pad + (inner - it.measuredHeight) / 2
-            it.layout(width - it.measuredWidth, top, width, top + it.measuredHeight)
+            val top = if (below) pad + inner - it.measuredHeight else pad + (inner - it.measuredHeight) / 2
+            it.layout(width - side - it.measuredWidth, top, width - side, top + it.measuredHeight)
         }
     }
 }

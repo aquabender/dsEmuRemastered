@@ -45,7 +45,7 @@ internal class EmulatorMenu(private val activity: EmulatorActivity) : GameMenu(a
     private val model = activity.viewModel
     override val rom = (model.emulatorState.value as? EmulatorState.RunningRom)?.rom
     private val title = rom?.title ?: "DS system menu"
-    private var icon: Bitmap? = null
+    private var icon = rom?.let(activity.gameData::knownIcon)
     private var recent = emptyList<Entry>()
     private val textures = TexturePage(scope, { menu.refresh() }) {
         activity.menuResults.textures.launch("${title.filter { it.isLetterOrDigit() || it in " -" }.trim()} textures.zip")
@@ -72,9 +72,12 @@ internal class EmulatorMenu(private val activity: EmulatorActivity) : GameMenu(a
     }
 
     init {
+        scope.launch { menu.picture = activity.takeScene() }
         scope.launch {
-            icon = rom?.let { data.icon(it) }
-            if (icon != null) activity.mountMenu()
+            if (icon == null) {
+                icon = rom?.let { data.icon(it) }
+                if (icon != null) activity.mountMenu()
+            }
             recent = data.roms.getRoms().first()
                 .filter { it.lastPlayed != null && it.uri != rom?.uri }
                 .sortedByDescending { it.lastPlayed }.take(8)
@@ -99,7 +102,7 @@ internal class EmulatorMenu(private val activity: EmulatorActivity) : GameMenu(a
     override suspend fun takeTouchPicture() = model.takeTouchPicture()
 
     private fun header() = game?.cart.let { cart ->
-        MenuHeader(title, rom?.developerName.orEmpty(), cart?.badges.orEmpty(), cart?.id.orEmpty(), icon)
+        MenuHeader(title, listOf(rom?.developerName) + cart?.badges.orEmpty() + cart?.id, icon)
     }
 
     private fun PageBuilder.games() {

@@ -11,6 +11,9 @@ import android.provider.Settings
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import androidx.core.view.updateLayoutParams
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.activityViewModels
 import dagger.hilt.android.AndroidEntryPoint
@@ -19,6 +22,7 @@ import me.magnum.melonds.common.Permission
 import me.magnum.melonds.common.contracts.DirectoryPickerContract
 import me.magnum.melonds.databinding.FragmentNoDirectoriesBinding
 import me.magnum.melonds.profiles.TwinUi
+import me.magnum.melonds.ui.menu.Backdrop
 
 @AndroidEntryPoint
 class NoRomSearchDirectoriesFragment : Fragment() {
@@ -44,11 +48,20 @@ class NoRomSearchDirectoriesFragment : Fragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         with(TwinUi(requireContext())) {
-            binding.root.background = tile(rim, edge, 15)
+            binding.root.background = Backdrop(this)
+            (binding.textRomSearchDirectoryInfo.parent as LinearLayout).apply {
+                background = sheet()
+                setPadding(dp(24), dp(28), dp(24), dp(28))
+                updateLayoutParams<FrameLayout.LayoutParams> { dp(24).let { setMargins(it, it, it, it) } }
+                addView(button("Settings") { (requireActivity() as RomListActivity).openSettings() },
+                    LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(12) })
+            }
+            binding.textRomSearchDirectoryInfo.typeface = medium
+            binding.buttonAction.typeface = strong
             binding.textRomSearchDirectoryInfo.setTextColor(ink)
             binding.buttonAction.background = ripple(raised(primary = true))
             binding.buttonAction.foreground = ring()
-            binding.buttonAction.setTextColor(Color.WHITE)
+            binding.buttonAction.setTextColor(onAccent)
             // Otherwise the pad would begin at the bar above.
             if (Build.VERSION.SDK_INT >= 26) binding.buttonAction.isFocusedByDefault = true
         }

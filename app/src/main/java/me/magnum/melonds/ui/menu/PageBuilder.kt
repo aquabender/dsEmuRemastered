@@ -41,25 +41,18 @@ internal class PageBuilder(val ui: TwinUi, val width: Int, private val refresh: 
     /** Stays in place beside the page. A narrow panel has it above the first row. */
     var side: View? = null
     val wide get() = width >= 560
-    private var afterRow = false
 
     fun add(view: View, stops: List<Stop> = emptyList(), gap: Int = 4) {
         with(ui) { column.place(view, gap = gap) }
         if (stops.isNotEmpty()) lines.add(Line(view, stops))
-        afterRow = false
     }
 
     private fun row(title: String, note: String?, control: View?, vararg stops: Stop) = row(words(title, note), control, *stops)
 
     private fun row(words: Words, control: View?, vararg stops: Stop): View {
-        if (afterRow) {
-            val line = View(ui.context).apply { setBackgroundColor(ui.line) }
-            column.addView(line, LinearLayout.LayoutParams(-1, ui.dp(1)))
-        }
         val view = SettingRow(ui, words.view, control)
-        column.addView(view, LinearLayout.LayoutParams(-1, -2).apply { setMargins(ui.dp(6), 0, ui.dp(6), 0) })
+        with(ui) { column.place(view, gap = 3) }
         if (stops.isNotEmpty()) lines.add(Line(view, stops.asList(), words.title))
-        afterRow = true
         return view
     }
 

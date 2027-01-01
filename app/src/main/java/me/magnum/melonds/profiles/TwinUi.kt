@@ -10,70 +10,83 @@ import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.LayerDrawable
 import android.graphics.drawable.RippleDrawable
 import android.graphics.drawable.StateListDrawable
+import android.os.Build
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.graphics.drawable.DrawableCompat
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.roundToInt
 
-/** Colors, type and shapes of everything Twinleaf draws itself. */
-class TwinUi(val context: Context) {
+/**
+ * Colors, type and shapes of everything Twinleaf draws itself. There are two looks: a light and calm one, and a dark one
+ * like glass over a picture of the game. Both take some of their color from [game], see [GameColor].
+ */
+class TwinUi(val context: Context, val game: Int = GameColor.NONE) {
     private val prefs = context.getSharedPreferences("thor_dual", Context.MODE_PRIVATE)
     val dark = prefs.getBoolean("oled", false)
-    val paper = if (dark) 0xff000000.toInt() else 0xffe9ebf0.toInt()
-    val card = if (dark) 0xff14171e.toInt() else 0xffffffff.toInt()
-    val edge = if (dark) 0xff363c4a.toInt() else 0xffcacedb.toInt()
-    val rim = if (dark) 0xff0c0e12.toInt() else 0xfff1f2f6.toInt()
-    val line = if (dark) 0xff232833.toInt() else 0xffe6e8ee.toInt()
-    /** The groove that a control moves in. */
-    val well = if (dark) 0xff282d39.toInt() else 0xffe2e4eb.toInt()
-    val ink = if (dark) 0xfff2f4f9.toInt() else 0xff1b1f27.toInt()
-    val soft = if (dark) 0xffa7adbd.toInt() else 0xff626877.toInt()
-    val blue = if (dark) 0xff7fb0ff.toInt() else 0xff1b5fd0.toInt()
-    val red = if (dark) 0xffff8a80.toInt() else 0xffb8352c.toInt()
-    val accent = 0xff1c5acb.toInt()
-    private val accentTop = 0xff4583e4.toInt()
 
-    val strong: Typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
-    val medium: Typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+    /** Behind everything, where there is no picture. */
+    val paper = if (dark) 0xff0c0f16.toInt() else 0xfff3f5f9.toInt()
+    /** What a row lies on. In the dark look one sees through it. */
+    val card = if (dark) 0x1cffffff else 0xffffffff.toInt()
+    val edge = if (dark) 0x22ffffff else 0xffdde2ec.toInt()
+    /** The groove that a control moves in. */
+    val well = if (dark) 0x4d000000 else 0xffeaeef5.toInt()
+    /** A button that is not the main one. */
+    val key = if (dark) 0x29ffffff else 0xffe6ebf4.toInt()
+    val ink = if (dark) 0xffffffff.toInt() else 0xff171a21.toInt()
+    val soft = if (dark) 0xffccd1dc.toInt() else 0xff565d6c.toInt()
+    /** For text and lines that stand out. */
+    val blue = if (dark) GameColor.glow(game) else 0xff1d5fd6.toInt()
+    val red = if (dark) 0xffffa79e.toInt() else 0xffb8352c.toInt()
+    /** What is chosen, and the main button. */
+    val accent = if (dark) GameColor.fill(game) else 0xff2f6fe4.toInt()
+    val onAccent = if (dark) GameColor.on(accent) else Color.WHITE
+
+    val plain = face(600)
+    val medium = face(700)
+    val strong = face(800)
+    val heavy = face(900)
 
     fun dp(value: Int) = (value * context.resources.displayMetrics.density).roundToInt()
     fun dp(value: Float) = value * context.resources.displayMetrics.density
     fun toggleTheme() = prefs.edit().putBoolean("oled", !dark).apply()
 
+    /** The rounded letters of the menus. Before Android 8 a font cannot change its weight, so the letters of the system stay. */
+    private fun face(weight: Int): Typeface = faces.getOrPut(weight) {
+        val rounded = if (Build.VERSION.SDK_INT >= 26) runCatching {
+            Typeface.Builder(context.assets, "fonts/nunito.ttf").setFontVariationSettings("'wght' $weight").setWeight(weight).build()
+        }.getOrNull() else null
+        rounded ?: if (weight < 700) Typeface.DEFAULT else Typeface.create("sans-serif-medium", if (weight < 800) Typeface.NORMAL else Typeface.BOLD)
+    }
+
     fun tile(fill: Int = card, edge: Int = fill, radius: Int = 14) = GradientDrawable().apply {
         setColor(fill)
         cornerRadius = dp(radius).toFloat()
-        setStroke(dp(1), edge)
+        if (edge != fill) setStroke(dp(1), edge)
     }
 
-    /** A surface that stands out a little. Blue if it is the main action or the chosen one. */
-    fun raised(primary: Boolean = false, radius: Int = 10) = GradientDrawable(
-        GradientDrawable.Orientation.TOP_BOTTOM,
-        when {
-            primary -> intArrayOf(accentTop, accent)
-            dark -> intArrayOf(0xff272c38.toInt(), 0xff1c2029.toInt())
-            else -> intArrayOf(Color.WHITE, 0xfff3f4f8.toInt())
+    /** What a row or a few things that belong together lie on. The lowest [SHADE] of it are only the soft shadow. */
+    fun sheet(radius: Int = 18): Drawable {
+        val shape = tile(card, if (dark) edge else card, radius)
+        val layers = if (dark) arrayOf(shape) else arrayOf(tile(0x0b203050, radius = radius), tile(0x12203050, radius = radius), shape)
+        return LayerDrawable(layers).apply {
+            if (!dark) {
+                setLayerInset(0, 0, dp(3), 0, 0)
+                setLayerInset(1, 0, dp(2), 0, dp(1.5f).roundToInt())
+            }
+            setLayerInset(layers.lastIndex, 0, 0, 0, dp(SHADE))
         }
-    ).apply {
-        cornerRadius = dp(radius).toFloat()
-        setStroke(dp(1), if (primary) 0xff174fb6.toInt() else edge)
     }
 
-    /** The background of the bar at the top. */
-    fun bar() = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-        if (dark) intArrayOf(0xff20242e.toInt(), 0xff14171e.toInt()) else intArrayOf(Color.WHITE, 0xffe3e5ea.toInt())
-    ).apply {
-        cornerRadius = dp(15f)
-        setStroke(dp(1), edge)
-    }
+    /** A button, or something else to press. It has the strong color if it is the main one or the chosen one. */
+    fun raised(primary: Boolean = false, radius: Int = 22) = tile(if (primary) accent else key, radius = radius)
 
     /** For the second press of something that cannot be undone. */
-    fun warning(radius: Int = 10) = GradientDrawable(
-        GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(0xffd9534a.toInt(), 0xffb8352c.toInt())
-    ).apply { cornerRadius = dp(radius).toFloat() }
+    fun warning(radius: Int = 22) = tile(0xffc43f35.toInt(), radius = radius)
 
     private fun stroke(color: Int, width: Int, radius: Int) = GradientDrawable().apply {
         setColor(Color.TRANSPARENT)
@@ -81,12 +94,12 @@ class TwinUi(val context: Context) {
         setStroke(dp(width), color)
     }
 
-    /** With a light line that keeps it visible on blue. */
+    /** With a second line that keeps it visible on the strong color. */
     private fun cursor(radius: Int) =
-        LayerDrawable(arrayOf(stroke(if (dark) Color.BLACK else Color.WHITE, 4, radius), stroke(blue, 3, radius)))
+        LayerDrawable(arrayOf(stroke(if (dark) 0xb0000000.toInt() else Color.WHITE, 4, radius), stroke(if (dark) Color.WHITE else blue, 3, radius)))
 
     /** Shows where the pad is. It lies over the view. */
-    fun ring(radius: Int = 10): Drawable = StateListDrawable().apply {
+    fun ring(radius: Int = 22): Drawable = StateListDrawable().apply {
         for (state in listOf(android.R.attr.state_focused, android.R.attr.state_selected)) {
             addState(intArrayOf(state), cursor(radius))
         }
@@ -95,7 +108,7 @@ class TwinUi(val context: Context) {
 
     /** For one that stays chosen while the pad is elsewhere, which "activated" says. It only keeps a thin line then. */
     fun frame(radius: Int): Drawable = StateListDrawable().apply {
-        addState(intArrayOf(android.R.attr.state_focused, -android.R.attr.state_activated), cursor(radius))
+        addState(intArrayOf(android.R.attr.state_selected, -android.R.attr.state_activated), cursor(radius))
         addState(intArrayOf(android.R.attr.state_selected), stroke(blue, 2, radius))
         addState(intArrayOf(), ColorDrawable(Color.TRANSPARENT))
     }
@@ -124,13 +137,15 @@ class TwinUi(val context: Context) {
         text = value
         textSize = size.toFloat()
         setTextColor(color)
-        if (bold) typeface = strong
+        typeface = if (bold) strong else plain
+        // The rounded letters have enough room of their own.
+        includeFontPadding = false
         setPadding(dp(6), dp(4), dp(6), dp(4))
     }
 
     fun button(title: String, primary: Boolean = false, icon: Int = 0, action: () -> Unit) =
-        label(title, 15, if (primary) Color.WHITE else ink).apply {
-            typeface = medium
+        label(title, 15, if (primary) onAccent else ink).apply {
+            typeface = strong
             background = ripple(raised(primary))
             foreground = ring()
             gravity = Gravity.CENTER
@@ -138,9 +153,9 @@ class TwinUi(val context: Context) {
                 setCompoundDrawables(icon(icon, 18, currentTextColor), null, null, null)
                 compoundDrawablePadding = dp(6)
             }
-            minHeight = dp(44)
+            minHeight = dp(42)
             minWidth = dp(48)
-            setPadding(dp(14), dp(6), dp(14), dp(6))
+            setPadding(dp(16), dp(6), dp(16), dp(6))
             isFocusable = true
             setOnClickListener { action() }
         }
@@ -157,5 +172,9 @@ class TwinUi(val context: Context) {
     companion object {
         /** Fills its parent. */
         val fill get() = ViewGroup.LayoutParams(-1, -1)
+
+        /** How much of a [sheet] is below the card itself. */
+        const val SHADE = 3
+        private val faces = ConcurrentHashMap<Int, Typeface>()
     }
 }

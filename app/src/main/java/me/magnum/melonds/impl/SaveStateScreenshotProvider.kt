@@ -36,6 +36,9 @@ class SaveStateScreenshotProvider(
         }
     }
 
+    fun getNewestScreenshot(rom: Rom): File? =
+        File(getScreenshotsDir(), rom.uri.hashCode().toString()).listFiles()?.filter { it.extension == "png" }?.maxByOrNull { it.lastModified() }
+
     fun deleteRomSaveStateScreenshot(rom: Rom, saveState: SaveStateSlot) {
         getRomSaveStateScreenshotFile(rom, saveState)?.let {
             invalidateScreenshotFile(it)

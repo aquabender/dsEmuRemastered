@@ -15,6 +15,7 @@ class GlContext(sharedEglContext: Long? = null) {
     /** No panel shows this one. The context stays on it for as long as there is no window to draw on. */
     private var noWindow: EGLSurface
     private var current: EGLSurface? = null
+    val isCurrent get() = current != null
 
     init {
         display = EGL14.eglGetDisplay(EGL14.EGL_DEFAULT_DISPLAY)

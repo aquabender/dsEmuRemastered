@@ -2,14 +2,11 @@ package me.magnum.melonds.ui.menu
 
 import android.app.Activity
 import android.content.Context
+import android.graphics.Bitmap
 import android.graphics.Rect
-import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
-import android.graphics.drawable.LayerDrawable
+import android.graphics.drawable.TransitionDrawable
 import android.os.Build
-import android.os.Handler
-import android.os.Looper
-import android.os.SystemClock
 import android.text.TextUtils
 import android.util.TypedValue
 import android.view.Gravity
@@ -22,7 +19,6 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
-import androidx.core.graphics.drawable.toDrawable
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.children
@@ -32,7 +28,6 @@ import androidx.core.widget.TextViewCompat
 import me.magnum.melonds.R
 import me.magnum.melonds.profiles.TwinUi
 import me.magnum.melonds.domain.model.Rect as Area
-import kotlin.math.abs
 
 /** Another panel that the menu can be on. [show] puts a view on it, and null takes that away again. */
 internal class MenuPanel(val context: Context, val show: (View?) -> Unit)
@@ -48,8 +43,6 @@ internal class TabbedMenu(
     hint: String,
     /** The page to begin with. */
     start: Int = 0,
-    /** Takes all touches on the host. Without that the menu can only be on another panel, and the host stays usable. */
-    val covers: Boolean = true,
     /** Moves the picture of the whole host to a part of it, or back with null. */
     private val shrinkPicture: (Area?) -> Unit = {},
     private val leave: () -> Unit,
@@ -70,6 +63,7 @@ internal class TabbedMenu(
     val beside get() = split != null
     private var mounted = false
     private lateinit var ui: TwinUi
+    private lateinit var root: View
     private lateinit var folder: Folder
     private lateinit var scroll: ScrollView
     private lateinit var side: FrameLayout
@@ -78,45 +72,45 @@ internal class TabbedMenu(
     private var column: ViewGroup? = null
     private val cursor = MenuCursor()
     /** The frame around the cursor's place. A finger does not need it. */
-    private var framed = covers
+    private var framed = true
     private var pointed: View? = null
     var chosen = start
         private set
     private var width = 0
-    private val timer = Handler(Looper.getMainLooper())
+    private val steps = PadSteps(::step)
 
     val page get() = pages[chosen]
-
-    /** Whether the pad is in this menu. As long as it is elsewhere, there is no frame. */
-    var entered = covers
-        set(value) {
-            field = value
-            framed = value
-            if (mounted) point()
-        }
 
     /** What the line at the bottom says. */
     var hint = hint
         set(value) {
             field = value
-            if (mounted) hints.text = value
+            if (mounted) hints.text = ui.keys(value)
+        }
+
+    /** What the game shows, for the dark look. It may come a moment later than the menu. */
+    var picture: Bitmap? = null
+        set(value) {
+            field = value
+            if (!mounted || !ui.dark || value == null) return
+            val fade = TransitionDrawable(arrayOf(Backdrop(ui), Backdrop(ui, value)))
+            root.background = fade
+            fade.startTransition(180)
         }
 
     init {
-        if (covers) {
-            activity.addContentView(cover, TwinUi.fill)
-            cover.requestFocus()
-            cover.setOnTouchListener { _, event ->
-                when (event.actionMasked) {
-                    MotionEvent.ACTION_DOWN -> look(true)
-                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> look(false)
-                }
-                false
+        activity.addContentView(cover, TwinUi.fill)
+        cover.requestFocus()
+        cover.setOnTouchListener { _, event ->
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> look(true)
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> look(false)
             }
-            // The host can get another size, for example if it is turned.
-            cover.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
-                if (mounted && panel == null && findSplit() != split) cover.post { rebuild() }
-            }
+            false
+        }
+        // The host can get another size, for example if it is turned.
+        cover.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+            if (mounted && panel == null && findSplit() != split) cover.post { rebuild() }
         }
     }
 
@@ -127,7 +121,6 @@ internal class TabbedMenu(
 
     /** Builds the whole menu, on [other] or over the host. With [share] it leaves room for the picture of the host. */
     fun mount(other: MenuPanel?, share: Boolean = false) {
-        if (other == null && !covers) return
         val position = if (::scroll.isInitialized) scroll.scrollY else 0
         panel?.show?.invoke(null)
         panel = other
@@ -135,8 +128,9 @@ internal class TabbedMenu(
         split = findSplit()
         looking = false
         cover.removeAllViews()
-        ui = TwinUi(other?.context ?: activity)
-        val root = build(other == null)
+        val about = header()
+        ui = TwinUi(other?.context ?: activity, about.color)
+        root = build(about, other == null)
         when (val split = split) {
             null -> if (other == null) cover.addView(root, TwinUi.fill) else other.show(root)
             else -> {
@@ -179,8 +173,7 @@ internal class TabbedMenu(
         val split = split
         if (!mounted || split == null || on == looking) return
         looking = on
-        held = 0
-        timer.removeCallbacks(again)
+        steps.stop()
         cover.children.forEach { it.isInvisible = on }
         shrinkPicture(if (on) null else split.picture)
     }
@@ -201,30 +194,31 @@ internal class TabbedMenu(
         mounted = false
         split = null
         shrinkPicture(null)
-        timer.removeCallbacksAndMessages(null)
+        steps.stop()
         panel?.show?.invoke(null)
         panel = null
         (cover.parent as? ViewGroup)?.removeView(cover)
     }
 
-    private fun build(onHost: Boolean): View = with(ui) {
+    private fun build(about: MenuHeader, onHost: Boolean): View = with(ui) {
         width = split?.run { (menu.width / context.resources.displayMetrics.density).toInt() }
             ?: minOf(context.resources.configuration.screenWidthDp, 1040)
         side = FrameLayout(context)
         scroll = ScrollView(context).apply {
-            setPadding(dp(10), dp(8), dp(10), dp(8))
+            setPadding(dp(12), 0, dp(12), 0)
             clipToPadding = false
+            // The rows end softly below the tabs and above the line at the bottom.
+            isVerticalFadingEdgeEnabled = true
+            setFadingEdgeLength(dp(14))
             isScrollbarFadingEnabled = false
             scrollBarStyle = View.SCROLLBARS_OUTSIDE_OVERLAY
             scrollBarSize = dp(5)
-            if (Build.VERSION.SDK_INT >= 29) verticalScrollbarThumbDrawable = tile(soft, soft, 3)
+            if (Build.VERSION.SDK_INT >= 29) verticalScrollbarThumbDrawable = tile(soft and 0x80ffffff.toInt(), radius = 3)
         }
         // Inside of a view, "width" is that of the view.
         val besideWidth = minOf(300, width * 2 / 5)
         val bodyWidth = if (split != null || width < 1040) -1 else dp(width)
         val sheet = row().apply {
-            background = tile(card, line, 11)
-            clipToOutline = true
             addView(scroll, LinearLayout.LayoutParams(0, -1, 1f))
             addView(side, LinearLayout.LayoutParams(dp(besideWidth), -1))
         }
@@ -232,17 +226,15 @@ internal class TabbedMenu(
             Tab(this, page.name, page.icon).apply { setOnClickListener { show(index) } }
         }
         folder = Folder(this, tabs, sheet)
-        val about = header()
-        hints = label(hint, 12, soft).apply {
+        hints = label("", 12, soft).apply {
+            text = keys(this@TabbedMenu.hint)
             gravity = Gravity.CENTER
-            setPadding(0, dp(3), 0, dp(1))
+            setPadding(0, dp(3), 0, dp(4))
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
         }
         val body = column().apply {
-            setPadding(dp(8), dp(8), dp(8), dp(4))
             addView(head(about))
-            addView(Holes(this@with), LinearLayout.LayoutParams(-1, dp(20)))
             addView(folder, LinearLayout.LayoutParams(-1, 0, 1f))
             addView(hints)
         }
@@ -257,7 +249,7 @@ internal class TabbedMenu(
             }
         }.apply {
             isClickable = true
-            background = LayerDrawable(arrayOf(paper.toDrawable(), Glow(this@with, about.icon)))
+            background = Backdrop(this@with, picture)
             if (onHost) ViewCompat.getRootWindowInsets(activity.window.decorView)
                 ?.getInsets(WindowInsetsCompat.Type.displayCutout() or WindowInsetsCompat.Type.systemBars())?.let {
                     // The other sides of a menu beside the picture are not at an edge of the host.
@@ -268,43 +260,30 @@ internal class TabbedMenu(
         }
     }
 
-    /** The bar with the game's icon, name and cartridge. */
+    /** The game's icon and name, and what there is to know about its cartridge. */
     private fun head(about: MenuHeader): View = with(ui) {
-        val wide = width >= 560
-        val badges = Wrap(this, gap = 4).apply { about.badges.forEach { addView(badge(it)) } }
         row().apply {
-            setPadding(dp(8), dp(7), dp(6), dp(7))
-            background = bar()
+            setPadding(dp(16), dp(10), dp(10), dp(8))
             addView(GameIcon(this@with, 52).apply { show(about.icon) }, LinearLayout.LayoutParams(dp(52), dp(52)))
             addView(column().apply {
-                setPadding(dp(12), 0, dp(8), 0)
-                addView(label(about.title, 24, blue).apply {
-                    typeface = Typeface.create("sans-serif-black", Typeface.ITALIC)
-                    // The slanted last letter needs a little room.
-                    setPadding(0, 0, dp(6), 0)
-                    includeFontPadding = false
+                setPadding(dp(13), 0, dp(8), 0)
+                addView(label(about.title, 21).apply {
+                    typeface = heavy
+                    setPadding(0, 0, 0, 0)
                     gravity = Gravity.CENTER_VERTICAL
                     maxLines = 1
                     ellipsize = TextUtils.TruncateAt.END
-                    TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(this, 13, 24, 1, TypedValue.COMPLEX_UNIT_SP)
-                }, LinearLayout.LayoutParams(-1, dp(31)))
-                addView(row().apply {
-                    addView(label(about.maker, 14, soft).apply {
-                        setPadding(0, 0, dp(8), 0)
-                        maxLines = 1
-                        ellipsize = TextUtils.TruncateAt.END
-                    }, LinearLayout.LayoutParams(-2, -2, if (wide) 0f else 1f))
-                    if (!wide) addView(badges)
+                    TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(this, 13, 21, 1, TypedValue.COMPLEX_UNIT_SP)
+                }, LinearLayout.LayoutParams(-1, dp(29)))
+                addView(label(about.line, 13, if (dark) soft else ink).apply {
+                    setPadding(0, 0, 0, 0)
+                    if (!dark) alpha = .82f
+                    maxLines = 1
+                    ellipsize = TextUtils.TruncateAt.END
+                    isVisible = text.isNotEmpty()
                 })
             }, LinearLayout.LayoutParams(0, -2, 1f))
-            if (wide) addView(column().apply {
-                gravity = Gravity.END
-                addView(badges, LinearLayout.LayoutParams(-2, -2))
-                addView(label(about.detail, 12, soft).apply { setPadding(0, dp(3), dp(4), 0) },
-                    LinearLayout.LayoutParams(-2, -2))
-            })
-            // Without a cover the menu always stays.
-            if (covers) addView(ImageView(context).apply {
+            addView(ImageView(context).apply {
                 setImageDrawable(icon(R.drawable.menu_close, 22, ink))
                 scaleType = ImageView.ScaleType.CENTER
                 contentDescription = "Close menu"
@@ -346,6 +325,7 @@ internal class TabbedMenu(
             else builder.column.addView(beside, 0)
         }
         scroll.removeAllViews()
+        builder.column.setPadding(0, ui.dp(4), 0, ui.dp(8))
         scroll.addView(builder.column)
         column = builder.column
         // A choice can add rows above its own, or take some away. The pad stays on it.
@@ -391,18 +371,7 @@ internal class TabbedMenu(
         }
     }
 
-    private var lastCode = 0
-    private var lastTime = 0L
-    private var lastStick = false
-
-    private fun step(code: Int, stick: Boolean) {
-        // Some pads report their cross twice, as keys and as an axis.
-        val now = SystemClock.uptimeMillis()
-        val twice = code == lastCode && stick != lastStick && now - lastTime < 60
-        if (twice) return
-        lastCode = code
-        lastTime = now
-        lastStick = stick
+    private fun step(code: Int) {
         if (!framed) {
             framed = true
             return point()
@@ -427,8 +396,7 @@ internal class TabbedMenu(
         if (code == KeyEvent.KEYCODE_BUTTON_Y && !repeated) return look(true)
         if (looking) return
         when (code) {
-            KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT ->
-                step(code, false)
+            KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT -> steps.key(code)
             else -> if (!repeated) when (code) {
                 KeyEvent.KEYCODE_BUTTON_L1 -> change(-1)
                 KeyEvent.KEYCODE_BUTTON_R1 -> change(1)
@@ -437,7 +405,7 @@ internal class TabbedMenu(
                         framed = true
                         point()
                     } else if (cursor.row < 0) {
-                        step(KeyEvent.KEYCODE_DPAD_DOWN, false)
+                        step(KeyEvent.KEYCODE_DPAD_DOWN)
                     } else {
                         stop()?.press?.invoke()
                     }
@@ -452,33 +420,9 @@ internal class TabbedMenu(
         show(Math.floorMod(chosen + by, pages.size))
     }
 
-    private var held = 0
-
     fun onMotion(event: MotionEvent) {
         if (looking) return
-        val stickX = event.getAxisValue(MotionEvent.AXIS_X)
-        val stickY = event.getAxisValue(MotionEvent.AXIS_Y)
-        val taken = page.stick?.invoke(stickX, stickY) == true
-        fun axis(hat: Int, stick: Float) = event.getAxisValue(hat).let { if (it != 0f || taken) it else stick }
-        val x = axis(MotionEvent.AXIS_HAT_X, stickX)
-        val y = axis(MotionEvent.AXIS_HAT_Y, stickY)
-        val code = when {
-            maxOf(abs(x), abs(y)) < if (held == 0) .6f else .4f -> 0
-            abs(y) >= abs(x) -> if (y < 0) KeyEvent.KEYCODE_DPAD_UP else KeyEvent.KEYCODE_DPAD_DOWN
-            else -> if (x < 0) KeyEvent.KEYCODE_DPAD_LEFT else KeyEvent.KEYCODE_DPAD_RIGHT
-        }
-        if (code == held) return
-        held = code
-        timer.removeCallbacks(again)
-        if (code == 0) return
-        step(code, true)
-        timer.postDelayed(again, 350)
-    }
-
-    private val again = object : Runnable {
-        override fun run() {
-            step(held, true)
-            timer.postDelayed(this, 110)
-        }
+        val taken = page.stick?.invoke(event.getAxisValue(MotionEvent.AXIS_X), event.getAxisValue(MotionEvent.AXIS_Y)) == true
+        steps.motion(event, taken)
     }
 }

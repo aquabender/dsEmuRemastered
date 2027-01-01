@@ -12,7 +12,7 @@
 | How are the ten tabs arranged? | As now, all ten beside each other |
 | What comes first in the menu of a game? | A quick page in the **Games** tab: resume, quick save, quick load, and the settings that the player has pinned there |
 | How do save states look? | Two big pictures in a row, and a state can have a name |
-| Which letters? | Rounder ones, from the free font [Nunito](https://github.com/google/fonts/tree/main/ofl/nunito) (open license). The owner sees a picture with both kinds before the new letters go into the app |
+| Which letters? | Rounder ones, from the free font [Nunito](https://github.com/google/fonts/tree/main/ofl/nunito) (open license). The owner chose them from a picture with both kinds |
 | What is there while a game starts? | A short loading screen on both screens with the icon, name and color of the game |
 | Movement and sounds? | Both. The sounds are soft clicks, made for this project, and the **Sound** tab can switch them off |
 | In which order? | The library first. Each part is its own release, and each release needs its own yes |

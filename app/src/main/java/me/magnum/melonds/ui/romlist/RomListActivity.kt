@@ -1,21 +1,14 @@
 package me.magnum.melonds.ui.romlist
 
-import android.app.SearchManager
 import android.content.Context
 import android.content.Intent
-import android.content.res.ColorStateList
-import android.graphics.Typeface
 import android.os.Build
 import android.os.Bundle
-import android.text.style.ForegroundColorSpan
-import android.text.style.StyleSpan
-import android.text.style.TypefaceSpan
+import android.view.Gravity
 import android.view.InputDevice
 import android.view.KeyEvent
-import android.view.Menu
-import android.view.MenuItem
 import android.view.MotionEvent
-import android.widget.EditText
+import android.view.WindowManager
 import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
@@ -23,19 +16,9 @@ import androidx.activity.viewModels
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
-import androidx.appcompat.widget.SearchView
-import androidx.core.content.ContextCompat
-import androidx.core.content.getSystemService
-import androidx.core.graphics.drawable.RoundedBitmapDrawableFactory
-import androidx.core.graphics.drawable.toBitmap
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
-import androidx.core.text.buildSpannedString
-import androidx.core.text.inSpans
-import androidx.core.view.MenuItemCompat
-import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
-import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.children
+import androidx.core.widget.doAfterTextChanged
 import androidx.fragment.app.commit
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
@@ -46,9 +29,9 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import me.magnum.melonds.R
 import me.magnum.melonds.databinding.ActivityRomListBinding
+import me.magnum.melonds.databinding.DialogTextInputBinding
 import me.magnum.melonds.domain.model.ConsoleType
 import me.magnum.melonds.domain.model.DownloadProgress
-import me.magnum.melonds.domain.model.SortingMode
 import me.magnum.melonds.domain.model.Version
 import me.magnum.melonds.domain.model.appupdate.AppUpdate
 import me.magnum.melonds.domain.model.rom.Rom
@@ -58,7 +41,6 @@ import me.magnum.melonds.ui.dsiwaremanager.DSiWareManagerActivity
 import me.magnum.melonds.ui.emulator.EmulatorActivity
 import me.magnum.melonds.ui.emulator.launchGame
 import me.magnum.melonds.ui.emulator.launchOnPrimary
-import me.magnum.melonds.ui.menu.Holes
 import me.magnum.melonds.ui.settings.SettingsActivity
 import javax.inject.Inject
 
@@ -98,9 +80,11 @@ class RomListActivity : AppCompatActivity() {
         WindowCompat.enableEdgeToEdge(window)
         val binding = ActivityRomListBinding.inflate(layoutInflater)
         setContentView(binding.root)
-        setSupportActionBar(binding.toolbar)
         ui = TwinUi(this)
-        dress(binding)
+        binding.root.setBackgroundColor(ui.paper)
+        // Android remembers this for the next start. By itself, it would go by the look of the system.
+        if (Build.VERSION.SDK_INT >= 31) splashScreen.setSplashScreenTheme(if (ui.dark) R.style.SplashTheme_Dark else R.style.SplashTheme_Light)
+        darkenBars(ui.dark)
 
         emulatorLauncherValidatorDelegate = EmulatorLaunchValidatorDelegate(this, object : EmulatorLaunchValidatorDelegate.Callback {
             override fun onRomValidated(rom: Rom) {
@@ -163,132 +147,47 @@ class RomListActivity : AppCompatActivity() {
         if (TwinUi(this).dark != ui.dark) recreate()
     }
 
-    /** Gives this screen the look of the tabs. */
-    private fun dress(binding: ActivityRomListBinding) {
-        // Android remembers this for the next start. By itself, it would go by the look of the system.
-        if (Build.VERSION.SDK_INT >= 31) splashScreen.setSplashScreenTheme(if (ui.dark) R.style.SplashTheme_Dark else R.style.SplashTheme_Light)
-        binding.root.setBackgroundColor(ui.paper)
-        binding.toolbar.background = ui.bar()
-        binding.layoutHoles.addView(Holes(ui))
-        val leaf = requireNotNull(ContextCompat.getDrawable(this, R.drawable.ic_twinleaf)).toBitmap(ui.dp(36), ui.dp(36))
-        binding.toolbar.logo = RoundedBitmapDrawableFactory.create(resources, leaf).apply { cornerRadius = ui.dp(9f) }
-        binding.toolbar.titleMarginStart = ui.dp(12)
-        // On a device with a touchscreen, the pad could not get to the buttons there otherwise.
-        binding.toolbar.touchscreenBlocksFocus = false
-        supportActionBar?.title = buildSpannedString {
-            inSpans(TypefaceSpan("sans-serif-black"), StyleSpan(Typeface.ITALIC), ForegroundColorSpan(ui.blue)) {
-                // The slanted last letter needs a little room.
-                append(getString(R.string.app_name) + " ")
-            }
-        }
-        WindowCompat.getInsetsController(window, binding.root).apply {
-            isAppearanceLightStatusBars = !ui.dark
-            isAppearanceLightNavigationBars = !ui.dark
-        }
-        ViewCompat.setOnApplyWindowInsetsListener(binding.root) { view, windowInsets ->
-            val insets = windowInsets.getInsets(
-                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout() or WindowInsetsCompat.Type.ime())
-            view.setPadding(insets.left, insets.top, insets.right, insets.bottom)
-            WindowInsetsCompat.CONSUMED
-        }
-    }
-
-    override fun onCreateOptionsMenu(menu: Menu): Boolean {
-        menuInflater.inflate(R.menu.rom_list_menu, menu)
-        menu.children.forEach { MenuItemCompat.setIconTintList(it, ColorStateList.valueOf(ui.ink)) }
-        menu.add(if (ui.dark) "Light theme" else "OLED dark theme").setOnMenuItemClickListener {
-            ui.toggleTheme()
-            recreate()
-            true
-        }
-
-        val searchItem =  menu.findItem(R.id.action_search_roms)
-        getSystemService<SearchManager>()?.let { searchManager ->
-            val searchView = searchItem.actionView as SearchView
-            searchView.apply {
-                queryHint = getString(R.string.hint_search_roms)
-                setSearchableInfo(searchManager.getSearchableInfo(componentName))
-                setOnQueryTextListener(object : SearchView.OnQueryTextListener {
-                    override fun onQueryTextSubmit(query: String?): Boolean {
-                        return true
-                    }
-
-                    override fun onQueryTextChange(newText: String?): Boolean {
-                        viewModel.setRomSearchQuery(newText)
-                        return true
-                    }
-                })
-            }
-        }
-
-        // Fix for action items not appearing after closing the search view
-        searchItem.setOnActionExpandListener(object : MenuItem.OnActionExpandListener {
-            override fun onMenuItemActionExpand(item: MenuItem): Boolean {
-                return true
-            }
-
-            override fun onMenuItemActionCollapse(item: MenuItem): Boolean {
-                invalidateMenu()
-                return true
-            }
-        })
-
-        return true
+    /** Whether the clock and the other signs of Android are white, because something [dark] is behind them. */
+    fun darkenBars(dark: Boolean) = WindowCompat.getInsetsController(window, window.decorView).run {
+        isAppearanceLightStatusBars = !dark
+        isAppearanceLightNavigationBars = !dark
     }
 
     private val library get() = supportFragmentManager.findFragmentByTag(FRAGMENT_LIBRARY) as? LibraryFragment
 
-    override fun onWindowFocusChanged(hasFocus: Boolean) {
-        super.onWindowFocusChanged(hasFocus)
-        if (hasFocus) library?.onFront()
-    }
-
-    override fun dispatchKeyEvent(event: KeyEvent) =
-        currentFocus !is EditText && library?.onKey(event) == true || super.dispatchKeyEvent(event)
+    override fun dispatchKeyEvent(event: KeyEvent) = library?.onKey(event) == true || super.dispatchKeyEvent(event)
 
     override fun dispatchGenericMotionEvent(event: MotionEvent) =
         event.isFromSource(InputDevice.SOURCE_CLASS_JOYSTICK) && library?.onMotion(event) == true || super.dispatchGenericMotionEvent(event)
 
-    private fun sort(mode: SortingMode) {
-        viewModel.setRomSorting(mode)
-        library?.onSorted()
+    /** Asks for a part of a name. [find] gets every change of it, so that the games below follow at once. */
+    fun askForName(find: (String) -> Unit) {
+        val field = DialogTextInputBinding.inflate(layoutInflater)
+        val dialog = AlertDialog.Builder(this)
+            .setTitle(R.string.action_search_roms)
+            .setView(field.root)
+            .setPositiveButton(R.string.ok, null)
+            .setNegativeButton(R.string.cancel) { _, _ -> find("") }
+            .setOnCancelListener { find("") }
+            .create()
+        field.editText.setHint(R.string.hint_search_roms)
+        field.editText.doAfterTextChanged { find(it.toString().trim()) }
+        field.editText.setOnEditorActionListener { _, _, _ ->
+            dialog.dismiss()
+            true
+        }
+        dialog.window?.run {
+            setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE)
+            setGravity(Gravity.TOP)
+            clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+        }
+        dialog.show()
+        field.editText.requestFocus()
     }
 
-    override fun onOptionsItemSelected(item: MenuItem): Boolean {
-        when (item.itemId) {
-            R.id.action_sort_alphabetically -> {
-                sort(SortingMode.ALPHABETICALLY)
-                return true
-            }
-            R.id.action_sort_recent -> {
-                sort(SortingMode.RECENTLY_PLAYED)
-                return true
-            }
-            R.id.action_boot_firmware_ds -> {
-                launchFirmware(ConsoleType.DS)
-                return true
-            }
-            R.id.action_boot_firmware_dsi -> {
-                launchFirmware(ConsoleType.DSi)
-                return true
-            }
-            R.id.action_dsiware_manager -> {
-                val intent = Intent(this, DSiWareManagerActivity::class.java)
-                startActivity(intent)
-                return true
-            }
-            R.id.action_rom_list_refresh -> {
-                viewModel.refreshRoms()
-                return true
-            }
-            R.id.action_settings -> {
-                val intent = Intent(this, SettingsActivity::class.java)
-                startActivity(intent)
-                return true
-            }
-        }
-        return false
-    }
+    fun openSettings() = startActivity(Intent(this, SettingsActivity::class.java))
+
+    fun openDsiWare() = startActivity(Intent(this, DSiWareManagerActivity::class.java))
 
     private fun addNoSearchDirectoriesFragment() {
         var noRomDirectoriesFragment = supportFragmentManager.findFragmentByTag(FRAGMENT_NO_ROM_DIRECTORIES) as NoRomSearchDirectoriesFragment?
@@ -396,7 +295,7 @@ class RomListActivity : AppCompatActivity() {
         emulatorLauncherValidatorDelegate.validateRom(rom)
     }
 
-    private fun launchFirmware(consoleType: ConsoleType) {
+    fun launchFirmware(consoleType: ConsoleType) {
         emulatorLauncherValidatorDelegate.validateFirmware(consoleType)
     }
 

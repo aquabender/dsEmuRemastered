@@ -75,9 +75,15 @@ import me.magnum.melonds.domain.repositories.RomsRepository
 import me.magnum.melonds.domain.repositories.SaveStatesRepository
 import me.magnum.melonds.domain.repositories.SettingsRepository
 import me.magnum.melonds.domain.services.EmulatorManager
+import me.magnum.melonds.impl.SceneStore
 import me.magnum.melonds.impl.emulator.EmulatorSession
 import me.magnum.melonds.impl.layout.UILayoutProvider
 import me.magnum.melonds.impl.system.CrashWatch
+import me.magnum.melonds.packs.ActivePack
+import me.magnum.melonds.packs.PackRef
+import me.magnum.melonds.packs.PackStore
+import me.magnum.melonds.profiles.GraphicsChoice
+import me.magnum.melonds.profiles.WideView
 import me.magnum.melonds.ui.emulator.component.RetroAchievementsSubmissionHandler
 import me.magnum.melonds.ui.emulator.exceptions.SaveSlotLoadException
 import me.magnum.melonds.ui.emulator.model.EmulatorState
@@ -88,11 +94,6 @@ import me.magnum.melonds.ui.emulator.model.RAIntegrationEvent
 import me.magnum.melonds.ui.emulator.model.RumbleEvent
 import me.magnum.melonds.ui.emulator.model.RuntimeInputLayoutConfiguration
 import me.magnum.melonds.ui.emulator.model.RuntimeRendererConfiguration
-import me.magnum.melonds.packs.ActivePack
-import me.magnum.melonds.packs.PackRef
-import me.magnum.melonds.packs.PackStore
-import me.magnum.melonds.profiles.GraphicsChoice
-import me.magnum.melonds.profiles.WideView
 import me.magnum.melonds.ui.emulator.model.ToastEvent
 import me.magnum.melonds.ui.emulator.rewind.model.RewindSaveState
 import me.magnum.melonds.utils.EventSharedFlow
@@ -117,6 +118,7 @@ class EmulatorViewModel @Inject constructor(
     private val layoutsRepository: LayoutsRepository,
     private val backgroundsRepository: BackgroundRepository,
     private val saveStatesRepository: SaveStatesRepository,
+    private val scenes: SceneStore,
     private val crashWatch: CrashWatch,
     private val screenshotFrameBufferProvider: ScreenshotFrameBufferProvider,
     private val uiLayoutProvider: UILayoutProvider,
@@ -427,14 +429,23 @@ class EmulatorViewModel @Inject constructor(
         emulatorManager.stopEmulator()
     }
 
+    /** Copies what the game shows. The activity offers this for as long as it can draw. */
+    @Volatile var takeScene: (suspend () -> Bitmap?)? = null
+
     /** Saves the place in [rom], and before that what the game itself has saved. */
     private fun save(rom: Rom?) {
         val place = rom?.takeIf(::canContinue)
+        var scene: Bitmap? = null
         savingGame = saveInOrder {
+            if (rom != null) scene = takeScene?.invoke()
             // The picture takes one more frame. The files come after it, so that they agree with each other.
             val picture = if (place != null) takePicture() else null
             onDisk { emulatorManager.writeSaveFiles() }
             if (place != null) savePlace(place, picture)
+        }
+        if (rom != null) saveInOrder {
+            scene?.let { onDisk { scenes.save(rom, it) } }
+            scenes.tell(rom)
         }
         // The game can end before this is done. Only the next start waits for it.
         if (place != null) saveInOrder { onDisk { saveStatesRepository.deliverRomLeftOffState(place) } }

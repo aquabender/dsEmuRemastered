@@ -58,6 +58,18 @@ class RomListViewModel @Inject constructor(
         get() = savedState["library_inside"] ?: false
         set(value) { savedState["library_inside"] = value }
 
+    /** Whether the page for all games is open. */
+    var libraryMore: Boolean
+        get() = savedState["library_more"] ?: false
+        set(value) { savedState["library_more"] = value }
+
+    /** What the user looks for, as they have written it. Empty shows all games. */
+    var librarySearch = ""
+        set(value) {
+            field = value
+            _searchQuery.tryEmit(withoutAccents(value))
+        }
+
     /** Where the game starts that the app is checking right now, see [me.magnum.melonds.ui.emulator.EmulatorActivity.KEY_START]. */
     var libraryStart: Int?
         get() = savedState["library_start"]
@@ -112,24 +124,18 @@ class RomListViewModel @Inject constructor(
         romsRepository.rescanRoms()
     }
 
-    fun setRomSearchQuery(query: String?) {
-        _searchQuery.tryEmit(withoutAccents(query.orEmpty()))
-    }
-
     private fun withoutAccents(text: String) = Normalizer.normalize(text, Normalizer.Form.NFD).replace(ACCENTS, "")
 
-    /** The same [mode] again turns the order around. */
-    fun setRomSorting(mode: SortingMode) {
-        sortingOrder = when {
-            mode != sortingMode -> mode.defaultOrder
-            sortingOrder == SortingOrder.ASCENDING -> SortingOrder.DESCENDING
-            else -> SortingOrder.ASCENDING
+    /** The order of the games. 0 and 1 are by name, 2 and 3 by the day they were played last. The odd ones are turned around. */
+    var sorting: Int
+        get() = 2 * sortingMode.ordinal + if (sortingOrder == sortingMode.defaultOrder) 0 else 1
+        set(value) {
+            sortingMode = SortingMode.entries[value / 2]
+            sortingOrder = if (value % 2 == 0) sortingMode.defaultOrder else SortingOrder.entries.first { it != sortingMode.defaultOrder }
+            settingsRepository.setRomSortingMode(sortingMode)
+            settingsRepository.setRomSortingOrder(sortingOrder)
+            _roms.value = _roms.value?.let(::sorted)
         }
-        sortingMode = mode
-        settingsRepository.setRomSortingMode(mode)
-        settingsRepository.setRomSortingOrder(sortingOrder)
-        _roms.value = _roms.value?.let(::sorted)
-    }
 
     private fun sorted(roms: List<Rom>): List<Rom> {
         val byName = compareBy(String.CASE_INSENSITIVE_ORDER, Rom::title)
