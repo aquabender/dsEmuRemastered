@@ -160,6 +160,16 @@ class RomListActivity : AppCompatActivity() {
     override fun dispatchGenericMotionEvent(event: MotionEvent) =
         event.isFromSource(InputDevice.SOURCE_CLASS_JOYSTICK) && library?.onMotion(event) == true || super.dispatchGenericMotionEvent(event)
 
+    private var nameDialog: AlertDialog? = null
+
+    /** Closes the question for a name, and keeps what it has found. True if it was open. */
+    fun endSearch(): Boolean {
+        val open = nameDialog?.isShowing == true
+        nameDialog?.dismiss()
+        nameDialog = null
+        return open
+    }
+
     /** Asks for a part of a name. [find] gets every change of it, so that the games below follow at once. */
     fun askForName(find: (String) -> Unit) {
         val field = DialogTextInputBinding.inflate(layoutInflater)
@@ -182,6 +192,7 @@ class RomListActivity : AppCompatActivity() {
             clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
         }
         dialog.show()
+        nameDialog = dialog
         field.editText.requestFocus()
     }
 

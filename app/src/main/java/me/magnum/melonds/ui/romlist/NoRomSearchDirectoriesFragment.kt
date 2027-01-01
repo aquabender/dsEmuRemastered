@@ -62,7 +62,7 @@ class NoRomSearchDirectoriesFragment : Fragment() {
             binding.buttonAction.background = ripple(raised(primary = true))
             binding.buttonAction.foreground = ring()
             binding.buttonAction.setTextColor(onAccent)
-            // Otherwise the pad would begin at the bar above.
+            // The pad begins here.
             if (Build.VERSION.SDK_INT >= 26) binding.buttonAction.isFocusedByDefault = true
         }
 

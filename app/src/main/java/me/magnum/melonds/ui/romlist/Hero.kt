@@ -85,6 +85,7 @@ internal class Hero(context: Context) {
         before.setImageDrawable(scene.drawable)
         before.alpha = 1f
         before.animate().alpha(0f).setDuration(160)
-        scene.setImageDrawable(if (picture != null) BitmapDrawable(view.resources, picture) else sky(color))
+        // The picture of a state is as small as the screen of a DS. Its pixels stay pixels.
+        scene.setImageDrawable(if (picture == null) sky(color) else BitmapDrawable(view.resources, picture).apply { isFilterBitmap = picture.width > 256 })
     }
 }

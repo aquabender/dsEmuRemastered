@@ -99,7 +99,7 @@ internal class LibraryPanels(
             data.sceneChanges.collect { uri ->
                 pictures.remove(uri)
                 games.firstOrNull { it.uri == uri }?.let { shelf?.redraw(it) }
-                selected?.takeIf { it.uri == uri }?.let { introduce(it) }
+                selected?.takeIf { resumed && it.uri == uri }?.let { introduce(it) }
             }
         }
     }
@@ -131,6 +131,7 @@ internal class LibraryPanels(
 
     /** The games are gone. */
     fun close() {
+        activity.endSearch()
         closeMenu()
         more?.close()
     }
@@ -197,7 +198,7 @@ internal class LibraryPanels(
     }
 
     fun enter() {
-        if (selected == null) return
+        if (selected == null || !free()) return
         inside = true
         refresh()
     }
@@ -225,9 +226,9 @@ internal class LibraryPanels(
     private var played = -PAUSE
 
     /** Starts [game] where it was left, or from [start]. A second tap does not start it twice. */
-    private fun play(game: Rom, start: Int? = null) {
+    fun play(game: Rom, start: Int? = null) {
         val now = SystemClock.elapsedRealtime()
-        if (!resumed || now - played < PAUSE) return
+        if (!resumed || now - played < PAUSE || !free()) return
         played = now
         activity.play(game, start)
     }
@@ -236,10 +237,8 @@ internal class LibraryPanels(
         selected?.let { play(it) }
     }
 
-    /** The same from the tabs. A question on the upper panel does not cover them if they are on the lower one. */
-    fun playFromTabs(game: Rom, start: Int? = null) {
-        if (!two || activity.hasWindowFocus()) play(game, start)
-    }
+    /** A question on the upper panel does not cover the lower one, but it comes first. Only the search makes way. */
+    private fun free() = activity.endSearch() || !two || activity.hasWindowFocus()
 
     // The chosen game
 
@@ -458,7 +457,7 @@ internal class LibraryPanels(
     }
 
     fun openMore() {
-        if (more != null || inside) return
+        if (more != null || inside || !model.libraryMore && !free()) return
         model.libraryMore = true
         more = TabbedMenu(activity, listOf(MenuPage("All games", R.drawable.menu_system) { allGames() }), {
             val leaf = ContextCompat.getDrawable(activity, R.drawable.ic_twinleaf)?.toBitmap(96, 96)

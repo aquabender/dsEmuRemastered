@@ -230,10 +230,10 @@ internal class LibraryMenu(
         val picture = if (place != null) statePicture(place) else FrameLayout(ui.context).apply {
             addView(GameIcon(ui, 60).apply { show(icon) }, FrameLayout.LayoutParams(ui.dp(60), ui.dp(60), Gravity.CENTER))
         }
-        val play = Press("Play", R.drawable.menu_play, primary = true) { library.playFromTabs(rom) }
+        val play = Press("Play", R.drawable.menu_play, primary = true) { library.play(rom) }
         val (view, stops) = if (place != null) {
             stateCard(picture, "Where you left off", describe(place.lastUsedDate) ?: "", listOf(play,
-                Press("Start over", question = "Give up this place and start over?") { library.playFromTabs(rom, EmulatorActivity.START_OVER) }))
+                Press("Start over", question = "Give up this place and start over?") { library.play(rom, EmulatorActivity.START_OVER) }))
         } else {
             val reason = obstacle ?: when {
                 !goesOn -> "Continuing is off, see the System tab"
@@ -320,7 +320,7 @@ internal class LibraryMenu(
         val saved = slots.filter { it.exists }
         if (saved.isEmpty()) return text("There are no states of this game yet. Its menu saves them while it runs.")
         stateCards(saved) { slot ->
-            listOfNotNull(if (obstacle == null) Press("Play from here", primary = true) { library.playFromTabs(rom, slot.slot) } else null, deletion(slot))
+            listOfNotNull(if (obstacle == null) Press("Play from here", primary = true) { library.play(rom, slot.slot) } else null, deletion(slot))
         }
     }
 

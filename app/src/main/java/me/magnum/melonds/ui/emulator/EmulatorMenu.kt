@@ -133,7 +133,7 @@ internal class EmulatorMenu(private val activity: EmulatorActivity) : GameMenu(a
     }
 
     private fun PageBuilder.card(icon: Bitmap?, name: String, cart: CartInfo?, maker: String, running: Boolean, press: Press) =
-        GameCard(ui, button(press), ui.ring(14)).apply {
+        GameCard(ui, button(press), ui.ring(18)).apply {
             show(icon, data.smoothIcons)
             title(name)
             facts(maker, cart, if (running) "Running" else null)

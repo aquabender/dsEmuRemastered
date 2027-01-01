@@ -14,6 +14,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.graphics.Insets
 import androidx.core.view.children
+import androidx.core.view.doOnLayout
 import androidx.core.view.isVisible
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.GridLayoutManager
@@ -43,9 +44,10 @@ internal class Shelf(
     two: Boolean,
 ) {
     private val ui = TwinUi(context)
-    private val width = context.resources.configuration.screenWidthDp
+    /** The width of the panel in dp. */
+    private val room = context.resources.configuration.screenWidthDp
     /** On a large panel alone, the tiles are a little larger. */
-    private val columns = ((width - 24) / if (two) 172f else 196f).roundToInt().coerceIn(2, 7)
+    private val columns = ((room - 24) / if (two) 172f else 196f).roundToInt().coerceIn(2, 7)
     private var games = emptyList<Rom>()
 
     private val heading = ui.label("", 21).apply {
@@ -105,21 +107,20 @@ internal class Shelf(
         setOnClickListener { library.playChosen() }
     }
     private val settings = ui.button("Game settings") { library.enter() }
-    private val foot = ui.row().apply {
+    private val foot = ui.column().apply {
         setPadding(ui.dp(10), ui.dp(2), ui.dp(10), ui.dp(if (two) 8 else 2))
+        val words = ui.column()
+        words.addView(name)
+        words.addView(about)
+        val row = ui.row()
+        // Two panels have the name on the upper one, and a narrow panel has no room for it beside the buttons.
+        val narrow = !two && room < 480
         with(ui) {
-            if (two) {
-                place(play, 1.3f)
-                place(settings, 1f)
-            } else {
-                place(column().apply {
-                    addView(name)
-                    addView(about)
-                }, 1f)
-                place(play)
-                place(settings)
-            }
+            if (narrow) place(words) else if (!two) row.place(words, 1f)
+            row.place(play, if (two || narrow) 1.3f else 0f)
+            row.place(settings, if (two || narrow) 1f else 0f)
         }
+        addView(row)
     }
     private val hints = ui.label("", 12, ui.soft).apply {
         text = ui.keys(HINTS)
@@ -165,13 +166,13 @@ internal class Shelf(
 
     private fun TextView.name(name: String) {
         contentDescription = name
-        val worded = width >= 520
+        val worded = room >= 520
         text = if (worded) name else ""
         compoundDrawablePadding = if (worded) ui.dp(6) else 0
         ui.dp(if (worded) 13 else 15).let { setPadding(it, paddingTop, it, paddingBottom) }
     }
 
-    fun inset(room: Insets) = view.setPadding(room.left, room.top, room.right, room.bottom)
+    fun inset(bars: Insets) = view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
 
     fun show(next: List<Rom>, query: String, order: String) {
         val before = games
@@ -271,7 +272,8 @@ internal class Shelf(
     fun reveal(softly: Boolean = true) {
         val index = games.indexOfFirst { it.uri == library.chosen }
         if (index < 0) return
-        if (!softly) return layout.scrollToPosition(index)
+        // Only once the tiles are there, the grid moves no further than it has to.
+        if (!softly) return grid.doOnLayout { layout.scrollToPosition(index) }
         val tile = layout.findViewByPosition(index)
         if (tile == null || tile.top < 0 || tile.bottom > grid.height) grid.smoothScrollToPosition(index)
     }

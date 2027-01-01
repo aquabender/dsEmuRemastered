@@ -133,6 +133,12 @@ def check(name, good, *details):
     print('ok    ' if good else 'FAILED', name, *([] if good else details), flush=True)
 
 
+def is_dark(columns, rows):
+    """Whether most of that part is dark. The picture of the game shines through a little."""
+    pixels = Capture().area(columns, rows)
+    return sum(sum(pixel) < 270 for pixel in pixels) > len(pixels) * .7
+
+
 def until(done, seconds=8):
     """Waits for something that takes its time, for example a state with its picture."""
     end = time.time() + seconds
@@ -241,9 +247,8 @@ def settings():
     time.sleep(.6)
     Screen().tap('Dark look', wait=1)  # on the words, not on the switch
     screen = Screen()
-    dark = Capture().area(range(100, 860, 9), range(560, 1000, 9))
     check('System: the dark look counts at once and the page stays open', stored('thor_dual', 'oled') == 'true'
-          and screen.has('Game profile') and sum(max(pixel) < 60 for pixel in dark) > len(dark) * .7)
+          and screen.has('Game profile') and is_dark(range(100, 860, 9), range(560, 1000, 9)))
     screen.tap('Dark look', wait=1)
     press(DOWN)
     check('a pad goes on where the finger was', 'Dark look' in Screen().cursor())
@@ -340,7 +345,7 @@ def two_panels():
 
 def touch():
     """A finger on the lower panel. Android lists no texts there, so these are places for 1240x1080 at 320 dpi."""
-    games, display, swapped, whole, one, reset, leave = (120, 230), (444, 230), (1058, 376), (1116, 650), (1118, 768), (476, 852), (1170, 80)
+    display, swapped, whole, one, reset, leave = (420, 180), (1060, 324), (1120, 646), (1120, 782), (470, 792), (1176, 72)
     shell('settings put global overlay_display_devices 1240x1080/320')
     time.sleep(2)
 
@@ -438,14 +443,14 @@ def system_tab():
     """Opens the menu at the end of the System tab. A crash or a problem has its row there."""
     press(L3, wait=1.1)
     Screen().tap('System')
-    shell('input swipe 960 900 960 200 200; input swipe 960 900 960 200 200')
+    shell('input swipe 480 900 480 200 200; input swipe 480 900 480 200 200')
     time.sleep(.8)
     return Screen()
 
 
 def report(screen):
     """The open report about a crash or a problem."""
-    return next((name for name, _, _ in screen.nodes if name and name.startswith('Twinleaf DS ')), '')
+    return next((name for name, _, _ in screen.nodes if name and name.startswith('Twinleaf DS ') and '\n' in name), '')
 
 
 def last_crash():
