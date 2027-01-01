@@ -280,8 +280,9 @@ internal class TabbedMenu(
                     if (!dark) alpha = .82f
                     maxLines = 1
                     ellipsize = TextUtils.TruncateAt.END
+                    TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(this, 10, 13, 1, TypedValue.COMPLEX_UNIT_SP)
                     isVisible = text.isNotEmpty()
-                })
+                }, LinearLayout.LayoutParams(-1, dp(19)))
             }, LinearLayout.LayoutParams(0, -2, 1f))
             addView(ImageView(context).apply {
                 setImageDrawable(icon(R.drawable.menu_close, 22, ink))
