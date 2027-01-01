@@ -16,6 +16,7 @@ import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import me.magnum.melonds.domain.model.RuntimeBackground
 import me.magnum.melonds.domain.model.layout.LayoutComponent
+import me.magnum.melonds.profiles.TwinUi
 import me.magnum.melonds.ui.emulator.DSRenderer
 import me.magnum.melonds.ui.emulator.EmulatorSurfaceView
 import me.magnum.melonds.ui.emulator.RuntimeLayoutView
@@ -117,6 +118,8 @@ class ExternalPresentation(
     internal fun setMenu(view: View?) {
         menu?.let { container.removeView(it) }
         menu = view
+        // For a panel with a bar for navigation of its own.
+        window?.navigationBarColor = if (view != null) TwinUi(context).paper else Color.BLACK
         if (view != null) container.addView(view, FrameLayout.LayoutParams(-1, -1))
     }
 

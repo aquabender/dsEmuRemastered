@@ -2,6 +2,27 @@
 
 An Android 13 handheld fork of [melonDS Android 2.0.1](UPSTREAM.md). It keeps the upstream native core, JNI namespace, emulator clock, audio, library and storage picker. The Thor Dual preset adds independent physical display assignment, shared-frame rendering on two panels, configurable scaling and stylus handling. See [progress](docs/PROGRESS.md) and the [test report](docs/TESTS.md).
 
+## Milestone 12 · a new look, and a library like a 3DS
+
+![The library on both panels, in the light and in the dark look](docs/avd/library.jpg)
+
+Your games are on the lower screen, and the upper one shows the chosen game with its last scene. All menus have a new, calmer look.
+
+### The library
+
+- Every game is a tile with its last scene. A game that you have not played yet shows its icon.
+- The cross, the left stick or a tap chooses a game. **A**, **Continue** or a second tap starts it where you left it. **X** starts it over, and asks first.
+- **L1**, **R1**, **Game settings** or a finger that stays on a tile opens the tabs of that game. They are the same as in a running game, except Textures. **B** goes back to the games. What you change there counts from the next start of the game.
+- The **Game** tab has the name, the console, the GBA slot and the microphone. **States** starts the game from any of its states.
+- Above the games are the search, the order and **Settings**, the page for all games. It has the dark look, a search for new games, the menu of the DS or DSi, DSiWare and the settings of the app. **Up** from the first row leads there.
+- On one panel there are only the tiles, and the tabs open over them.
+
+### Two looks
+
+**System → Dark look** changes between them. The light one is calm and has the color of the game at the top. The dark one is like glass over a blurred picture of the game, and what is chosen has the game's color.
+
+This part was tested in the simulator only and is not in a release yet. The [plan](docs/MILESTONE-12.md) has the owner's answers that it comes from, and what follows: a quick page, save states with names and big pictures, a loading screen, movement and soft sounds.
+
 ## Milestone 8 · smooth letters and a tab for textures
 
 ![Texts with the letters of the game and with smooth ones](docs/avd/letters.jpg)
@@ -86,18 +107,7 @@ Install the APK from the [newest pre-release](https://github.com/aquabender/dsEm
 - **L1** and **R1** change the tab. The cross or the left stick moves, and left and right change a value. **A** chooses. **B**, L3 or the X goes back to the game. Everything works by touch too.
 - **Games** has the running game and the last played ones. **States** has eight slots and the quick save, with pictures.
 - What cannot be undone asks first. Press the red button again to do it.
-
-### The library
-
-The owner of this project has confirmed this part on a Thor.
-
-![The library with its cards, and the tabs of a game that is not running](docs/avd/library.jpg)
-
-- Every game is a card with its icon, name, region, size and maker. **A** or a tap on **Play** starts it where you left it.
-- The same tabs are there for a game that is not running, except Textures. On two panels they are on the lower one and belong to the chosen card. Press **L1** or **R1** to use them with the pad, and **B** to go back to the cards. On one panel the shoulder buttons or a tap on a card open them.
-- The **Game** tab has Play and Start over. It also has the settings that were behind the gear: name, console, GBA slot and microphone. **States** starts the game from any of its states.
-- What you change there counts from the next start of the game.
-- **Up** from the first row leads to search, sort and settings.
+- A game that is not running has the same tabs, see [the library](#the-library).
 
 ### One panel
 
@@ -115,7 +125,7 @@ The steps for older builds below use the names of the old menu and the old profi
 
 | Before | Now |
 | --- | --- |
-| Hold a card → Profile | The tabs of the game |
+| Hold a card → Profile | Hold a tile: the tabs of the game |
 | The gear of a game | Game |
 | Graphics → Widescreen, Save & play | Display → Widescreen |
 | Graphics → Original, Use profile | Graphics → Picture |
@@ -213,7 +223,7 @@ Install the debug APK over Milestone 2 with the same signing key. The original T
 
 Keep your game directory and saves. The Panel Test JSON example is optional and opens from Profile → Import profile.
 
-- Move between cards with the D-pad and start the selected game with A. L1 or R1 opens [the tabs of the game](#the-library), B returns. The dark look is under **System**, and in the menu at the top right.
+- Move between the games with the D-pad and start the selected one with A. L1 or R1 opens [the tabs of the game](#the-library), B returns. The [dark look](#two-looks) is under **System**, and in the library under **Settings**.
 - Open the menu with L3, Mode or Android Back. The [table above](#milestone-6--one-menu-with-tabs) shows where everything is. The settings for all games, the button mapping and the cheat list still open as Android screens and come back to the menu.
 - **Display → Upper screen** puts the touch LCD on the upper panel for this game. R3 swaps at any time during play. **Same size on both panels** shows two rulers. Reduce the physically wider LCD until the marks align, then Save. Reset and Save to remove trim. Trimming uses fractional scaling on that LCD.
 - **Controls → Left stick → Stylus** steers with the left stick. The small picture shows the circle and the stylus. Try the stick right there, or tap the picture to move the center. In the game a stroke starts outside the dead zone. Lift the stick to neutral after direct touch. The right stick can move a cursor, and its button draws. With the touch LCD above, hold L2 or R2 and drag across the lower panel to use it as a pad. Pad and cursor never share a button.
@@ -249,4 +259,4 @@ The debug **Twinleaf · Panel test** launcher runs without a ROM. A swaps, X ass
 
 ## Source and attribution
 
-Keep the [license](LICENSE), [upstream credits](UPSTREAM.md) and submodule notices with the project. The [widescreen patches](app/src/main/assets/widescreen.txt) are converted from [TWiLight Menu++](https://github.com/DS-Homebrew/TWiLightMenu), which is also GPL-3.0. Their addresses and 16:10 values are the work of its contributors. Wide 3D uses the idea of [WideMelon](https://github.com/pruefsumme/widemelon) (GPL-3.0-or-later) by pruefsumme, which is to make the 3D world narrower before the hardware cuts it and to draw it wider again. For any distributed build, supply the exact fork revision, source of all pinned submodules including nested ones, local modifications and these build instructions alongside the APK. Check the revision with `git rev-parse HEAD` and `git submodule status --recursive`. Build from that checkout with the task above. Keep games, dumps, saves and private keys out of source distribution.
+Keep the [license](LICENSE), [upstream credits](UPSTREAM.md) and submodule notices with the project. The [widescreen patches](app/src/main/assets/widescreen.txt) are converted from [TWiLight Menu++](https://github.com/DS-Homebrew/TWiLightMenu), which is also GPL-3.0. Their addresses and 16:10 values are the work of its contributors. Wide 3D uses the idea of [WideMelon](https://github.com/pruefsumme/widemelon) (GPL-3.0-or-later) by pruefsumme, which is to make the 3D world narrower before the hardware cuts it and to draw it wider again. For any distributed build, supply the exact fork revision, source of all pinned submodules including nested ones, local modifications and these build instructions alongside the APK. Check the revision with `git rev-parse HEAD` and `git submodule status --recursive`. Build from that checkout with the task above. Keep games, dumps, saves and private keys out of source distribution. The letters of the menus are [Nunito](https://github.com/google/fonts/tree/main/ofl/nunito) by The Nunito Project Authors, under the [SIL Open Font License](app/src/main/assets/fonts/nunito-license.txt).

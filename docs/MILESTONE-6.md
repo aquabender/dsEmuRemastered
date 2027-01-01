@@ -40,9 +40,9 @@ The order can change if the owner wants something sooner.
 
 ## Look
 
-- Light: white cards on silver, one blue for everything that is active, dark blue text, gray notes. Dark: the same on black for OLED panels.
-- Bar on top: game icon in a rounded frame, name in large blue italics, maker, small gray labels for region, size and revision, code and maker number, and a close button. A row of small round holes under it, like the speaker of a DS.
-- Tabs with icon and name. The open tab is joined to the page. If there is no room, only the open tab shows its name.
+[Milestone 12](MILESTONE-12.md#the-two-looks) has given the menus a new look since. What stays of this one:
+
+- Tabs with icon and name. If there is no room, only the open tab shows its name.
 - A page is a list of rows: name and gray note on the left, control on the right. Controls are a pill with choices, a switch, a slider or a button. A blue ring shows where the pad is.
 - It has to fit from 400 dp width (lower panel of the Thor) to a 16:9 panel.
 
@@ -84,7 +84,7 @@ The order can change if the owner wants something sooner.
 
 ## Library
 
-The [test report](TESTS.md#milestone-6-part-3--the-library) says how it was tested.
+[Milestone 12](MILESTONE-12.md#the-library) has put tiles in the place of the cards, and the games on the lower panel. The tabs are still the same. The [test report](TESTS.md#milestone-6-part-3--the-library) says how this first version was tested.
 
 - **Cards.** Every game is a card like those in the Games tab: icon, series, name, region, size, maker and Play. A on the pad plays the game. So does a finger on Play. A finger anywhere else on the card chooses the game.
 - **The pad always comes back to the chosen card,** from the tabs, from a game and from the buttons at the top.

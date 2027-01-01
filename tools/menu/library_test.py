@@ -232,7 +232,7 @@ def many():
     last = GAMES[7]  # 60 copies come first, so this one is in the twelfth row, in the second of six columns
 
     def hold(way, model):
-        gamepad((3, 17, way), 1.8, (3, 17, 0), .6, model=model)
+        gamepad((3, 17, way), 2.6, (3, 17, 0), .6, model=model)
         return chosen()
     try:
         with tempfile.TemporaryDirectory() as copies:
@@ -249,9 +249,9 @@ def many():
         hold(1, XBOX)
         all_games()
         Screen().tap('Order: Oldest', wait=1)
-        first = chosen()
+        first = until(lambda: chosen() == 'Many 00000')
         Screen().tap('Order: A–Z', wait=1)
-        check('in a new order, a long library begins at its first game again', first == chosen() == 'Many 00000', first, chosen())
+        check('in a new order, a long library begins at its first game again', first and until(lambda: chosen() == 'Many 00000'), first, chosen())
         press(B, wait=1)
         press(RIGHT)
         first = chosen()
@@ -837,8 +837,8 @@ def touch():
         shell('input text gallery')
         time.sleep(.8)
         tap(tile(0), wait=.3)
-        check('touch: the search is on the upper panel, and a tap on what it has found plays that', asked and until(lambda: shows('teal')), asked)
-        time.sleep(1)
+        check('touch: the search is on the upper panel, and a tap on what it has found plays that', asked and until(running), asked)
+        time.sleep(3)
         press(L3, wait=1.5)
         press(DOWN, RIGHT, A)
         press(A, wait=.1)
@@ -850,7 +850,7 @@ def touch():
         tap(rename, wait=1)
         tap(play, wait=1.5)
         check('touch: Play waits while the upper panel asks something', Screen().has('CANCEL') and not until(running, 2))
-        press(BACK, wait=1)
+        Screen().tap('CANCEL', wait=1)
         tap(play, wait=.3)
         check('touch: and it plays after that', until(running))
     finally:

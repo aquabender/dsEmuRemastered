@@ -376,7 +376,10 @@ internal class LibraryPanels(
         Presentation(activity, display).apply {
             requestWindowFeature(Window.FEATURE_NO_TITLE)
             window?.addFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE)
-            window?.setBackgroundDrawable(TwinUi(activity).paper.toDrawable())
+            val paper = TwinUi(activity).paper
+            window?.setBackgroundDrawable(paper.toDrawable())
+            // For a panel with a bar for navigation of its own.
+            window?.navigationBarColor = paper
             setOnDismissListener {
                 // Android has closed it, for example because the panel has another size now.
                 if (lower === this) {

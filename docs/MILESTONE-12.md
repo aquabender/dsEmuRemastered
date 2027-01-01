@@ -21,7 +21,7 @@
 
 | Part | What it brings | State |
 | --- | --- | --- |
-| 1 | The new look on every page, and the library like a 3DS | Next |
+| 1 | [The new look](#the-two-looks) on every page, and [the library like a 3DS](#the-library) | Built and tested in the simulator |
 | 2 | The quick page, and save states with big pictures and names | Planned |
 | 3 | Loading screen, movement and sounds | Planned |
 
@@ -33,3 +33,24 @@
 - Texts have enough contrast in both looks, whatever color a game has.
 - On one panel, the library shows the tiles alone, and the tabs of a game open over them.
 - The menus never make a game slower, and a game never waits for an animation.
+
+## The two looks
+
+- **Soft** is the light one. The top of a page has the color of the game and fades into a quiet white. Every setting is a white card with a soft shadow. What is chosen is blue.
+- **Glass** is the dark one. Every page lies over a blurred, darkened picture of the game, and the cards are see-through. What is chosen has the color of the game.
+- **The color of a game** is the strongest one of its icon. An icon that is only gray, black or white gives none, and then the app's own blue is there. Light colors get dark letters and the other way round. A test goes through 125 colors and makes sure that every text has enough contrast.
+- **The picture behind Glass** is what the game shows when the menu opens, or its last scene in the library. However bright it is, it gets dark enough for white letters.
+- **Letters:** Nunito in four weights, from one file in the app. Android 7 has no way to choose a weight from it and keeps its own letters there.
+- The thick line shows where the pad is, as before. It is blue in the light look and white in the dark one.
+- The switch is **System → Dark look**, and in the library also **Settings → Dark look**. It counts at once.
+
+## The library
+
+- **Two panels:** the games are on the lower one, three in a row on a Thor. The upper one shows the last scene of the chosen game over the whole panel, its name, when it was played, and what the keys do.
+- **One panel:** the games alone. A line at the bottom has the name of the chosen one and when it was played. It can be any size from 400 dp on, also upright.
+- **The pad:** the cross or the left stick chooses, also right after a finger. A plays the game where it was left. X starts it over: the first press only asks, and the second one within five seconds does it. L1 or R1 opens the tabs of the game. Up from the first row leads to the buttons for all games.
+- **Touch:** a tap chooses, and a tap on the chosen game plays it. A finger that stays on a tile opens its tabs. **Continue** and **Game settings** are at the bottom.
+- **The last scene:** when a game is left, the app copies the picture of one of the two screens, the one with more in it. The copy is as sharp as the game was drawn, with its textures, light and wide sides, up to 1280 pixels wide. It stays in the app's own folder, one picture per game. A game that was played before this build shows the picture of its newest state instead, and one without any picture shows its icon.
+- **Search:** the question for a name is on the upper panel, and the games follow while you write. **Show all** or B brings all of them back.
+- **The page for all games** is behind **Settings**: the settings of the app, the order, the dark look, a search for new games, the menu of the DS or DSi, and DSiWare. Before, these were at the top right of the library.
+- The tabs of a game, starting from a state and everything else are as [Milestone 6](MILESTONE-6.md#library) has made them.
