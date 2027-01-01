@@ -10,14 +10,14 @@
 | A bar on top with the icon, name, maker, region, size, revision and code of the game | Done | This milestone |
 | Shoulder buttons switch tabs, the D-pad moves | Done | This milestone |
 | Settings change while the game is visible | Done. They applied after Save & play before | This milestone |
-| Save slots with pictures, named states, a state saved on exit | Slots with pictures, and a game goes on where it was left. States have no names | This milestone, names are open |
+| Save slots with pictures, named states, a state saved on exit | Slots with pictures, and a game goes on where it was left. States have no names | This milestone. Names come with [Milestone 12](MILESTONE-12.md) |
 | Games as cards with region, size and maker | Done | This milestone |
 | One or both screens, stacked or side by side, gap, rotation, large top screen on a stick click | Done for one panel. On both panels of the Thor, R3 swaps the pictures. Other devices use the layout editor | This milestone |
 | Left stick as stylus, right stick aims, a trigger presses | Yes, in the Controls tab | This milestone |
 | 16:9 | Yes, by patches and with Wide 3D, in the Display tab | This milestone |
 | Sharper textures with filters that follow edges | Done, in the Graphics tab | [Milestone 7](MILESTONE-7.md) |
 | Ambient occlusion, rim light, sun shadows | Done, in the Graphics tab | [Milestone 7](MILESTONE-7.md) |
-| Assets: look at the textures of a game | No | [Milestone 8](MILESTONE-8.md), with export for HD packs |
+| Assets: look at the textures of a game | Done, in the Textures tab, with export for HD packs | [Milestone 8](MILESTONE-8.md#textures-tab) |
 | Wider or stronger perspective | Only wider to the sides | Milestone 9 |
 | Smoother models | No | Milestone 9 |
 | Clips: record inputs, replay, move the camera, export | No | Milestone 10 |
