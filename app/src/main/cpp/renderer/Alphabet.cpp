@@ -17,7 +17,7 @@ using Point = TypefacePen::Point;
 
 /// In the units of the drawings, where Y goes up from the line.
 constexpr float CapitalHeight = 68, SmallHeight = 49.6f;
-/// How thick the strokes are drawn, at the sides of a letter and above and below.
+/// How thick most strokes are drawn, at the sides of a letter and above and below.
 constexpr float Side = 11.6f, Flat = 8.6f;
 /// A drawing that is not wider is a single stroke, perhaps with a dot.
 constexpr float SingleStroke = 20;
@@ -26,9 +26,13 @@ struct Drawing
 {
     TypefacePen::Outline Lines;
     Point Least = {1e9f, 1e9f}, Most = {-1e9f, -1e9f};
+    /// How thick the strokes of this one are, at its sides and above and below.
+    Point Strokes = {Side, Flat};
     /// How many of the lines are the letter. The others are a sign at it, and its strokes are this thick.
     size_t Letter = 0;
     float SignStroke = 0;
+    /// The sign is one dot or two of them.
+    bool Dots = false;
 
     void Add(const TypefacePen::Outline& lines, float right, float up)
     {
@@ -45,8 +49,9 @@ struct Drawing
     }
 };
 
-/// The closed lines of a character: X and Y of each point in tenths of a unit, with | between two lines.
-constexpr struct { u16 Character; const char* Lines; } Drawn[] = {
+/// The strokes of a character at its sides, those above and below, and its closed lines: X and Y of each point, with |
+/// between two lines. All of it is in tenths of a unit.
+constexpr struct { u16 Character; short Side, Flat; const char* Lines; } Drawn[] = {
 #include "Alphabet.inc"
 };
 
@@ -55,7 +60,7 @@ constexpr char16_t Together[][4] = {
     u"A`À", u"A´Á", u"A^Â", u"A˜Ã", u"A¨Ä", u"A˚Å", u"E`È", u"E´É", u"E^Ê", u"E¨Ë", u"I`Ì", u"I´Í", u"I^Î", u"I¨Ï", u"N˜Ñ",
     u"O`Ò", u"O´Ó", u"O^Ô", u"O˜Õ", u"O¨Ö", u"U`Ù", u"U´Ú", u"U^Û", u"U¨Ü", u"Y´Ý", u"Y¨Ÿ",
     u"a`à", u"a´á", u"a^â", u"a˜ã", u"a¨ä", u"a˚å", u"e`è", u"e´é", u"e^ê", u"e¨ë", u"ı`ì", u"ı´í", u"ı^î", u"ı¨ï", u"n˜ñ",
-    u"o`ò", u"o´ó", u"o^ô", u"o˜õ", u"o¨ö", u"u`ù", u"u´ú", u"u^û", u"u¨ü", u"y´ý", u"y¨ÿ", u"c¸ç", u"C¸Ç",
+    u"o`ò", u"o´ó", u"o^ô", u"o˜õ", u"o¨ö", u"u`ù", u"u´ú", u"u^û", u"u¨ü", u"y´ý", u"y¨ÿ", u"c¸ç", u"C¸Ç", u"ı˙i", u"ȷ˙j",
 };
 
 bool IsCapital(u16 character) { return (character >= 'A' && character <= 'Z') || (character >= 0xC0 && character <= 0xDE && character != 0xD7) || character == 0x152 || character == 0x178; }
@@ -66,7 +71,7 @@ const Drawing* DrawingOf(u16 character)
 {
     static const std::unordered_map<u16, Drawing> all = [] {
         std::unordered_map<u16, Drawing> drawings;
-        for (const auto& [number, text] : Drawn)
+        for (const auto& [number, side, flat, text] : Drawn)
         {
             TypefacePen::Outline lines(1);
             for (const char* at = text; *at;)
@@ -77,7 +82,9 @@ const Drawing* DrawingOf(u16 character)
                 lines.back().push_back({x, y});
                 at = next;
             }
-            drawings[number].Add(lines, 0, 0);
+            Drawing& drawing = drawings[number];
+            drawing.Add(lines, 0, 0);
+            drawing.Strokes = {float(side) / 10, float(flat) / 10};
         }
         for (const auto& [letter, sign, both, end] : Together)
         {
@@ -85,9 +92,12 @@ const Drawing* DrawingOf(u16 character)
             Drawing drawing;
             drawing.Add(below.Lines, 0, 0);
             drawing.Letter = drawing.Lines.size();
-            drawing.SignStroke = sign == u'˚' ? 5.6f : sign == u'¸' ? 6.7f : sign == u'˜' ? 7.6f : 9.f;
-            // The signs above are drawn for small letters.
-            drawing.Add(above.Lines, (below.Least.X + below.Most.X - above.Least.X - above.Most.X) / 2, IsCapital(letter) && sign != u'¸' ? CapitalHeight - SmallHeight : 0);
+            drawing.Strokes = below.Strokes;
+            drawing.Dots = sign == u'¨' || sign == u'˙';
+            drawing.SignStroke = sign == u'˚' ? 5.6f : sign == u'¸' ? 6.7f : sign == u'˜' ? 7.6f : sign == u'¨' ? 6.f : 9.f;
+            // The signs above are drawn for small letters. The stem of j lies at its right side.
+            const float middle = sign == u'˙' ? below.Most.X - Side / 2 : (below.Least.X + below.Most.X) / 2;
+            drawing.Add(above.Lines, middle - (above.Least.X + above.Most.X) / 2, IsCapital(letter) && sign != u'¸' ? CapitalHeight - SmallHeight : 0);
             drawings[both] = std::move(drawing);
         }
         return drawings;
@@ -192,7 +202,7 @@ TypefacePen::Letter Alphabet::Fit(u16 character, const u8* cover, int width, int
     const bool fills = letter || (own.Y > 50 && theirs.Y > own.Y * High * 0.7f && theirs.Y < own.Y * High * 1.4f);
 
     // The letters of the game have a space between them. A letter may only use a part of it.
-    float across = own.X * Wide, size = 1;
+    float across = own.X * (dots ? High : Wide), size = 1;
     // Between thin strokes, dots are small.
     if (dots && stroke > 0) size = std::clamp(stroke * 2 / ((Side + Flat) * High), 0.7f, 1.3f), across *= size;
     if (flat) across = std::clamp(across, std::max(theirs.X - 0.3f, 0.5f), theirs.X + 0.6f);
@@ -201,7 +211,7 @@ TypefacePen::Letter Alphabet::Fit(u16 character, const u8* cover, int width, int
         const float fitting = std::min(1.f, (theirs.X + 0.9f) / across);
         size *= fitting, across *= fitting;
     }
-    else if (!single) across = std::clamp(across, theirs.X * 0.75f, theirs.X + 0.9f);
+    else if (!single) across = std::clamp(across, theirs.X * 0.75f, theirs.X + 0.5f);
 
     // Which heights of the drawing come to which rows, from below. The last value is where the ink is not: 1 for above.
     std::vector<std::array<float, 3>> rows;
@@ -209,7 +219,9 @@ TypefacePen::Letter Alphabet::Fit(u16 character, const u8* cover, int width, int
     {
         rows.push_back({least.Y, ink.Bottom, -1});
         if (letter && least.Y < -5 && ink.Bottom > Line + 0.6f) rows.push_back({0, Line, -1});
-        if (small && most.Y > 53 && ink.Top < Small - 0.6f) rows.push_back({SmallHeight, Small, 1});
+        // A dot needs room for itself and for the space below it.
+        const float top = drawing->Dots ? std::max(Small, ink.Top + 13 * High) : Small;
+        if (small && most.Y > 53 && ink.Top < top - 0.6f) rows.push_back({SmallHeight, top, 1});
         if (capital && most.Y > 72 && ink.Top < Top - 1.2f) rows.push_back({CapitalHeight, Top, 1});
         rows.push_back({most.Y, ink.Top, 1});
     }
@@ -235,12 +247,13 @@ TypefacePen::Letter Alphabet::Fit(u16 character, const u8* cover, int width, int
         if (dots) break;
         tight = scale.Y;
         for (size_t step = 1; step < rows.size(); step++) tight = std::min(tight, (rowOf(step - 1, pen.Y) - rowOf(step, pen.Y)) / (rows[step][0] - rows[step - 1][0]));
-        const auto next = [&](float drawn, float here, float least) {
+        const auto next = [&](float drawn, float usual, float here, float least) {
             // Where a letter had to become narrower, its strokes should not look much thinner than those beside it.
-            const float wanted = stroke > 0 ? (stroke * 2 * drawn / (Side + Flat) - drawn * here) / 2 : drawn * (High - here) * 0.3f;
+            // The letters run a little narrower than those of a game, so their strokes need to be thicker for as much ink.
+            const float wanted = stroke > 0 ? (stroke * 2.14f * usual / (Side + Flat) - drawn * here) / 2 : drawn * (High - here) * 0.3f;
             return std::clamp(wanted, drawn * least * -0.36f, std::min(drawn * here * 0.4f, (Line - Top) * 0.035f));
         };
-        pen = {next(Side, scale.X, scale.X), next(Flat, scale.Y, tight)};
+        pen = {next(drawing->Strokes.X, Side, scale.X, scale.X), next(drawing->Strokes.Y, Flat, scale.Y, tight)};
         // The length of a dash says nothing about its thickness.
         if (flat) pen.X = pen.Y;
         // A pen works in one direction.
@@ -256,6 +269,8 @@ TypefacePen::Letter Alphabet::Fit(u16 character, const u8* cover, int width, int
     result.SignPen = signPen;
     result.Lines = drawing->Lines;
     for (size_t i = 0; i < result.Lines.size(); i++)
+    {
+        Point first = {1e9f, 1e9f}, last = {-1e9f, -1e9f};
         for (Point& point : result.Lines[i])
         {
             size_t step = 1;
@@ -263,7 +278,13 @@ TypefacePen::Letter Alphabet::Fit(u16 character, const u8* cover, int width, int
             const float around = i < drawing->Letter ? pen.Y : signPen.Y;
             const float part = (point.Y - rows[step - 1][0]) / (rows[step][0] - rows[step - 1][0]), lower = rowOf(step - 1, around);
             point = {(ink.Left + ink.Right) / 2 + (point.X - (least.X + most.X) / 2) * scale.X, lower + (rowOf(step, around) - lower) * part};
+            first = {std::min(first.X, point.X), std::min(first.Y, point.Y)}, last = {std::max(last.X, point.X), std::max(last.Y, point.Y)};
         }
+        // A dot stays round where the game has little room above the letter.
+        const float narrower = (last.Y - first.Y) / (last.X - first.X);
+        if (drawing->Dots && i >= drawing->Letter && narrower < 1)
+            for (Point& point : result.Lines[i]) point.X = (first.X + last.X) / 2 + (point.X - (first.X + last.X) / 2) * narrower;
+    }
     return result;
 }
 

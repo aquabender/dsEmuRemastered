@@ -160,8 +160,7 @@ S['g'] = small(Sign().bowl(0, 5.2, 44.4, 50, 11.4, 8.1), 33, 49.6, 2, True).fill
                                                                                       ((10.8, -4), (15.8, -5.4), (21.2, -5.4)), ((29.4, -5.4), (33.2, -2), (33.2, 5)), (33.2, 14)))
 S['h'] = arch(small(Sign(), 0, 68), 12, 31)
 S['ı'] = small(Sign(), 1, 49.6, width=12.2)
-S['i'] = dot(small(Sign(), 1, 49.6, width=12.2), 7.2, 61.2)
-S['j'] = dot(Sign().fill(*path((13.2, 50.2), (25, 48.2), (23.6, 5), ((23.2, -7), (15.5, -13.5), (7, -13.5)), (.6, -11), (2.8, -4.2), ((5, -5), (6.5, -5.3), (8, -5.3)), ((11.5, -5.3), (13.2, -2.5), (13.2, 3)))), 19.2, 61.2)
+S['ȷ'] = Sign().fill(*path((13.2, 50.2), (25, 48.2), (23.6, 5), ((23.2, -7), (15.5, -13.5), (7, -13.5)), (.6, -11), (2.8, -4.2), ((5, -5), (6.5, -5.3), (8, -5.3)), ((11.5, -5.3), (13.2, -2.5), (13.2, 3))))
 S['k'] = small(Sign(), 0, 68).fill((10, 27), (28.2, 48.9), (40, 47.2), (9, 13)).fill((14.4, 21), (23.2, 30.4), (42.2, .6), (30.4, -.9))
 S['l'] = small(Sign(), 0, 68)
 S['m'] = arch(arch(small(Sign(), 0, 49.6, width=11.6), 11.6, 26), 36.8, 51.6)
@@ -293,6 +292,7 @@ S['Ø'] = Sign().add(S['O']).fill((46, 77), (54.4, 72.4), (12, -8.2), (3.6, -3.6
 # Signs above a letter, around X = 30 and for small letters, and the hook below. The app puts them in their place.
 MARKS = {
     '´': Sign().fill((24, 55.2), (32, 53.6), (40.4, 66), (29.4, 68.2)),
+    '˙': dot(Sign(), 30, 61.2),
     '¨': dot(dot(Sign(), 19.8, 61, 6.2), 40.2, 61, 6.2),
     '^': Sign().fill((16.4, 55), (25.6, 53.6), (30, 59.4), (34.4, 53.6), (43.6, 55), (35, 67.6), (25, 67.6)),
     '˜': Sign().pen(path((16, 55.6), ((19.6, 65.4), (24.8, 65), (30, 61.6)), ((35.2, 58.2), (40.4, 57.4), (44, 67.4))), 8, 7.2),
@@ -397,11 +397,26 @@ def outlines():
     return {sign: outline(drawing, .5 if sign == '1' else .74) for sign, drawing in S.items()}
 
 
+def strokes(lines, zoom=4):
+    """How thick the strokes are at the sides of a sign, and above and below. It is the middle one of all runs of ink, in tenths of a unit."""
+    page = np.zeros((130 * zoom, 130 * zoom), np.uint8)
+    cv2.fillPoly(page, [np.round((line / 10 + 30) * zoom).astype(np.int32) for line in lines], 1)
+    found = []
+    for ink, usual, most, limits in ((page, 116, 20, (108, 136)), (page.T, 86, 15, (80, 100))):
+        edges = np.diff(np.pad(ink.astype(np.int8), ((0, 0), (1, 1))), axis=1)
+        runs = (np.nonzero(edges == -1)[1] - np.nonzero(edges == 1)[1]) / zoom
+        runs = runs[runs < most]  # a longer one lies along a stroke
+        # Some signs only have slanted strokes or ends there.
+        found.append(int(np.clip(round(float(np.median(runs)) * 10), *limits)) if len(runs) else usual)
+    return found
+
+
 def write(target):
     rows = ['// Made by tools/letters/alphabet.py. What they are is in Alphabet.h.\n']
     for sign, lines in sorted(outlines().items(), key=lambda item: ord(item[0])):
         text = '|'.join(' '.join(f'{x} {y}' for x, y in line) for line in lines)
-        rows.append(f'{{0x{ord(sign):04x}, "{text}"}},\n')
+        side, flat = strokes(lines)
+        rows.append(f'{{0x{ord(sign):04x}, {side}, {flat}, "{text}"}},\n')
     target.write_text(''.join(rows), encoding='ascii', newline='\n')
     print(f'{len(S)} signs, {sum(map(len, rows)) // 1024} KB')
 
