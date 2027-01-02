@@ -47,6 +47,8 @@ Install the APK from the [newest pre-release](https://github.com/aquabender/dsEm
 
 DS games write their texts with small pictures of letters, and a large panel shows every pixel of them. **Graphics → Letters → Smooth** draws them again with the clear typeface of your device, in the full resolution of the picture. Their place, size, thickness and color stay.
 
+**Remastered** and **Re-Game** are two more looks with letters that were drawn for this app. Remastered is bold, and Re-Game is as thick as the letters of each game. They are in the code, and in no release yet. [Here they are side by side](docs/MILESTONE-8.md#remastered-and-re-game).
+
 - The app reads the letters from the file of the game. Nothing in the file changes, and it needs no HD pack.
 - It works with games that keep their letters in Nintendo's common format, and with Animal Crossing: Wild World. In every other game the row says that the letters stay as they are.
 - Every game keeps its own choice, and all of them start with Original. A change shows at once behind the menu.

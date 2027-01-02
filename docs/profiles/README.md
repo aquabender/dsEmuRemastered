@@ -42,7 +42,7 @@ The version 2 schema adds three optional fields. Existing profiles keep their gl
 
 `shadows` followed with [soft shadows](../MILESTONE-7.md#soft-shadows): 0 is Off, 1 is Soft and 2 is Strong. `rim` followed with [rim light](../MILESTONE-7.md#rim-light) and `sun` with [sun shadows](../MILESTONE-7.md#sun-shadows). Both have the same three values. The same rules count for all of them as for `textures`.
 
-`letters` followed with [smooth letters](../MILESTONE-8.md#smooth-letters) in Milestone 8: 0 is Original and 1 is Smooth. The same rules count for it, and it only shows at a 3D resolution of 2× or more. A build from before Milestone 8 refuses a profile with this field.
+`letters` followed with [smooth letters](../MILESTONE-8.md#smooth-letters) in Milestone 8: 0 is Original, 1 is Smooth, 2 is [Remastered and 3 is Re-Game](../MILESTONE-8.md#remastered-and-re-game). The same rules count for it, and it only shows at a 3D resolution of 2× or more. A build from before Milestone 8 refuses a profile with this field, and a build from before its part 3 refuses 2 and 3.
 
 The optional [Prism Ridge profile](prism.json) requests 2× internal 3D, Sharp on the top LCD and Nearest on the touchscreen. It matches only the supplied build of Prism.nds. On devices without ES 3.1 the scale request remains in the profile but stays inactive. The existing [Panel Test profile](panel-test.json) still belongs to Twinleaf.nds.
 

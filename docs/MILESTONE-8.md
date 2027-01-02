@@ -1,6 +1,6 @@
 # Milestone 8 · Smooth letters and a tab for textures
 
-**Status: the owner answered five questions on 2026-12-29, and with that the milestone has its go-ahead. Part 1 is [published](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m8-part-1-debug) since 2026-12-30. It was tested in the simulator and with five games on the owner's Thor, there in the [test app](DEVICE-TESTS.md). [Update 1](#update-1--thinner-letters) is [published](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m8-part-1-update-1-debug) since the same day and makes the letters less bold. The owner's report from normal play is still open. Part 2, the [Textures tab](#textures-tab), is [published](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m8-part-2-debug) since 2026-12-31. It was tested in the simulator, and the owner's report from the Thor is open.**
+**Status: the owner answered five questions on 2026-12-29, and with that the milestone has its go-ahead. Part 1 is [published](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m8-part-1-debug) since 2026-12-30. It was tested in the simulator and with five games on the owner's Thor, there in the [test app](DEVICE-TESTS.md). [Update 1](#update-1--thinner-letters) is [published](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m8-part-1-update-1-debug) since the same day and makes the letters less bold. The owner's report from normal play is still open. Part 2, the [Textures tab](#textures-tab), is [published](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m8-part-2-debug) since 2026-12-31. It was tested in the simulator, and the owner's report from the Thor is open. Part 3, [Remastered and Re-Game](#remastered-and-re-game), was ordered on 2027-01-02. It is built and tested in the simulator, and it is not published yet.**
 
 ## What it adds
 
@@ -8,6 +8,7 @@
 | --- | --- | --- |
 | 1. [Smooth letters](#smooth-letters) | The texts of a game get clean, round edges, without an HD pack | [Published](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m8-part-1-update-1-debug) with update 1, waits for the owner's report |
 | 2. [Textures tab](#textures-tab) | All 3D textures that a game has shown, and an export as the start of your own HD pack | [Published](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m8-part-2-debug), waits for the owner's report |
+| 3. [Remastered and Re-Game](#remastered-and-re-game) | Two more looks for the letters, with an alphabet that was drawn for this app | Built, not published |
 
 Each part gets its own release.
 
@@ -28,7 +29,7 @@ Each part gets its own release.
 - Letters stay where the game puts them, in the same size. Spacing, line breaks and colors stay as they are.
 - A letter is only swapped if the app is sure about it. Everything else keeps its pixels.
 - The letters and images of an HD pack always come first.
-- The method and the code are our own. The typeface is the one that the device already has, so the app brings none along. No letters or textures of a game go into this repository, a release or a test report.
+- The method and the code are our own. **Smooth** uses the typeface that the device already has. **Remastered** and **Re-Game** use letters that we drew ourselves, and the app has no font file of somebody else. No letters or textures of a game go into this repository, a release or a test report.
 - The choice only appears where it works.
 
 ## Smooth letters
@@ -82,7 +83,33 @@ No game was changed for this. Nothing is written into the memory of the game, it
 
 Very small and dense signs, such as % or ½ in a small font, can look a little full.
 
-**With an HD pack.** The letters of a pack always come first. With **Smooth**, the app draws what the pack leaves out.
+**With an HD pack.** The letters of a pack always come first. With **Smooth**, **Remastered** and **Re-Game**, the app draws what the pack leaves out.
+
+### Remastered and Re-Game
+
+![One text with Original, Smooth, Remastered and Re-Game](avd/letter-looks.jpg)
+
+On 2027-01-02 the owner got a showcase of letters in the style of two pictures they had sent. They liked it and asked for it in the app. These answers came before the work:
+
+| Question | Answer |
+| --- | --- |
+| How thick should the letters be? | Two choices. **Remastered** is as thick as the showcase, and **Re-Game** is as thick as the letters of each game |
+| What happens to their shape? | They keep it. All letters of a text have one size and stand where the game puts its letters |
+| Which signs? | Letters and digits, accents such as é, ü, ñ and ß, and many signs |
+| For which games? | The owner chooses it per game. It is off at first |
+| When? | After the clearer glass, as its own release |
+
+**How to use it.** Start the game, open the menu with **L3**, go to **Graphics** and choose **Remastered** or **Re-Game** in the row **Letters**. It counts at once, and only for this game. Like **Smooth**, both need a 3D resolution of 2× or more.
+
+**How it works**
+
+1. [alphabet.py](../tools/letters/alphabet.py) draws the alphabet from curves, 123 signs in all. The app puts letters with an accent together from two of them. It is our own drawing. Some letters of the showcase were traced from the owner's pictures, where they come from somebody else's font. None of them is in the app or in this repository. Each letter was drawn anew in the same style.
+2. The letters of a font in the game say on which line they stand, how high capital and small letters are, and how wide the font runs. Every letter of the alphabet gets this size, so a text looks even.
+3. A letter stands in the middle of the place where the ink of the game's letter is. It can be at most half a pixel of the DS wider than that, so there is still space between two letters. Dots stay round, also where the game leaves them little room.
+4. **Remastered** keeps the strokes as they are drawn. **Re-Game** makes them thinner or thicker until a text has as much ink as with **Smooth**, which follows each font of the game. The app knows how thick each letter is drawn, so all letters of a text weigh the same.
+5. Signs that the alphabet does not have, such as Japanese, look the same as with **Smooth**. So do letters that the app is not sure about.
+
+Finding letters on the screens, the colors and everything that keeps its pixels are the same as with [Smooth letters](#smooth-letters).
 
 ## Textures tab
 

@@ -1993,3 +1993,62 @@ The first run of the day had many failures, and they were my own doing. A second
 2. Is the small gray text easy to read, also over a bright scene such as snow or a white page?
 3. Go through the library with the pad. Does the picture behind the games change smoothly?
 4. Leave the app with Home, open it again, let the Thor sleep in the library for a few seconds and wake it up. Do both screens come back, and does the pad work? Do it three or four times.
+
+## Milestone 8, part 3 · Remastered and Re-Game
+
+App code [a09296ab](https://github.com/aquabender/dsEmuRemastered/commit/a09296ab). It is not published yet. Everything here ran in the simulator, with a build for its processor type.
+
+![The same text with Original, Smooth, Remastered and Re-Game](avd/letter-looks.jpg)
+
+### How bold the letters are
+
+The ink of all letters of a font, compared with the pixels of the game. 1.00 means as much ink as in the game. The fonts are those of the owner's five games.
+
+| Font | Smooth | Remastered | Re-Game |
+| --- | --- | --- | --- |
+| Phantom Hourglass, talk and menus | 0.97 | 1.01 | 1.00 |
+| Phantom Hourglass, thin letters | 0.98 | 1.59 | 0.98 |
+| Phantom Hourglass, small bold letters | 0.93 | 0.78 | 0.95 |
+| Spirit Tracks, talk and menus | 0.96 | 1.00 | 0.98 |
+| Spirit Tracks, small letters | 0.96 | 1.29 | 0.98 |
+| Animal Crossing, talk and menus | 0.95 | 1.28 | 0.97 |
+| Animal Crossing, small letters | 0.98 | 1.08 | 1.00 |
+| Professor Layton, talk | 0.97 | 1.35 | 0.96 |
+| Professor Layton, puzzles | 0.95 | 1.09 | 0.97 |
+| Professor Layton, the name you enter | 0.78 | 0.89 | 0.77 |
+| Mario Kart DS, menus and messages | 0.98 | 1.63 | 0.99 |
+| Mario Kart DS, small letters | 0.96 | 1.31 | 0.99 |
+| Mario Kart DS, letters with a frame | 0.87 | 0.77 | 0.88 |
+
+**Remastered** has the same shape and thickness in every game, so it is bolder than the thin letters of most games. **Re-Game** follows each game. Two fonts are bold in the game, and their letters get thinner with **Smooth** and **Re-Game**: the name you enter in Professor Layton, and the letters with a frame in Mario Kart DS.
+
+### What the tests check now
+
+- `test_letters.py` has a new part. Every promised letter and sign has a drawing, in all four ways that games number their letters. In five kinds of fonts, each letter and digit starts and ends within 0.45 pixels of the DS above and below where the game's letter does, and within 0.9 at the sides. A sign that is a picture stays as it is. 400 fonts with random pictures in the place of letters do no harm.
+- `scene_test.py` has a new part. With both looks, every letter on both screens is drawn again, only letters change, and their ink is within its limits. In the menu, each step to the right shows the next look at once, and the steps back show the same pictures as before.
+
+### Results
+
+| Test | Result |
+| --- | --- |
+| Unit tests | All passed |
+| `tools/letters/test_letters.py` | All eleven parts passed |
+| `tools/letters/scene_test.py` | 97 of 97 |
+| The same talk in Spirit Tracks and Professor Layton, in all four looks | Looked at, every letter is right |
+| All other tests of this project, `--checked`, and a build for all processor types | Not run yet with this code |
+
+### Not tested
+
+- Nothing of it has run on the Thor.
+- The time that a letter takes there. On the PC, all letters of a font take 10 to 35 ms together in the finest size, spread over several pictures, and each one is drawn only once.
+- Games in Japanese.
+
+### Thor verification
+
+This list goes into the release notes:
+
+1. Talk to somebody in one of your games. While the text is there, open **L3 → Graphics** and go through the four choices of **Letters**. Do **Remastered** and **Re-Game** look like the pictures you liked?
+2. Is **Remastered** easy to read in small texts too, such as menus, items and numbers?
+3. Is **Re-Game** as thick as the letters of the game?
+4. Read on for a while with each of them. Do the letters come one by one as before? Does anything flicker, or is a letter missing, doubled or wrong?
+5. If you have a game with é, ü, ñ or ß: do these look right?
