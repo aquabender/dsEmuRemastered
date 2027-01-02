@@ -253,7 +253,7 @@ const ScreenLetters::Place* ScreenLetters::FindPlace(const GlyphFinder::Letter& 
         Full = true;
         return nullptr;
     }
-    const std::vector<u8> picture = Game->Draw(font, letter.Cell, DrawnScale);
+    const std::vector<u8> picture = Game->Draw(font, letter.Cell, DrawnScale, DrawnLook);
     if (picture.empty()) return nullptr;
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D, Sheets.back().Texture);
@@ -279,9 +279,13 @@ void ScreenLetters::Find(const u32* screens[2], int scale)
         return;
     }
     const size_t packSheets = Sheets.size() - (Game ? 1 : 0);
-    if (DrawnScale != scale)
+    LetterLook look = SmoothLetters::Look;
+    // The player can choose the look of the game at any time. The next frame knows it.
+    if (look == LetterLook::None) look = DrawnLook;
+    if (DrawnScale != scale || DrawnLook != look)
     {
         DrawnScale = scale;
+        DrawnLook = look;
         EmptyShelves();
         for (Screen& screen : Screens) screen.Unfinished = true;
     }

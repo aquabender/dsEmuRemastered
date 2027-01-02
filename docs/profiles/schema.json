@@ -139,7 +139,7 @@
         "letters": {
           "type": "integer",
           "minimum": 0,
-          "maximum": 1
+          "maximum": 3
         }
       },
       "additionalProperties": false,
@@ -251,7 +251,7 @@
         "letters": {
           "type": "integer",
           "minimum": 0,
-          "maximum": 1
+          "maximum": 3
         }
       },
       "additionalProperties": false,

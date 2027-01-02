@@ -18,8 +18,8 @@ class SmoothLetters
 {
 public:
     /// App: the player's choice. Counts from the next frame.
-    static void Choose(bool wanted);
-    static std::atomic<bool> Wanted;
+    static void Choose(LetterLook look);
+    static std::atomic<LetterLook> Look;
     /// How many letters of the game the app knows, or -1 as long as it is still reading.
     static std::atomic<int> Known;
     /// How many of them it draws on the screens right now.

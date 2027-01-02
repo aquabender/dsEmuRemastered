@@ -8,7 +8,7 @@
 namespace Twinleaf
 {
 
-std::atomic<bool> SmoothLetters::Wanted = false;
+std::atomic<LetterLook> SmoothLetters::Look = LetterLook::None;
 std::atomic<int> SmoothLetters::Known = -1;
 std::atomic<int> SmoothLetters::Drawn = 0;
 std::atomic<bool> SmoothLetters::Unfinished = false;
@@ -34,17 +34,17 @@ void SmoothLetters::Reset()
     Reader = nullptr;
     Sorting = {};
     Letters = nullptr;
-    Wanted = false;
+    Look = LetterLook::None;
     Known = -1;
     Drawn = 0;
     Unfinished = false;
 }
 
-void SmoothLetters::Choose(bool wanted)
+void SmoothLetters::Choose(LetterLook look)
 {
     // Until the renderer has seen the choice, nobody knows better.
-    Unfinished = wanted;
-    Wanted = wanted;
+    Unfinished = look != LetterLook::None;
+    Look = look;
 }
 
 void SmoothLetters::OnVBlank(const melonDS::NDS& nds)
@@ -74,7 +74,7 @@ void SmoothLetters::OnVBlank(const melonDS::NDS& nds)
 
 std::shared_ptr<GameLetters> SmoothLetters::Current()
 {
-    if (!Wanted || !Letters)
+    if (Look == LetterLook::None || !Letters)
     {
         Unfinished = false;
         return nullptr;

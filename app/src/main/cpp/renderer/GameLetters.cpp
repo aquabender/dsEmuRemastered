@@ -91,6 +91,14 @@ GameLetters::GameLetters(const std::vector<GameFont>& fonts, Typeface typeface) 
         }
         Pens.push_back(pen.Usual());
         if (!HasCharacters(int(font))) Characters[font].clear();
+        Alphabet& alphabet = Alphabets.emplace_back();
+        for (size_t cell = 0; cell < Characters[font].size(); cell++)
+        {
+            const auto [width, height] = Fonts[font].Cells[cell];
+            if (const u16 character = Alphabet::CharacterOf(Characters[font][cell].Number, Characters[font][cell].Numbers))
+                alphabet.Learn(character, CoverOf(int(font), int(cell)).data(), width, height);
+        }
+        alphabet.Finish();
         Forms.emplace_back(Fonts[font].Cells.size());
     }
 }
@@ -254,6 +262,14 @@ std::pair<TypefacePen::Letter, float> GameLetters::FromTypeface(int font, int ce
     return {std::move(letter), likeness};
 }
 
+TypefacePen::Letter GameLetters::FromAlphabet(int font, int cell, LetterLook look) const
+{
+    const u16 character = Alphabet::CharacterOf(Characters[font][cell].Number, Characters[font][cell].Numbers);
+    if (!character) return {};
+    const auto [width, height] = Fonts[font].Cells[cell];
+    return Alphabets[font].Fit(character, CoverOf(font, cell).data(), width, height, look == LetterLook::ReGame ? TypefacePens[font].Thickness() : 0);
+}
+
 /// Some fonts are small pictures with the numbers of letters, and a game can number its letters in its own way.
 bool GameLetters::HasCharacters(int font) const
 {
@@ -330,17 +346,21 @@ std::vector<u8> GameLetters::DrawPixels(int font, int cell, int scale)
     return ink;
 }
 
-std::vector<u8> GameLetters::Draw(int font, int cell, int scale)
+std::vector<u8> GameLetters::Draw(int font, int cell, int scale, LetterLook look)
 {
     const auto [width, height] = Fonts[font].Cells[cell];
     const Form* form = FormOf(font, cell, Soft);
     if (!form) return {};
-    const std::vector<u8> ink = !form->Letter.Lines.empty() ? TypefacePen::Paint(form->Letter, width, height, scale)
+    // What the typeface does not draw is a picture and no letter. What the alphabet does not have looks smooth.
+    TypefacePen::Letter own;
+    if (look > LetterLook::Smooth && !form->Letter.Lines.empty()) own = FromAlphabet(font, cell, look);
+    const TypefacePen::Letter& letter = own.Lines.empty() ? form->Letter : own;
+    const std::vector<u8> ink = !letter.Lines.empty() ? TypefacePen::Paint(letter, width, height, scale)
         : !form->Strokes.empty() ? SoftPen::Paint(form->Strokes, width, height, scale) : DrawPixels(font, cell, scale);
 
     // All around a letter the shadow is a frame. A larger pen draws it evenly.
     std::vector<u8> frame;
-    if (Shadows[font].size() >= 4 && !form->Letter.Lines.empty()) frame = TypefacePen::Paint(form->Letter, width, height, scale, 1);
+    if (Shadows[font].size() >= 4 && !letter.Lines.empty()) frame = TypefacePen::Paint(letter, width, height, scale, 1);
 
     const int across = (width + LetterPen::Margin * 2) * scale, lines = (height + LetterPen::Margin * 2) * scale;
     std::vector<u8> picture(ink.size() * 2);

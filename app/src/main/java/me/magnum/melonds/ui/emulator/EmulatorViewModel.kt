@@ -82,6 +82,7 @@ import me.magnum.melonds.impl.system.CrashWatch
 import me.magnum.melonds.packs.ActivePack
 import me.magnum.melonds.packs.PackRef
 import me.magnum.melonds.packs.PackStore
+import me.magnum.melonds.profiles.Field
 import me.magnum.melonds.profiles.GraphicsChoice
 import me.magnum.melonds.profiles.WideView
 import me.magnum.melonds.ui.emulator.component.RetroAchievementsSubmissionHandler
@@ -948,6 +949,8 @@ class EmulatorViewModel @Inject constructor(
 
     private val graphics = MutableStateFlow(GraphicsChoice())
     val showingOriginal get() = graphics.value.original
+    /** The name of the look that the letters of the game have now. */
+    val letterLook get() = Field.letters.describe(graphics.value.letters)
     private var wideView: WideView? = null
     private var wideWorld = false
 

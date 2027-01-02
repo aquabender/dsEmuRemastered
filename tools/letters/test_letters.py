@@ -63,7 +63,7 @@ def main():
                     '-D_LIBCPP_HARDENING_MODE=_LIBCPP_HARDENING_MODE_EXTENSIVE',
                     *(['-fsanitize=undefined', '-fno-sanitize-recover', '-static-libsan'] if '--checked' in sys.argv else [])]
         sources = [ROOT / 'tools/letters/letter_test.cpp',
-                   *(source / f'{name}.cpp' for name in ('GameFonts', 'GameLetters', 'GlyphFinder', 'LetterPen', 'SoftPen', 'TypefacePen'))]
+                   *(source / f'{name}.cpp' for name in ('Alphabet', 'GameFonts', 'GameLetters', 'GlyphFinder', 'LetterPen', 'SoftPen', 'TypefacePen'))]
         with tempfile.TemporaryDirectory() as built, ThreadPoolExecutor() as pool:
             parts = [str(Path(built, f'{path.stem}.o')) for path in sources]
             list(pool.map(lambda path, part: subprocess.run(

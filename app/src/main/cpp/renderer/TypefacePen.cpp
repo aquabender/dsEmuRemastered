@@ -132,7 +132,7 @@ TypefacePen::Letter TypefacePen::Fit(const Outline& outline, const u8* cover, in
     TypefacePen alone;
     alone.Learn(cover, width, height);
     if (alone.Stroke() > std::max(Stroke() * 2, Stroke() + 1.5f)) return {};
-    const float usual = 0.25f + 0.65f * std::min(Stroke(), alone.Stroke() * 1.2f);
+    const float usual = Thickness(std::min(Stroke(), alone.Stroke() * 1.2f));
 
     // Where strokes are close to each other, they become thinner, or there would be nothing left between them.
     constexpr int Fine = 8;
@@ -190,10 +190,23 @@ float TypefacePen::Likeness(const Letter& letter, const u8* cover, int width, in
 
 std::vector<u8> TypefacePen::Paint(const Letter& letter, int width, int height, int scale, float more)
 {
+    if (letter.Sign)
+    {
+        const auto sign = letter.Lines.begin() + std::ptrdiff_t(letter.Sign);
+        std::vector<u8> ink = Paint({{letter.Lines.begin(), sign}, letter.Pen}, width, height, scale, more);
+        const std::vector<u8> added = Paint({{sign, letter.Lines.end()}, letter.SignPen}, width, height, scale, more);
+        for (size_t i = 0; i < ink.size(); i++) ink[i] = std::max(ink[i], added[i]);
+        return ink;
+    }
     const int across = (width + LetterPen::Margin * 2) * scale, lines = (height + LetterPen::Margin * 2) * scale;
     // The pen can be flat. Then everything is made higher until it is round.
-    const Point pen = {std::max((letter.Pen.X + more) * float(scale), 0.01f), std::max((letter.Pen.Y + more) * float(scale), 0.01f)};
+    Point pen = {(letter.Pen.X + more) * float(scale), (letter.Pen.Y + more) * float(scale)};
+    if (const float least = std::max({std::abs(pen.X) / 8, std::abs(pen.Y) / 8, 0.01f}); pen.X < 0 && pen.Y < 0)
+        pen = {std::min(pen.X, -least), std::min(pen.Y, -least)};
+    else
+        pen = {std::max(pen.X, 0.01f), std::max(pen.Y, 0.01f)};
     const float higher = pen.X / pen.Y;
+    const Point reach = {std::abs(pen.X) + 1, std::abs(pen.Y) + 1};
     // For each pixel the way to the nearest line, and how the lines to its left go around it.
     struct Way { float Square = 1e9f, X = 0, Y = 0; };
     std::vector<Way> ways(size_t(across) * lines);
@@ -210,8 +223,8 @@ std::vector<u8> TypefacePen::Paint(const Letter& letter, int width, int height, 
                 turns[size_t(y) * (across + 1) + first(a.X + (float(y) - a.Y) * (b.X - a.X) / (b.Y - a.Y), across)] += b.Y > a.Y ? 1 : -1;
 
             const float dx = b.X - a.X, dy = (b.Y - a.Y) * higher, square = dx * dx + dy * dy;
-            const int fromX = first(std::min(a.X, b.X) - pen.X - 1, across), toX = first(std::max(a.X, b.X) + pen.X + 1, across);
-            const int fromY = first(std::min(a.Y, b.Y) - pen.Y - 1, lines), toY = first(std::max(a.Y, b.Y) + pen.Y + 1, lines);
+            const int fromX = first(std::min(a.X, b.X) - reach.X, across), toX = first(std::max(a.X, b.X) + reach.X, across);
+            const int fromY = first(std::min(a.Y, b.Y) - reach.Y, lines), toY = first(std::max(a.Y, b.Y) + reach.Y, lines);
             for (int y = fromY; y < toY; y++)
                 for (int x = fromX; x < toX; x++)
                 {

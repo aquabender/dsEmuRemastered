@@ -26,14 +26,21 @@ public:
     using Outline = std::vector<std::vector<Point>>;
 
     /// An outline at its place in the cell, in DS pixels, and half the size of the pen. Without lines there is no letter.
+    /// A pen of less than nothing takes ink away along the outline.
     struct Letter
     {
         Outline Lines;
         Point Pen;
+        /// A sign at the letter can have its own pen. Its lines are those from this one on, unless this is 0.
+        size_t Sign = 0;
+        Point SignPen = {};
     };
 
     /// Looks at a letter of the font, given like that for LetterPen::Draw, to know how thick and how large they are.
     void Learn(const u8* cover, int width, int height);
+
+    /// How thick the strokes have to be for as much ink as in the game, in DS pixels.
+    [[nodiscard]] float Thickness() const { return Thickness(Stroke()); }
 
     /// Puts an outline in the place of a letter of the font. The result is empty if the letter is much too thick for it.
     [[nodiscard]] Letter Fit(const Outline& outline, const u8* cover, int width, int height) const;
@@ -45,6 +52,7 @@ public:
     static std::vector<u8> Paint(const Letter& letter, int width, int height, int scale, float more = 0);
 
 private:
+    [[nodiscard]] static float Thickness(float stroke) { return 0.25f + 0.65f * stroke; }
     /// How thick most strokes are, in DS pixels.
     [[nodiscard]] float Stroke() const;
     /// How many DS pixels a unit of the outlines usually is.

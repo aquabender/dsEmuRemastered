@@ -75,7 +75,7 @@ object MelonEmulator {
     /** Puts a sun over the 3D world, so that things throw shadows, by a value of [me.magnum.melonds.profiles.Field.sun]. Needs the OpenGL renderer. */
     external fun setSunShadows(strength: Int)
 
-    /** Draws the letters of the game again without stairs, by a value of [me.magnum.melonds.profiles.Field.letters]. Needs the OpenGL renderer at 2× or more. */
+    /** Draws the letters of the game again, by a value of [me.magnum.melonds.profiles.Field.letters]. Needs the OpenGL renderer at 2× or more. */
     external fun setLetters(style: Int)
 
     /** How many letters the app has found in the file of the game, or -1 while it is still looking, right after the start. */

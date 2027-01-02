@@ -658,6 +658,114 @@ void DrawTypeface(const std::vector<GameFont>& expected)
     CHECK(asked == std::set<int>{GameFont::ShiftJis}, "the typeface was asked for other numbers");
 }
 
+/// The alphabet of the app. Its letters stand where those of the game stand, as high and about as wide as they are.
+void DrawAlphabet(const std::vector<GameFont>& expected)
+{
+    constexpr int S = 8;
+    for (const char16_t c : std::u16string_view(u"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789.,:;…·•!?¡¿'’‘”“‚„\"-–—_~+×÷=<>/\\|()[]%&*#$€£°«»"
+            u"ßæœøÆŒØçÇÀÁÂÃÄÅÈÉÊËÌÍÎÏÑÒÓÔÕÖÙÚÛÜÝŸàáâãäåèéêëìíîïñòóôõöùúûüýÿ"))
+        CHECK(Alphabet::CharacterOf(c, GameFont::Utf16), "there is no drawing of %04x", c);
+    // Each way to number characters has its own numbers for them.
+    constexpr struct { u16 Number; GameFont::Encoding Numbers; u16 Character; } meant[] = {
+        {0xFF21, GameFont::Utf16, 'A'}, {0xFF1F, GameFont::Utf16, '?'}, {0x3042, GameFont::Utf16, 0}, {0, GameFont::Utf16, 0}, {0x92, GameFont::Utf16, 0},
+        {0x8260, GameFont::ShiftJis, 'A'}, {0x829A, GameFont::ShiftJis, 'z'}, {0x8258, GameFont::ShiftJis, '9'}, {0x8144, GameFont::ShiftJis, '.'},
+        {0x8149, GameFont::ShiftJis, '!'}, {'k', GameFont::ShiftJis, 'k'}, {0x889F, GameFont::ShiftJis, 0}, {0xE9, GameFont::ShiftJis, 0},
+        {0x92, GameFont::Windows1252, 0x2019}, {0x80, GameFont::Windows1252, 0x20AC}, {0x81, GameFont::Windows1252, 0}, {0xE9, GameFont::Windows1252, 0xE9},
+    };
+    for (const auto& [number, numbers, character] : meant)
+        CHECK(Alphabet::CharacterOf(number, numbers) == character, "%04x in numbers %d is %04x", number, numbers, Alphabet::CharacterOf(number, numbers));
+
+    const GameFont& thin = expected[0];
+    for (const GameFont& font : {thin, expected[1], expected[2], Framed(thin, 1, 2), Framed(thin, 2, 1)})
+    {
+        // One sign is a picture of the game and no letter.
+        const int picture = int(std::find(thin.Characters.begin(), thin.Characters.end(), 'L') - thin.Characters.begin());
+        GameLetters letters({font}, TypefaceOf(thin, [&](int, int cell) { return cell == picture ? -1 : cell; }));
+        const LetterFont& look = letters.GetFonts().at(0);
+        double inks[4] = {}, time = 0;
+        int own = 0;
+        for (int cell = 0; cell < int(look.Cells.size()); cell++)
+        {
+            const auto& size = look.Cells[cell];
+            const int across = (size.Width + LetterPen::Margin * 2) * S, lines = (size.Height + LetterPen::Margin * 2) * S;
+            const auto smooth = letters.Draw(0, cell, S);
+            const double start = Now();
+            const std::vector<u8> drawn[] = {letters.Draw(0, cell, S, LetterLook::Remastered), letters.Draw(0, cell, S, LetterLook::ReGame)};
+            time += Now() - start;
+            if (cell == picture)
+            {
+                CHECK(drawn[0] == smooth && drawn[1] == smooth, "a picture became a letter");
+                continue;
+            }
+            // Where the ink of the game and of both looks starts and ends.
+            size_t at = 0;
+            for (int i = 0; i < cell; i++) at += size_t(look.Cells[i].Width) * look.Cells[i].Height;
+            struct { double Left = 1e9, Top = 1e9, Right = -1e9, Bottom = -1e9; } box[3];
+            // A soft edge only fills a part of its pixel.
+            const auto add = [](auto& box, double x, double y, double step, double full) {
+                box.Left = std::min(box.Left, x + step - full), box.Top = std::min(box.Top, y + step - full);
+                box.Right = std::max(box.Right, x + full), box.Bottom = std::max(box.Bottom, y + full);
+            };
+            for (int y = 0; y < size.Height; y++)
+                for (int x = 0; x < size.Width; x++)
+                {
+                    const u8 pixel = look.Pixels[at + y * size.Width + x];
+                    const double full = pixel == 1 ? 1 : pixel ? look.Cover[pixel - 2] : 0;
+                    if (full > 0) add(box[2], x, y, 1, full), inks[2] += full;
+                }
+            for (int i = 0; i < 2; i++)
+            {
+                CHECK(drawn[i].size() == smooth.size(), "the size is another one");
+                for (int y = 0; y < lines; y++)
+                    for (int x = 0; x < across; x++)
+                    {
+                        const u8 ink = drawn[i][size_t(y * across + x) * 2];
+                        inks[i] += ink / 255. / S / S;
+                        if (ink > 127) add(box[i], double(x) / S - LetterPen::Margin, double(y) / S - LetterPen::Margin, 1. / S, 1. / S);
+                    }
+                const int character = thin.Characters[cell];
+                if (!isalnum(character)) continue;
+                own += drawn[i] != smooth;
+                CHECK(std::abs(box[i].Top - box[2].Top) < 0.45 && std::abs(box[i].Bottom - box[2].Bottom) < 0.45, "look %d: %c goes from %.2f to %.2f and not from %.2f to %.2f",
+                    i, character, box[i].Top, box[i].Bottom, box[2].Top, box[2].Bottom);
+                CHECK(box[i].Left > box[2].Left - 0.9 && box[i].Right < box[2].Right + 0.9, "look %d: %c goes from %.2f to %.2f and not from %.2f to %.2f",
+                    i, character, box[i].Left, box[i].Right, box[2].Left, box[2].Right);
+            }
+        }
+        CHECK(own == 61 * 2, "only %d letters are the app's own", own);
+        CHECK(inks[1] / inks[2] > 0.75 && inks[1] / inks[2] < 1.15, "Re-Game has %.2f times the ink of the game", inks[1] / inks[2]);
+        printf("the alphabet has %.2f and %.2f times the ink of the game, %.1f ms for all\n", inks[0] / inks[2], inks[1] / inks[2], time);
+    }
+
+    // Fonts can have anything in the place of letters.
+    std::mt19937 random(7);
+    const auto below = [&](int limit) { return int(random() % unsigned(limit)); };
+    int fitted = 0;
+    for (int i = 0; i < 400; i++)
+    {
+        const int width = 1 + below(16), height = 1 + below(20), full = below(101);
+        std::vector<std::vector<u8>> covers(96);
+        Alphabet alphabet;
+        for (auto& cover : covers)
+        {
+            cover.resize(size_t(width) * height);
+            for (u8& pixel : cover) pixel = below(100) < full ? u8(below(2) ? 255 : below(256)) : 0;
+            if (below(4)) alphabet.Learn(Alphabet::CharacterOf(u16(33 + below(94)), GameFont::Utf16), cover.data(), width, height);
+        }
+        alphabet.Finish();
+        for (int j = 0; j < 96; j++)
+        {
+            const auto letter = alphabet.Fit(j < 94 ? u16(33 + j) : j == 94 ? 0xC5 : 0xE7, covers[j].data(), width, height, i % 2 ? 0 : float(1 + below(40)) / 10);
+            fitted += !letter.Lines.empty();
+            for (const auto& line : letter.Lines)
+                for (const auto& [x, y] : line)
+                    CHECK(x > -6 && y > -6 && x < width + 6 && y < height + 6, "a point at %.1f, %.1f in %d x %d", x, y, width, height);
+            if (j % 16 == 0 && !letter.Lines.empty()) TypefacePen::Paint(letter, width, height, 3);
+        }
+    }
+    printf("%d letters in the places of random pictures\n", fitted);
+}
+
 void SortOut(const std::vector<GameFont>& expected)
 {
     // The three kinds of fonts, in the order in which the script writes them.
@@ -1482,6 +1590,7 @@ int main(int argc, char** argv)
     part("sort", [&] { SortOut(expected); });
     part("draw", [&] { DrawLetters(expected); });
     part("typeface", [&] { ReadCharacters(rom); FitTypeface(); DrawTypeface(expected); });
+    part("alphabet", [&] { DrawAlphabet(expected); });
     part("soft", [&] { FindStrokes(); DrawSoftLetters(expected); });
     part("thread", [&] { DrawBesideThread(expected); });
     part("find", [&] { FindOnScreens(expected); });

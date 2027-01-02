@@ -79,9 +79,10 @@ private:
     std::vector<Sheet> Sheets;
     Screen Screens[2];
 
-    /// The letters of the game that are in the last sheet, line by line, all drawn for the same scale.
+    /// The letters of the game that are in the last sheet, line by line, all drawn for the same scale and in one look.
     std::unordered_map<u32, Place> Places;
     int DrawnScale = 0;
+    LetterLook DrawnLook = LetterLook::Smooth;
     int ShelfX = 0, ShelfY = 0, ShelfHeight = 0;
     bool Full = false;
     int MicrosecondsLeft = 0;

@@ -19,6 +19,7 @@ target_sources(core PRIVATE
         ${RENDERER}/GPU3D_OpenGL.cpp
         ${RENDERER}/GPU_OpenGL.cpp
         ${RENDERER}/GlCompat.cpp
+        ${RENDERER}/Alphabet.cpp
         ${RENDERER}/GameFonts.cpp
         ${RENDERER}/GameLetters.cpp
         ${RENDERER}/GlyphFinder.cpp

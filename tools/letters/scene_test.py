@@ -1,7 +1,7 @@
 """Plays Prism Letters in the simulator and checks the letters that the app draws again, and what it must not touch.
 
 Usage: python -B tools/letters/scene_test.py <adb serial of a simulator> [part ...]
-Parts: look, play, menu, rows, pack. All of them without a choice. Every part takes less than a minute.
+Parts: look, looks, play, menu, rows, pack. All of them without a choice. Every part takes less than a minute.
 Needs what tools/textures/scene_test.py needs, 260 dpi (adb shell wm density 260) and Pillow.
 It refuses to run on a real device for the same reasons.
 """
@@ -20,7 +20,8 @@ import menu_test
 import scene_test as scene
 from scene_test import APP, BACK, DOWN, FOLDER, LEFT, MENU, NEXT_TAB, RIGHT, SCALE, UP, adb, capture, check, part, press, shell, step
 
-ORIGINAL, SMOOTH = 0, 1
+NAMES = 'Original', 'Smooth', 'Remastered', 'Re-Game'
+ORIGINAL, SMOOTH, REMASTERED, REGAME = range(4)
 TEXT, PLAY, LIGHT, RESET, SWAP = 99, 100, 96, 97, 107  # Android key codes for DS Y, X, B and A, and for the other LCD
 SOURCE = (ROOT / 'tools/panel-test/letters.c').read_text(encoding='utf-8')
 
@@ -88,16 +89,14 @@ def summary():
     text = '\n'.join(name for name, _, _ in menu_test.Screen().nodes if name)
     step(BACK)
     time.sleep(.6)
-    own, pack = re.search(r'Smooth letters: (\d+) on the screens', text), re.search(r'textures replaced, (\d+) letters', text)
+    own, pack = re.search(rf'(?:{"|".join(NAMES)}) letters: (\d+) on the screens', text), re.search(r'textures replaced, (\d+) letters', text)
     return int(own[1]) if own else 0, int(pack[1]) if pack else 0
 
 
-def look():
-    (old_upper, old), (upper, new) = both(ORIGINAL), both(SMOOTH)
-    fonts, texts = written()
-    said = summary()[0]
-    check('every letter on both screens is drawn again', said == sum(fonts.values()) + texts[0], (said, fonts, texts))
-    check('Original shows the squares of the DS', not squares(old)[1].any())
+def only_letters(before, after, least, most):
+    """Both LCDs in two looks: the letters change and have so many times the ink of the game, and nothing else changes.
+    The result says for each group of lines which part of the ink is somewhere else."""
+    (old_upper, old), (upper, new), moved = before, after, {}
     check('the title is only a picture and keeps its pixels', (part(old, *TITLE) == part(new, *TITLE)).all())
     for name, area in LINES.items():
         (before, _), (after, mixed) = squares(part(old, *area)), squares(part(new, *area))
@@ -106,14 +105,12 @@ def look():
         ink = np.abs(before - paper).max(2) > 4
         touched = np.abs(after - before).max(2) > 2
         check(f'{name}: many pixels have a border inside now', mixed[ink].mean() > .3, mixed[ink].mean())
-        # The typeface can have a stroke beside the one of the game, and a shadow lies one pixel further.
+        # The letters can have a stroke beside the one of the game, and a shadow lies one pixel further.
         near = around(around(around(ink)))
         check(f'{name}: only letters change', not (touched & ~near).any(), (touched & ~near).sum())
         amounts = [np.abs((picture - paper).sum()) for picture in (before, after)]
-        check(f'{name}: they are as bold as in the game', .92 < amounts[1] / amounts[0] < 1.03, amounts[1] / amounts[0])
-        # The strokes of the typeface lie a little beside those of the game. Letters drawn from their pixels stay closer.
-        moved, least = np.abs(after - before).sum() / 2 / np.abs(before - paper).sum(), .09 if 'soft' in name else .185
-        check(f'{name}: they come from the typeface', least < moved < least * 1.7, moved)
+        check(f'{name}: they are as bold as they should be', least < amounts[1] / amounts[0] < most, amounts[1] / amounts[0])
+        moved[name] = np.abs(after - before).sum() / 2 / np.abs(before - paper).sum()
     frames = np.ones((192, 256), bool)
     for x, y, w, h in (*LINES.values(), BUTTONS):
         frames[y:y + h, x:x + w] = False
@@ -124,10 +121,36 @@ def look():
         check('the letters over the 3D world change too', changed[y:y + h, x:x + w].mean() > .05, changed[y:y + h, x:x + w].mean())
         changed[y:y + h, x:x + w] = False
     check('and the 3D world does not', not changed.any(), changed.sum())
+    return moved
+
+
+def look():
+    plain, smooth = both(ORIGINAL), both(SMOOTH)
+    fonts, texts = written()
+    said = summary()[0]
+    check('every letter on both screens is drawn again', said == sum(fonts.values()) + texts[0], (said, fonts, texts))
+    check('Original shows the squares of the DS', not squares(plain[1])[1].any())
+    for name, moved in only_letters(plain, smooth, .92, 1.03).items():
+        # The strokes of the typeface lie a little beside those of the game. Letters drawn from their pixels stay closer.
+        least = .09 if 'soft' in name else .185
+        check(f'{name}: they come from the typeface', least < moved < least * 1.7, moved)
 
     # The choice needs more pixels than the DS has.
     plain, choice = (both(style, values={'scale3d': 1}) for style in (ORIGINAL, SMOOTH))
     check('at 1x nothing changes at all', all((a == b).all() for a, b in zip(plain, choice)))
+
+
+def looks():
+    """Remastered and Re-Game have the letters of the app, and only their strokes are different."""
+    fonts, texts = written()
+    plain, seen = both(ORIGINAL), [both(SMOOTH)]
+    for style, least, most in ((REMASTERED, .9, 2), (REGAME, .8, 1.1)):
+        seen.append(both(style))
+        said = summary()
+        check(f'{NAMES[style]}: every letter on both screens is drawn again', said == (sum(fonts.values()) + texts[0], 0), (said, fonts, texts))
+        only_letters(plain, seen[-1], least, most)
+        for other, picture in enumerate(seen[:-1]):
+            check(f'{NAMES[style]} is not {NAMES[other + 1]}', all((a != b).any() for a, b in zip(picture, seen[-1])))
 
 
 def play():
@@ -184,6 +207,15 @@ def menu():
         time.sleep(1.2)
         return part(capture(), 90, 125, 150, 58)  # what the lower panel leaves free of the box
 
+    def settled():
+        # The app finds out how to draw a letter when it first needs it, so the last ones can come a moment later.
+        new = look()
+        for _ in range(5):
+            before, new = new, look()
+            if (before == new).all():
+                break
+        return new
+
     shell('settings put global overlay_display_devices 1240x1080/320')
     time.sleep(2)
     try:
@@ -193,14 +225,16 @@ def menu():
         step(NEXT_TAB, NEXT_TAB, NEXT_TAB, DOWN, DOWN, DOWN)  # Graphics: 3D resolution, Textures, Letters
         old = look()
         step(RIGHT)
-        new = look()
-        # The app finds out how to draw a letter when it first needs it, so the last ones can come a moment later.
-        for _ in range(5):
-            before, new = new, look()
-            if (before == new).all():
-                break
+        new = settled()
         check('one step to the right is Smooth, for this game', choice() == SMOOTH, choice())
         check('the picture behind the menu changes', scene.slanted(new) > scene.slanted(old) + .1, (scene.slanted(old), scene.slanted(new)))
+        seen = [old, new]
+        for style in (REMASTERED, REGAME):
+            step(RIGHT)
+            seen.append(settled())
+            check(f'one more step is {NAMES[style]}, and the picture changes again', choice() == style and all((seen[-1] != other).any() for other in seen[:-1]), choice())
+        step(LEFT, LEFT)
+        check('and Smooth looks as before', (settled() == new).all() and choice() == SMOOTH, choice())
         step(UP, UP, UP, LEFT)
         check('Original is one press away and forgets nothing', not squares(look())[1].any() and choice() == SMOOTH, choice())
         step(RIGHT)
@@ -231,7 +265,7 @@ def rows():
 
     shell(f'am force-stop {APP}; run-as {APP} rm -f shared_prefs/game_facts.xml')
     digest = start(ORIGINAL, rom='Letters')
-    check('a game with a font has the choice', says('Smooth draws text without stairs'))
+    check('a game with a font has the choice', says('Smooth has no stairs', *NAMES))
     known = shell(f'run-as {APP} cat shared_prefs/game_facts.xml')
     check('the app remembers how many letters it can draw', re.search(rf'"letters:{digest}" value="\d\d+"', known), known)
     digest = start(SMOOTH, rom='Studio')
@@ -272,4 +306,4 @@ def pack():
 if __name__ == '__main__':
     if len(sys.argv) < 2 or sys.argv[1].startswith('-'):
         sys.exit(__doc__)
-    scene.main({'look': look, 'play': play, 'menu': menu, 'rows': rows, 'pack': pack})
+    scene.main({'look': look, 'looks': looks, 'play': play, 'menu': menu, 'rows': rows, 'pack': pack})

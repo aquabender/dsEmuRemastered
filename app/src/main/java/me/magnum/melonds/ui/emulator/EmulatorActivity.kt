@@ -1130,7 +1130,7 @@ class EmulatorActivity : AppCompatActivity() {
             picture,
             playCost.summary(),
             pack,
-            if (letters > 0) "Smooth letters: $letters on the screens" else null,
+            if (letters > 0) "${viewModel.letterLook} letters: $letters on the screens" else null,
         ).joinToString("\n")
     }
 

@@ -366,9 +366,9 @@ internal abstract class GameMenu(
         if (canScale) choice("Textures", "Smooth and Sharp draw the surfaces of the 3D world without coarse pixels", Field.textures.labels.asList(),
             profile[Field.textures]) { set(Field.textures, it) }
         if (canScale) when (letters) {
-            null -> info("Letters", "The app looks for letters that it can draw smooth when the game starts")
+            null -> info("Letters", "The app looks for letters that it can draw again when the game starts")
             0 -> info("Letters", "They stay as they are, because the app cannot read them in the file of this game")
-            else -> choice("Letters", "Smooth draws text without stairs. It needs a 3D resolution of 2× or more", Field.letters.labels.asList(),
+            else -> choice("Letters", "Smooth has no stairs. Remastered has new letters, and Re-Game makes them as thick as the game's. All need 2× or more", Field.letters.labels.asList(),
                 profile[Field.letters]) { set(Field.letters, it) }
         }
         if (canScale) choice("Soft shadows", "Darkens the corners and edges where surfaces meet", Field.shadows.labels.asList(),
