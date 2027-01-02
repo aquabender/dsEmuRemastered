@@ -1911,3 +1911,47 @@ The owner has not tried it yet. This list is in the release notes:
 3. Give a state a name with the pencil. Does the keyboard open on the upper screen? Is the name also in the library, in the **States** tab of that game?
 4. Hold a finger on the name of a setting that you use often. Is it on the first page then, and does it work there? Hold a finger on it there: is it gone again?
 5. Look at both pages in the other look, with **System → Dark look**. Is everything easy to read?
+
+## Milestone 12, part 2, update 1 · A clearer glass
+
+App code [57421d23](https://github.com/aquabender/dsEmuRemastered/commit/57421d23396df5620d2c4ea500f65cc4821f1012), built for all processor types, SHA-256 `c17bed8aed0fbdbfce6400135f444bdb08a30e22aede8764f9bc5dadec50b99e`. It is not published. The numbers come from the PC and the simulator.
+
+The owner asked why the dark look is not as see-through as the sketch that they had chosen. Its picture was blurred about five times as much.
+
+### Beside the sketch
+
+The same scene of a game in the sketch and in both builds, on a panel like the lower one of the Thor. It was measured at the left and right edge of the page, where nothing lies over the picture. Light is the mean luminance from 0 to 1. Detail is how much the colors change from top to bottom, from 0 to 255. It is close to 0 where only clouds are left.
+
+| Place | | Sketch | Part 2 | Now |
+| --- | --- | --- | --- | --- |
+| Top | Light | 0.065 | 0.034 | 0.052 |
+| | Detail | 3.5 | 1.4 | 5.8 |
+| Middle | Light | 0.045 | 0.041 | 0.047 |
+| | Detail | 4.3 | 2.8 | 5.2 |
+| Bottom | Light | 0.036 | 0.042 | 0.045 |
+| | Detail | 3.4 | 0.6 | 1.8 |
+
+I also looked at three more games, at the library and at one panel. Pictures from them are not in the repository, because they show commercial games.
+
+### Text on it
+
+`LookTest` makes glass of four difficult pictures, for example of a white one. On its brightest place, white text has a contrast of at least 6:1 and the small gray text of at least 4.5:1. On a card in front of it they have 5.5:1 and 4.5:1. Another test puts a figure on three grounds and makes sure that it still stands out and has not moved.
+
+### Time
+
+`GlassTest` in the simulator: 46 ms for a picture with 1280 x 960 pixels, 24 ms for 1280 x 720, and 13 ms for one in the library. That happens away from the main thread, so neither the game nor the menu waits for it.
+
+### Everything on the final file
+
+The complete run is still going on.
+
+### Not tested
+
+- Nothing of it has run on the Thor yet. Its panels may show dark colors in another way than a PC.
+- How long the glass takes there.
+
+### Thor verification
+
+1. Open the menu in a game with **System → Dark look** on. Do you recognize the place behind the cards?
+2. Is the small gray text easy to read, also over a bright scene such as snow or a white page?
+3. Go through the library with the pad. Does the picture behind the games change smoothly?

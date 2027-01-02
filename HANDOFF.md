@@ -4,6 +4,8 @@
 
 The newest release is [twinleaf-m12-part-2-debug](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m12-part-2-debug), [part 2 of Milestone 12](docs/MILESTONE-12.md): a quick page, and save states with big pictures and names. The one before it is [twinleaf-m12-part-1-debug](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m12-part-1-debug), part 1: a new look for all menus, and a library like a 3DS. Both were tested in the simulator only. The owner asked for ten questions about both on 2027-01-01, and their answers say how it should be. Nothing of Milestone 12 has run on their Thor yet.
 
+**Built, but not published: update 1 of part 2.** The owner asked on 2027-01-02 why the dark look is not as see-through as the sketch that they had chosen. The picture of the game behind the menus was blurred about five times as much. Now it is like the sketch. It is in `ui/menu/Backdrop.kt` (`Glass`), and pictures of before and after went to the owner. The release needs their own yes.
+
 What part 2 brings:
 
 - The first tab of a running game begins with Resume, Quick save and Quick load as large buttons. Below them are Reset, Stop and the settings that the player has pinned. **X** on a setting, or a finger that stays on it, pins it or takes it away.
@@ -50,7 +52,9 @@ What the parts before it changed is in the [progress file](docs/PROGRESS.md).
 
 ## 3. Build status
 
-Passing. It is built for all processor types from 5b4292d5, SHA-256 `896689c904f43308330faa05a4860d1cb39578e453fdba0ad1e38f0b06b4d859`. The local package is `../Milestone-12-part-2/`.
+Passing. The newest build is update 1 of part 2, from 57421d23 for all processor types, SHA-256 `c17bed8aed0fbdbfce6400135f444bdb08a30e22aede8764f9bc5dadec50b99e`. Its tests are in the [test report](docs/TESTS.md#milestone-12-part-2-update-1--a-clearer-glass).
+
+The published part 2 is built for all processor types from 5b4292d5, SHA-256 `896689c904f43308330faa05a4860d1cb39578e453fdba0ad1e38f0b06b4d859`. The local package is `../Milestone-12-part-2/`.
 
 Every test passed on this file. The [test report](docs/TESTS.md#milestone-12-part-2--the-quick-page-and-states-with-pictures-and-names) has all numbers. Nothing of it has run on the owner's Thor yet, because it was not connected.
 
@@ -89,7 +93,7 @@ Every test passed on this file. The [test report](docs/TESTS.md#milestone-12-par
 
 ## 5. Exact next step
 
-1. **Wait for the owner's report** on the checks of [part 1](docs/TESTS.md#thor-verification-19) and [part 2](docs/TESTS.md#thor-verification-20), and act on it first. If their Thor is plugged in, look at the library, a last scene, the quick page and the question for a name there with the test app. They have said yes to both releases, so the newest one may be installed in their own app too, while that one is not running.
+1. **If the owner says yes to it, publish update 1 of part 2** (the clearer glass) as `twinleaf-m12-part-2-update-1-debug`. Then **wait for their report** on the checks of [part 1](docs/TESTS.md#thor-verification-19) and [part 2](docs/TESTS.md#thor-verification-20), and act on it first. If their Thor is plugged in, look at the library, a last scene, the quick page and the question for a name there with the test app. They have said yes to both releases, so the newest one may be installed in their own app too, while that one is not running.
 2. **Then part 3 of [Milestone 12](docs/MILESTONE-12.md):** a short loading screen on both panels with the icon, name and color of the game, movement in the menus, and soft sounds that the **Sound** tab can switch off. The ten answers cover it. The sounds have to be made for this project, and a game never waits for an animation.
 3. If the owner reports from the Thor on the [list of checks](docs/TESTS.md#thor-verification-17) or the [one of Milestone 7, update 1](docs/TESTS.md#thor-verification-15), where the battery and new crashes are still open, act on that first. For letters that look wrong, start with `GlyphFinder.cpp` (which letter goes where) and with `LetterPen.cpp` or `SoftPen.cpp` (how it looks). For the Textures tab, start with `TextureReplacer::Look` (what gets into the list), `TexturePage.kt` (the tab) and `PackExport.kt` (the file). For the library, start with `ui/romlist/LibraryPanels.kt` (panels, pad, which game is chosen) and `LibraryMenu.kt` (content of the tabs). For the menu in a game, start with `ui/menu/TabbedMenu.kt` and `EmulatorMenu.kt`. For the screens on one panel, start with `impl/layout/OnePanel.kt` and `EmulatorActivity.arrange`. For a panel that stays black, a picture that stands still or a crash while the panels change, start with `EmulatorSurfaceView.kt` and `FrameRenderCoordinator.kt`. For the sides, start with `SideLines.cpp`. For things that the game leaves out, start with `wide3d.txt` and `Widescreen.kt`. For wrong shadows, start with `SunView.cpp` (where the sun stands, what throws a shadow) and `SceneLight.cpp` (what the picture gets). For going on after a game was left, start with `EmulatorViewModel.kt` and `FileSystemSaveStatesRepository.kt`.
 4. **Use the owner's Thor for a short check before each release.** They allow it whenever it is plugged in. [DEVICE-TESTS.md](docs/DEVICE-TESTS.md) has their answers, the rules and the commands. Everything that resets settings and saves or makes the app crash stays in the simulator.

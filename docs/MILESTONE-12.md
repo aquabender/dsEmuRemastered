@@ -39,7 +39,7 @@
 - **Soft** is the light one. The top of a page has the color of the game and fades into a quiet white. Every setting is a white card with a soft shadow. What is chosen is blue.
 - **Glass** is the dark one. Every page lies over a blurred, darkened picture of the game, and the cards are see-through. What is chosen has the color of the game.
 - **The color of a game** is the strongest one of its icon. An icon that is only gray, black or white gives none, and then the app's own blue is there. Light colors get dark letters and the other way round. A test goes through 125 colors and makes sure that every text has enough contrast.
-- **The picture behind Glass** is what the game shows when the menu opens, or its last scene in the library. However bright it is, it gets dark enough for white letters.
+- **The picture behind Glass** is what the game shows when the menu opens, or its last scene in the library. It is as soft as in the sketch that the owner chose, so one still recognizes the place. It gets only as dark as the small gray text needs it, and its brightest places lose more light than the rest. Part 2 still blurred it about five times as much, and only clouds of color were left.
 - **Letters:** Nunito in four weights, from one file in the app. Android 7 has no way to choose a weight from it and keeps its own letters there.
 - The thick line shows where the pad is, as before. It is blue in the light look and white in the dark one.
 - The switch is **System → Dark look**, and in the library also **Settings → Dark look**. It counts at once.

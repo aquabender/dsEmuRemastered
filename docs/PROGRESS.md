@@ -459,3 +459,12 @@ On 2026-12-26 the owner asked for the look and the features of a [video](https:/
 - **Tests:** new parts `pins` in `menu_test.py` and `named` in `library_test.py`, and `AgeTest.kt`. Every older test passed on the final file. The numbers are in the [test report](TESTS.md#milestone-12-part-2--the-quick-page-and-states-with-pictures-and-names).
 - **Build:** 5b4292d5 for all processor types, SHA-256 `896689c904f43308330faa05a4860d1cb39578e453fdba0ad1e38f0b06b4d859`. The local package is `../Milestone-12-part-2/`. It was published on 2027-01-02, after the owner's yes, as [twinleaf-m12-part-2-debug](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m12-part-2-debug), tagged at a7f3586c. Both files were read back from the public links, and their hashes match. The 22 older releases are unchanged.
 - **Next:** the owner's report on parts 1 and 2. Then part 3: loading screen, movement and soft sounds. Their answers cover it.
+
+## Milestone 12 · Update 1 of part 2, a clearer glass
+
+- **Why:** on 2027-01-02 the owner asked why the dark look is not as see-through as the sketch that they had chosen. They were right. `Glass` shrank the picture of the game to 48 x 36 pixels before it blurred it. On a page of the Thor that is a blur of about 32 dp, and the sketch has 6 dp. One bright place also made the whole picture darker. I had tested that the text is readable, but never put the app beside the sketch.
+- **Glass** (`ui/menu/Backdrop.kt`) now has 180 lines and the blur of the sketch. All of it gets so dark that most places are dark enough for light text, and only the brightest ones lose more. A thin shade lies over the part below the tabs, because the cards add light there. The small gray text of the dark look is a little lighter.
+- **Work:** the glass is made away from the main thread. A menu opens at once with the color of the game, and the glass fades in. The library keeps the glass of each game.
+- **Tests:** two new ones in `LookTest.kt`, and `GlassTest.kt` for the part that only Android can do. The numbers and the comparison with the sketch are in the [test report](TESTS.md#milestone-12-part-2-update-1--a-clearer-glass).
+- **Build:** 57421d23 for all processor types, SHA-256 `c17bed8aed0fbdbfce6400135f444bdb08a30e22aede8764f9bc5dadec50b99e`. It is not published.
+- **Next:** the owner's opinion on the pictures, and their yes to a release. Then their report on parts 1 and 2, and part 3.
