@@ -1,8 +1,15 @@
-# Twinleaf DS · Milestone 12, part 1
+# Twinleaf DS · Milestone 12, part 2
 
 ## 1. What changed and why
 
-The newest release is [twinleaf-m12-part-1-debug](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m12-part-1-debug): [part 1 of Milestone 12](docs/MILESTONE-12.md), a new look for all menus, and a library like a 3DS. The owner asked for ten questions about it on 2027-01-01, and their answers say how it should be. It was tested in the simulator only.
+[Part 2 of Milestone 12](docs/MILESTONE-12.md) is built and tested in the simulator: a quick page, and save states with big pictures and names. **It is not published yet, and that needs the owner's yes.** The newest release is [twinleaf-m12-part-1-debug](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m12-part-1-debug), part 1: a new look for all menus, and a library like a 3DS. The owner asked for ten questions about both on 2027-01-01, and their answers say how it should be. Nothing of Milestone 12 has run on their Thor yet.
+
+What part 2 brings:
+
+- The first tab of a running game begins with Resume, Quick save and Quick load as large buttons. Below them are Reset, Stop and the settings that the player has pinned. **X** on a setting, or a finger that stays on it, pins it or takes it away.
+- The States tab has two big pictures in a row, and the newest state comes first. **New state** is always the first card. A state can have a name, in a game and in the library.
+- Every new state has a second, sharp picture on the device. The files of the states did not change, so older builds can read them.
+- Two faults are fixed. A state could keep the picture of the one before it when the menu closed at once, and that is older than this part. And a quick save that fails now says so on its button.
 
 What part 1 brings:
 
@@ -19,7 +26,16 @@ The release before it is [twinleaf-m8-part-2-debug](https://github.com/aquabende
 
 ## 2. Files
 
-Changed since twinleaf-m8-part-2-debug (app code 73a38050):
+Changed since twinleaf-m12-part-1-debug (app code 15044b89):
+
+- **Gradle, CMake, JNI, C/C++:** nothing.
+- **Kotlin**, in `app/src/main/java/me/magnum/melonds/`:
+  - Quick page and pins: new `ui/menu/Pins.kt`, `ui/emulator/EmulatorMenu.kt`, `ui/menu/PageBuilder.kt`, `TabbedMenu.kt`, `MenuCursor.kt`, `MenuControls.kt`, `GameCard.kt`.
+  - States: new `ui/menu/BigCards.kt`, `ui/menu/GameMenu.kt`, `GameData.kt`, `ui/romlist/LibraryMenu.kt`, `domain/model/SaveStateSlot.kt`, `domain/repositories/SaveStatesRepository.kt`, `impl/FileSystemSaveStatesRepository.kt`, `impl/SaveStateScreenshotProvider.kt`, `impl/SceneStore.kt`, `ui/emulator/EmulatorViewModel.kt`.
+- **Resources:** new `drawable/menu_pin.xml`, `menu_edit.xml`, `menu_add.xml`, `menu_save.xml`, `menu_load.xml`.
+- **Tests and tools:** new `AgeTest.kt`. Changed: `tools/menu/menu_test.py`, `tools/menu/library_test.py`, `tools/menu/one_panel_test.py`.
+
+What part 1 changed since twinleaf-m8-part-2-debug (app code 73a38050):
 
 - **Gradle, CMake:** nothing. The core did not change.
 - **JNI and C/C++**, only for the older fault, in `app/src/main/cpp/`: `MelonDSAndroidJNI.cpp`, `renderer/SmoothLetters.cpp`, `renderer/SmoothLetters.h`, `renderer/ScreenLetters.cpp`. The Kotlin side of it is in `MelonEmulator.kt` and `EmulatorViewModel.kt`.
@@ -34,12 +50,13 @@ What the parts before it changed is in the [progress file](docs/PROGRESS.md).
 
 ## 3. Build status
 
-Passing. It is built for all processor types from 15044b89, SHA-256 `42953a663de5b2c6ca84a60e75e4e90c8bf78558dec633a153a3607c703d6a1a`. The local package is `../Milestone-12-part-1/`.
+Passing. It is built for all processor types from 5b4292d5, SHA-256 `896689c904f43308330faa05a4860d1cb39578e453fdba0ad1e38f0b06b4d859`. The local package is `../Milestone-12-part-2/`.
 
-Every test passed on this file. The [test report](docs/TESTS.md#milestone-12-part-1--a-new-look-and-the-library-like-a-3ds) has all numbers. Nothing of it has run on the owner's Thor yet, because it was not connected.
+Every test passed on this file. The [test report](docs/TESTS.md#milestone-12-part-2--the-quick-page-and-states-with-pictures-and-names) has all numbers. Nothing of it has run on the owner's Thor yet, because it was not connected.
 
 ## 4. Known bugs and open points
 
+- **The quick page and the states:** not seen on the Thor yet. A state of an older build has a coarse picture until somebody saves over it. Names and sharp pictures are only on this device, so they do not come along with a copied state. The quick page was not tried in hardcore mode. What the second picture costs during a quick save by a button, while the game goes on, was not measured. A new state takes the first free place, and nobody can choose the place any more.
 - **The new look and the library:** not seen on the Thor yet. A game that was played before this build shows the picture of its newest state until it is left once more, and that picture is only as sharp as a DS. Android 7 has its own letters in the menus. The screens for all settings, the buttons, the cheat list and the questions are still Android's.
 - **Textures tab:** it only has textures of the 3D scene, only while the graphics chip draws it, and only what the game has shown since its start. Texts and figures that a game draws as small 3D pieces are in the list too. A texture whose colors change is there once for every set of colors. Films are left out. See the [list](docs/MILESTONE-8.md#textures-tab). What it costs on the Thor is not known. In the simulator, the difference was too small to measure.
 - **Smooth letters:** texts that are pictures, that a game fades, or that belong to the 3D world keep their pixels. So do letters that touch each other. A shadow that a game makes by writing the same text twice stays behind the smooth letter. Very small, dense signs can look full. Two fonts that are bold in the game look thinner than there. One letter can keep its old look for one picture. See the [list](docs/MILESTONE-8.md#smooth-letters).
@@ -52,7 +69,6 @@ Every test passed on this file. The [test report](docs/TESTS.md#milestone-12-par
 - Which part of the Thor's Android names a time limit that never comes is not known, and nobody has measured how often it does. The simulator never does it by itself, so a debugger has to do it there. **Stop** in hardcore mode and in DSi mode was not tried in that moment. It takes the same way as with **Continue where you left off** switched off, and that is tested.
 - The owner did not go through the checks of part 4 and of its update 1 one by one, and there is no report about the patches of Milestone 4. Which of two weak points led to the message "could not continue" on the Thor cannot be told. A place that an older build has cut off stays damaged, so the message can come up one more time.
 - **One panel:** a small 3D screen in the corner has no wide sides, and the menu says so. Side by side with a turn of 90° or 270° is small on a wide panel. A device that never had a second display keeps the layout editor of melonDS and only gets the menu beside the game. The menu beside the game does not look for a cutout of the display on the side of the picture.
-- With two panels, Reset and Stop are below up to three rows of cards in the Games tab after many games. Beside the game on one panel they are right below the running game. The same order could be used for two panels.
 - `res/drawable-xhdpi/logo_splash.png` from upstream is not used any more.
 - **The numbers for trees and bushes fit only the USA version of Phantom Hourglass.** The way works for any game, but every version of a game needs its own line in `wide3d.txt`, found with a copy of that game. The European and the Japanese version are not covered.
 - In Phantom Hourglass the sides are confirmed on the Thor on land. The Temple of the Ocean King, the sea and everything later are open, also for the new limits. The sea is drawn by another part of the game (around 021014FC), and nobody has looked for its limits. For Animal Crossing the owner had a list of checks and reported no fault. Spirit Tracks, Mario Kart DS and Professor Layton have only been run for the letters, and nobody has looked at their sides with Wide 3D yet.
@@ -68,16 +84,16 @@ Every test passed on this file. The [test report](docs/TESTS.md#milestone-12-par
 - After going on where a game was left, a half-finished counter inside an achievement starts again. The state is loaded before the achievements are.
 - RetroAchievements works in casual mode, also with widescreen. That was [tried with a stand-in for the server](docs/TESTS.md#retroachievements). Two things are open, and the owner has been asked about them. The app still calls itself melonDS Android there (`common/network/MelonOkHttpInterceptor.kt`), but it needs a name of its own. And the hardcore switch should go (`xml/pref_retroachievements.xml`, `isRetroAchievementsHardcoreEnabled`), because RetroAchievements has not approved this app, and hardcore unlocks from it can get an account taken off the leaderboard.
 - Not tested at all: the menu over the DS's own firmware menu, RetroAchievements with a real account, the microphone choice "This device", a save folder on a real memory card.
-- States have no names yet. They come with part 2 of Milestone 12.
 - The timing was measured in the simulator and says nothing about the Thor. Input latency, heat and long sessions have not been measured on any build.
 - From Milestone 4: 37 published patches name no exact version and are left out. Wide 3D is the way for those games now.
 
 ## 5. Exact next step
 
 1. **Wait for the owner's report** on the [checks of part 1](docs/TESTS.md#thor-verification-19), and act on it first. If their Thor is plugged in, look at the library and at a last scene there with the test app. They have said yes to this release, so it may be installed in their own app too, while that one is not running.
-2. **Then part 2 of [Milestone 12](docs/MILESTONE-12.md):** the quick page in the **Games** tab (resume, quick save, quick load, and settings that the player pins there), and save states with two big pictures in a row and names. Start with `GameMenu.kt` and `PageBuilder.kt`. Part 3 is the loading screen, movement and soft sounds.
-3. If the owner reports from the Thor on the [list of checks](docs/TESTS.md#thor-verification-17) or the [one of Milestone 7, update 1](docs/TESTS.md#thor-verification-15), where the battery and new crashes are still open, act on that first. For letters that look wrong, start with `GlyphFinder.cpp` (which letter goes where) and with `LetterPen.cpp` or `SoftPen.cpp` (how it looks). For the Textures tab, start with `TextureReplacer::Look` (what gets into the list), `TexturePage.kt` (the tab) and `PackExport.kt` (the file). For the library, start with `ui/romlist/LibraryPanels.kt` (panels, pad, which game is chosen) and `LibraryMenu.kt` (content of the tabs). For the menu in a game, start with `ui/menu/TabbedMenu.kt` and `EmulatorMenu.kt`. For the screens on one panel, start with `impl/layout/OnePanel.kt` and `EmulatorActivity.arrange`. For a panel that stays black, a picture that stands still or a crash while the panels change, start with `EmulatorSurfaceView.kt` and `FrameRenderCoordinator.kt`. For the sides, start with `SideLines.cpp`. For things that the game leaves out, start with `wide3d.txt` and `Widescreen.kt`. For wrong shadows, start with `SunView.cpp` (where the sun stands, what throws a shadow) and `SceneLight.cpp` (what the picture gets). For going on after a game was left, start with `EmulatorViewModel.kt` and `FileSystemSaveStatesRepository.kt`.
-4. **Use the owner's Thor for a short check before each release.** They allow it whenever it is plugged in. [DEVICE-TESTS.md](docs/DEVICE-TESTS.md) has their answers, the rules and the commands. Everything that resets settings and saves or makes the app crash stays in the simulator.
+2. **Ask the owner whether to publish part 2.** After their yes, publish `../Milestone-12-part-2/` as `twinleaf-m12-part-2-debug`, see [below](#publishing-a-release), and give them the [checks](docs/TESTS.md#thor-verification-20).
+3. **Then part 3 of [Milestone 12](docs/MILESTONE-12.md):** a short loading screen on both panels with the icon, name and color of the game, movement in the menus, and soft sounds that the **Sound** tab can switch off. The ten answers cover it. The sounds have to be made for this project, and a game never waits for an animation.
+4. If the owner reports from the Thor on the [list of checks](docs/TESTS.md#thor-verification-17) or the [one of Milestone 7, update 1](docs/TESTS.md#thor-verification-15), where the battery and new crashes are still open, act on that first. For letters that look wrong, start with `GlyphFinder.cpp` (which letter goes where) and with `LetterPen.cpp` or `SoftPen.cpp` (how it looks). For the Textures tab, start with `TextureReplacer::Look` (what gets into the list), `TexturePage.kt` (the tab) and `PackExport.kt` (the file). For the library, start with `ui/romlist/LibraryPanels.kt` (panels, pad, which game is chosen) and `LibraryMenu.kt` (content of the tabs). For the menu in a game, start with `ui/menu/TabbedMenu.kt` and `EmulatorMenu.kt`. For the screens on one panel, start with `impl/layout/OnePanel.kt` and `EmulatorActivity.arrange`. For a panel that stays black, a picture that stands still or a crash while the panels change, start with `EmulatorSurfaceView.kt` and `FrameRenderCoordinator.kt`. For the sides, start with `SideLines.cpp`. For things that the game leaves out, start with `wide3d.txt` and `Widescreen.kt`. For wrong shadows, start with `SunView.cpp` (where the sun stands, what throws a shadow) and `SceneLight.cpp` (what the picture gets). For going on after a game was left, start with `EmulatorViewModel.kt` and `FileSystemSaveStatesRepository.kt`.
+5. **Use the owner's Thor for a short check before each release.** They allow it whenever it is plugged in. [DEVICE-TESTS.md](docs/DEVICE-TESTS.md) has their answers, the rules and the commands. Everything that resets settings and saves or makes the app crash stays in the simulator.
 
 For reports on the sides of a game:
 - **Still wrong somewhere:** ask for the place, a photo and, if possible, a copy of the save file. The owner's copies of five games are in `../my-games/`: Phantom Hourglass, Animal Crossing, Spirit Tracks, Mario Kart DS and Professor Layton. They are for the simulator and for the test app on the owner's own Thor, and must never go into Git, a release or any other place.

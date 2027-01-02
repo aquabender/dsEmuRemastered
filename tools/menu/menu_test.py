@@ -247,7 +247,7 @@ def pins():
     press(L1, L1, L1, L1, wait=.6)
     screen = Screen()
     check('pins: the first page follows', screen.has('Picture, pinned', 'Interpolation, pinned') and not screen.has('Volume'))
-    press(DOWN, DOWN, DOWN, RIGHT)
+    press(DOWN, DOWN, DOWN, LEFT, LEFT, LEFT, LEFT, RIGHT)  # from any value to the second one
     check('pins: a setting works there as in its own tab', until(lambda: stored(f'{APP}_preferences', 'audio_interpolation') == 'linear'),
           stored(f'{APP}_preferences', 'audio_interpolation'), Screen().cursor())
     hold('Interpolation, pinned')

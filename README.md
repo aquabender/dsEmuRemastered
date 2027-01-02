@@ -21,7 +21,25 @@ Your games are on the lower screen, and the upper one shows the chosen game with
 
 **System → Dark look** changes between them. The light one is calm and has the color of the game at the top. The dark one is like glass over a blurred picture of the game, and what is chosen has the game's color.
 
-Install the APK from the [newest pre-release](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m12-part-1-debug) over the previous build. It has everything from the milestones below too. This part was tested in the simulator only, and it has not been tried on a Thor yet. The [plan](docs/MILESTONE-12.md) has the owner's answers that it comes from, and what follows: a quick page, save states with names and big pictures, a loading screen, movement and soft sounds.
+### The quick page
+
+![The quick page and the states of a test scene](docs/avd/quick-page.jpg)
+
+The **Games** tab of a running game begins with what you need most:
+
+- **Resume**, **Quick save** and **Quick load** are large buttons. Quick save keeps one state and replaces the last one without a question. Quick load shows its picture and how old it is.
+- Below them are **Reset**, **Stop** and the settings that you have pinned. At first these are **Picture**, to compare with Original, and **Volume**.
+- **X** on a setting in another tab pins it, or takes it away again. So does a finger that stays on it. A pinned setting has a small pin beside its name, and it is pinned for all games.
+
+### Save states
+
+- Two big pictures are in a row, and the newest state comes first. Each picture is as sharp as the game was drawn.
+- **New state** is always the first card. It uses the next free one of eight places.
+- The pencil gives a state a name. The name stays when you save over the state, and goes when you delete it.
+- The library has the same pictures and names, and can start a game from any state.
+- A state from an older build has a coarse picture until you save over it.
+
+Install the APK from the [newest pre-release](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m12-part-1-debug) over the previous build. It has the library, the two looks and everything from the milestones below. The quick page and the new save states are built too, but they are not in a release yet. All of this was tested in the simulator only, and it has not been tried on a Thor yet. The [plan](docs/MILESTONE-12.md) has the owner's answers that it comes from, and what follows: a loading screen, movement and soft sounds.
 
 ## Milestone 8 · smooth letters and a tab for textures
 
@@ -105,7 +123,7 @@ Install the APK from the [newest pre-release](https://github.com/aquabender/dsEm
 ![Games, states, graphics and controls in the new menu](docs/avd/menu.jpg)
 
 - **L1** and **R1** change the tab. The cross or the left stick moves, and left and right change a value. **A** chooses. **B**, L3 or the X goes back to the game. Everything works by touch too.
-- **Games** has the running game and the last played ones. **States** has eight slots and the quick save, with pictures.
+- **Games** is [the quick page](#the-quick-page), with the last played games below it. **States** has the [save states](#save-states).
 - What cannot be undone asks first. Press the red button again to do it.
 - A game that is not running has the same tabs, see [the library](#the-library).
 

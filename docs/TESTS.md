@@ -1824,3 +1824,90 @@ The owner has not tried it yet. This list goes into the release notes:
 3. Press **L1** or **R1** on a game. Do its tabs open on the lower screen? Look through them, also in a running game with **L3**. Is anything hard to read or cut off?
 4. Switch on **Dark look** in **System**, in a game and in the library. Do you like it with your games? Is every text easy to read?
 5. Try the three buttons above the games: search for a part of a name, change the order, and look at the page behind **Settings**. Is something missing that you have used before?
+
+## Milestone 12, part 2 · The quick page, and states with pictures and names
+
+App code [5b4292d5](https://github.com/aquabender/dsEmuRemastered/commit/5b4292d50110028264dc46279f60c08c3227b5c1). It is not published, and the owner has not tried it yet. The numbers come from the PC and the simulator.
+
+### The quick page
+
+The parts `games` and `pins` of `tools/menu/menu_test.py`:
+
+- **Quick save** keeps the place and the menu stays open. **Quick load** brings that moment back. Without a quick state it says so and does nothing.
+- Somebody who opens the menu and presses right, right and **A** at once does not save by mistake.
+- The menu can close right after **Quick save**. The state still gets its own two pictures.
+- **Picture** and **Volume** are pinned at first. **X** takes one away and brings another one, and so does a finger that stays on a setting.
+- A pinned setting does on the first page what it does in its own tab.
+
+`AgeTest.kt` has three tests that run on the PC, for how the page says how old the quick state is. The clock of the device may have been wrong.
+
+### States
+
+The part `games` of `tools/menu/menu_test.py`, and the new part `named` of `tools/menu/library_test.py`:
+
+- A new state takes the first free place.
+- A name stays when another state is saved in its place, and after a restart of the app. It goes with the state.
+- The library can give a name and take it away.
+- The card of a state has its sharp picture. One that is older than its state does not count, because an older build can have saved another state there since. Then, and for a state of an older build, the small picture is there.
+- Both pictures go with the state.
+
+### How it looks
+
+The simulator had a second screen like the lower one of a Thor, with 1240x1080 pixels at 369 dpi. Both pages were looked at there in Animal Crossing, with named states from four places, in the light and in the dark look. They were also looked at beside the game on one panel, and the states in the library. Nothing is cut off. The copies of the owner's games are gone from the simulator.
+
+### Faults that were found on the way
+
+- Right after the menu had opened, the app did not know yet whether there is a quick state, and the pad could not go to **Quick load**. Somebody quick would have saved over the state that they wanted to load. All three buttons have their places from the first moment on now.
+- When the menu closed before a state was saved completely, the state kept the pictures of the one before it. That could happen in the older builds too. A state is now finished without the menu.
+- The library takes the touch screen for the circle of the stylus from the newest state. With the new pictures it would have got the wrong screen, so it reads the small picture of both screens for that.
+- A quick save that fails only said so for two seconds on the upper panel. Now its button says **Not saved** too.
+- The bin of an HD pack had lost its name for screen readers, because a button with only an icon names itself now. The first complete run found it, as the test looks for the bin by that name. Everything was built and tested again after that.
+- Three more checks failed in the complete runs, and there the tests were wrong. One looked for a picture while the old one was gone and the new one was not there yet. One tapped where **Play** used to be. One expected a setting that an earlier part had changed. They are repaired, and they passed on the final file.
+
+### Everything on the final file
+
+SHA-256 `896689c904f43308…`, with the libraries for all processor types. The tests ran on two simulators side by side.
+
+| Test | Result |
+| --- | --- |
+| Unit tests | 100 passed, 3 of them new |
+| Tests in the app | 29 passed |
+| `tools/check_shaders.py` | 52 of 52 programs compile |
+| `tools/textures/test_textures.py` | 4728 of 4728 |
+| `tools/textures/list_test.py` | 82 of 82 |
+| `tools/textures/scene_test.py` | 42 of 42 |
+| `tools/letters/test_letters.py`, also with `--checked` | All ten parts passed |
+| `tools/letters/scene_test.py` | 55 of 55 |
+| `tools/packs/test_glyphs.py` | All passed |
+| `tools/widescreen/test_widescreen.py` | 145 of 145 and 90750 of 90750 |
+| `tools/widescreen/scene_test.py` | 19 of 19 |
+| `tools/states/test_states.py` | 86 of 86 |
+| `tools/states/resume_test.py`, two times | 70 of 70 and 69 of 70, see below |
+| `tools/light/test_light.py` | 24679 of 24679 |
+| `tools/light/picture_test.py` | 103 of 103 |
+| `tools/menu/menu_test.py` | 81 of 81 |
+| `tools/menu/one_panel_test.py` | 137 of 137 |
+| `tools/menu/library_test.py` | 122 of 122 |
+| Original, ten scenes | The same picture as in the published build, pixel by pixel. In one of them a small square moves all the time, so it was left out |
+| Installed over the published build | All 27 files with settings, profiles, saves, states and pictures stay as they were |
+
+One check of `resume_test.py` failed in one of the two runs. That test ends the app at twelve moments after Home and looks which place is there then. No place was lost. At 0.3 seconds the new one was not complete yet. The other simulator was busy with the menu test then. This part was then repeated four times with this build and four times with the published one, in mixed order. It passed every time, and with both builds the new place was there after 0.14 to 0.18 seconds. So the load on the PC is the most likely reason.
+
+### Not tested
+
+- This build on the Thor, because it was not connected.
+- The keyboard on the screen. The simulator has one of its own, so the question for a name was only seen without it.
+- The quick page in hardcore mode, which needs an account at RetroAchievements. Quick load is off there, as loading a state always was.
+- A states folder on a slow memory card.
+- What the second picture costs when somebody saves with a button during the game. It is made once per save, in the thread that draws.
+- The menu over the DS's own firmware menu. It has no states there, so Resume is the only large button.
+
+### Thor verification
+
+The owner has not tried it yet:
+
+1. Open the menu in a game with **L3**. Press **Quick save**, walk on, open the menu again and press **Quick load**. Are you back, and does the button show the right picture?
+2. Make states at two or three places in the **States** tab. Are the pictures sharp, and is the newest state beside **New state**?
+3. Give a state a name with the pencil. Does the keyboard open on the upper screen? Is the name also in the library, in the **States** tab of that game?
+4. Hold a finger on the name of a setting that you use often. Is it on the first page then, and does it work there? Hold a finger on it there: is it gone again?
+5. Look at both pages in the other look, with **System → Dark look**. Is everything easy to read?

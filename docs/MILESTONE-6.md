@@ -50,8 +50,8 @@ The order can change if the owner wants something sooner.
 
 | Tab | Content |
 | --- | --- |
-| Games | The running game and the last played ones as cards. Resume, Reset, Stop |
-| States | Quick slot and slots 1 to 8 with picture, date, Save, Load and Delete. Rewind. The place where the game was left |
+| Games | The running game and the last played ones as cards. Resume, Reset, Stop. [Milestone 12](MILESTONE-12.md#the-quick-page) makes a quick page of it |
+| States | Quick slot and slots 1 to 8 with picture, date, Save, Load and Delete. Rewind. The place where the game was left. [Milestone 12](MILESTONE-12.md#save-states) adds names and bigger pictures |
 | Display | Which LCD is on the upper panel, how both share one panel, widescreen, whole pixels, panel sizes, assignment of the panels |
 | Graphics | Original or enhanced, 3D resolution, one filter per LCD, speed and renderer. [Milestone 7](MILESTONE-7.md) adds textures and light |
 | Sound | On or off, volume, interpolation, delay, microphone |

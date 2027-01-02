@@ -1,6 +1,6 @@
 # Milestone 12 · A new look for the menus
 
-**Status: the owner asked for ten questions on 2027-01-01 and answered them, and with that part 1 has its go-ahead. It comes before Milestones 9 to 11, which keep their numbers. Part 1 is [published](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m12-part-1-debug) since 2027-01-02. It was tested in the simulator only, and the owner's report from the Thor is open.**
+**Status: the owner asked for ten questions on 2027-01-01 and answered them, and with that part 1 has its go-ahead. It comes before Milestones 9 to 11, which keep their numbers. Part 1 is [published](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m12-part-1-debug) since 2027-01-02. Part 2 is built since the same day, and it is not published. Both were tested in the simulator only, and the owner's report from the Thor is open.**
 
 ## The owner's answers
 
@@ -22,7 +22,7 @@
 | Part | What it brings | State |
 | --- | --- | --- |
 | 1 | [The new look](#the-two-looks) on every page, and [the library like a 3DS](#the-library) | [Published](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m12-part-1-debug), waits for the owner's report |
-| 2 | The quick page, and save states with big pictures and names | Planned |
+| 2 | [The quick page](#the-quick-page), and [save states with big pictures and names](#save-states) | Built and tested in the simulator, not published |
 | 3 | Loading screen, movement and sounds | Planned |
 
 ## Rules
@@ -43,6 +43,26 @@
 - **Letters:** Nunito in four weights, from one file in the app. Android 7 has no way to choose a weight from it and keeps its own letters there.
 - The thick line shows where the pad is, as before. It is blue in the light look and white in the dark one.
 - The switch is **System → Dark look**, and in the library also **Settings → Dark look**. It counts at once.
+
+## The quick page
+
+It is the top of the **Games** tab in a running game. The tab is the first one, so **L3** leads straight to it.
+
+- **Three large buttons:** Resume, Quick save and Quick load. They have their places from the first moment on, also while the app still looks for the states. Otherwise somebody who is quick could save over the state that they want to load.
+- **Quick save** replaces the last quick state without a question, as its button on the pad always did. The menu stays open, and the button says **Saved** or **Not saved**.
+- **Quick load** has the picture of the state and says how old it is. It is off without a state and in hardcore mode.
+- **Pinned settings** are the same rows as in their own tabs, built by the same code. All settings of Display, Graphics, Sound, Controls and System can be pinned. Cheats, packs and textures belong to one game, so they cannot.
+- **X** on a setting pins it or takes it away, and so does a finger that stays on it. The line at the bottom says what happened. At first, **Picture** and **Volume** are pinned.
+- The card of the running game is gone, because the top of the menu already has its icon, name and cartridge. The other games that were played last are below the settings.
+
+## Save states
+
+- **Two in a row** on a Thor, and more on a wider panel. The picture is the last thing that the game showed, like the last scene in the library: the screen with more in it, up to 1280 pixels wide.
+- **The newest state comes first.** A new one shows up right beside the button that made it. The place where the game was left comes last, because the app fills it by itself.
+- **New state** is always the first card. It takes the first free one of the eight places. When all are in use, a line says so.
+- **Names:** the pencil asks for one on the panel with the keyboard, in the look of the menu. The quick state and the place where the game was left have names from the app.
+- A name stays when another state is saved in its place, and goes when the state is deleted. Names and sharp pictures are only on this device. The files of the states are the same as before, so older builds can read them.
+- **The pad goes along** with a state that moves to another place after it was saved.
 
 ## The library
 
