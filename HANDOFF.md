@@ -1,6 +1,8 @@
-# Twinleaf DS · Milestone 12, part 2
+# Twinleaf DS · Milestone 8, part 3, after Milestone 12, part 2
 
 ## 1. What changed and why
+
+**In work since 2027-01-02, built and not published: [Milestone 8, part 3](docs/MILESTONE-8.md#remastered-and-re-game).** The owner got a showcase of letters in a style they like and asked for it in the app, as a choice in **Graphics → Letters**. After five answers it became two choices: **Remastered** is as thick as the showcase, and **Re-Game** is as thick as the letters of each game. All letters of a font get one size and stand on the line of the game. The alphabet is our own drawing. 29 letters of the showcase were traced from somebody else's font, and none of them may come into this repository or a release. Original and Smooth are as before. The owner has a picture of all four looks from two of their games, and their opinion is open.
 
 The newest release is [twinleaf-m12-part-2-update-1-debug](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m12-part-2-update-1-debug): a clearer glass in the dark look, and no frozen library after sleep. Before it came [twinleaf-m12-part-2-debug](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m12-part-2-debug), [part 2 of Milestone 12](docs/MILESTONE-12.md): a quick page, and save states with big pictures and names, and [twinleaf-m12-part-1-debug](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m12-part-1-debug), part 1: a new look for all menus, and a library like a 3DS. All three were tested in the simulator only. The owner asked for ten questions about both on 2027-01-01, and their answers say how it should be. Nothing of Milestone 12 has run on their Thor yet.
 
@@ -28,6 +30,16 @@ The release before it is [twinleaf-m8-part-2-debug](https://github.com/aquabende
 
 ## 2. Files
 
+Milestone 8, part 3 (commits 445a2161, a09296ab and ec79801d):
+
+- **C/C++**, in `app/src/main/cpp/`: new `renderer/Alphabet.cpp`, `renderer/Alphabet.h` and `renderer/Alphabet.inc`, which `tools/letters/alphabet.py` writes. Changed: `renderer/GameLetters`, `renderer/TypefacePen`, `renderer/ScreenLetters` and `renderer/SmoothLetters`.
+- **JNI:** one line in `MelonDSAndroidJNI.cpp`, which passes the number of the look on.
+- **Gradle/CMake:** `app/CMakeLists.txt` lists the new file.
+- **Kotlin:** `profiles/GameProfile.kt` (numbers 2 and 3), `ui/menu/GameMenu.kt`, `ui/emulator/EmulatorActivity.kt`, `ui/emulator/EmulatorViewModel.kt`, `MelonEmulator.kt` (a comment).
+- **Tests:** `GraphicsChoiceTest.kt`, `tools/letters/letter_test.cpp`, `tools/letters/test_letters.py`, `tools/letters/scene_test.py`. Also `docs/profiles/schema.json`.
+
+Milestone 12, part 2, and its update 1:
+
 Changed since twinleaf-m12-part-1-debug (app code 15044b89):
 
 - **Gradle, CMake, JNI, C/C++:** nothing.
@@ -52,6 +64,8 @@ What the parts before it changed is in the [progress file](docs/PROGRESS.md).
 
 ## 3. Build status
 
+**Milestone 8, part 3 builds without errors** (a09296ab, debug, for the processor type of the simulator). The unit tests, all eleven parts of `tools/letters/test_letters.py` and 97 of 97 checks of `tools/letters/scene_test.py` passed. **Not run yet with this code:** the build for all processor types, `test_letters.py --checked`, and every other test of the project. What follows is about the newest release.
+
 Passing. The newest build is update 1 of part 2, from 60da74a5 for all processor types, SHA-256 `d05b6d8265c4ccfc5f4f28500ae7f11e4f0426a97937cea67c6988e32a145ff9`. Its tests are in the [test report](docs/TESTS.md#milestone-12-part-2-update-1--a-clearer-glass).
 
 The published part 2 is built for all processor types from 5b4292d5, SHA-256 `896689c904f43308330faa05a4860d1cb39578e453fdba0ad1e38f0b06b4d859`. The local package is `../Milestone-12-part-2/`.
@@ -59,6 +73,8 @@ The published part 2 is built for all processor types from 5b4292d5, SHA-256 `89
 Every test passed on this file. The [test report](docs/TESTS.md#milestone-12-part-2--the-quick-page-and-states-with-pictures-and-names) has all numbers. Nothing of it has run on the owner's Thor yet, because it was not connected.
 
 ## 4. Known bugs and open points
+
+- **Remastered and Re-Game:** nothing of it has run on the Thor. Where a font of a game draws a letter without its accent, such as ü in the small font of Animal Crossing, ours gets small. Signs that the alphabet does not have look the same as with Smooth.
 
 - **The published parts 1 and 2 of Milestone 12 can freeze after sleep.** In the library on two panels, the upper one stays as it is then and takes no keys until the app is closed. Update 1 of part 2 fixes it.
 - **The quick page and the states:** not seen on the Thor yet. A state of an older build has a coarse picture until somebody saves over it. Names and sharp pictures are only on this device, so they do not come along with a copied state. The quick page was not tried in hardcore mode. What the second picture costs during a quick save by a button, while the game goes on, was not measured. A new state takes the first free place, and nobody can choose the place any more.
@@ -93,6 +109,14 @@ Every test passed on this file. The [test report](docs/TESTS.md#milestone-12-par
 - From Milestone 4: 37 published patches name no exact version and are left out. Wide 3D is the way for those games now.
 
 ## 5. Exact next step
+
+**First finish Milestone 8, part 3:**
+
+1. Hear what the owner says about the picture of the four looks (sent on 2027-01-02, private because it is from their games). Change size or thickness in `Alphabet::Fit` if they want that.
+2. Build for all processor types, run `tools/letters/test_letters.py --checked` and all other tests from the [list of the last release](docs/TESTS.md#milestone-12-part-2-update-1--a-clearer-glass), and write the results into the [test report](docs/TESTS.md#milestone-8-part-3--remastered-and-re-game).
+3. Publish it as `twinleaf-m8-part-3-debug` after their yes. They have not given it. The five checks for the Thor are in the test report.
+
+Then comes what was planned before:
 
 1. **The owner's report comes first**, on the checks of [part 1](docs/TESTS.md#thor-verification-19), [part 2](docs/TESTS.md#thor-verification-20) and its [update 1](docs/TESTS.md#thor-verification-21). If their Thor is plugged in, look at the library, a last scene, the quick page and the question for a name there with the test app. They have said yes to all three releases, so the newest one may be installed in their own app too, while that one is not running.
 2. **Then part 3 of [Milestone 12](docs/MILESTONE-12.md):** a short loading screen on both panels with the icon, name and color of the game, movement in the menus, and soft sounds that the **Sound** tab can switch off. The ten answers cover it. The sounds have to be made for this project, and a game never waits for an animation.
