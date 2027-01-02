@@ -1914,7 +1914,7 @@ The owner has not tried it yet. This list is in the release notes:
 
 ## Milestone 12, part 2, update 1 · A clearer glass
 
-App code [60da74a5](https://github.com/aquabender/dsEmuRemastered/commit/60da74a5209e7d90fd89320f879e100f68d0b8e8), built for all processor types, SHA-256 `d05b6d8265c4ccfc5f4f28500ae7f11e4f0426a97937cea67c6988e32a145ff9`. It is not published. The numbers come from the PC and the simulator.
+App code [60da74a5](https://github.com/aquabender/dsEmuRemastered/commit/60da74a5209e7d90fd89320f879e100f68d0b8e8), built for all processor types, SHA-256 `d05b6d8265c4ccfc5f4f28500ae7f11e4f0426a97937cea67c6988e32a145ff9`, published as [twinleaf-m12-part-2-update-1-debug](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m12-part-2-update-1-debug). The owner has not tried it yet. The numbers come from the PC and the simulator.
 
 The owner asked why the dark look is not as see-through as the sketch that they had chosen. Its picture was blurred about five times as much. On the way, a fault of parts 1 and 2 was found and fixed: the library could freeze after sleep.
 

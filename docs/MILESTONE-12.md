@@ -1,6 +1,6 @@
 # Milestone 12 · A new look for the menus
 
-**Status: the owner asked for ten questions on 2027-01-01 and answered them, and with that part 1 has its go-ahead. It comes before Milestones 9 to 11, which keep their numbers. Part 1 is [published](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m12-part-1-debug) since 2027-01-02. Part 2 is [published](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m12-part-2-debug) since the same day. Both were tested in the simulator only, and the owner's report from the Thor is open.**
+**Status: the owner asked for ten questions on 2027-01-01 and answered them, and with that part 1 has its go-ahead. It comes before Milestones 9 to 11, which keep their numbers. Part 1 is [published](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m12-part-1-debug) since 2027-01-02. Part 2 is [published](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m12-part-2-debug) since the same day, and so is its [update 1](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m12-part-2-update-1-debug): in the dark look you see more of the game behind the menus, and the library does not freeze after sleep any more. All of it was tested in the simulator only, and the owner's report from the Thor is open.**
 
 ## The owner's answers
 
