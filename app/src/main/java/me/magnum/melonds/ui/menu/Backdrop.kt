@@ -72,7 +72,7 @@ internal object Glass {
     /** Lies over the glass below the tabs, because the cards there add some light of their own. */
     const val SHADE = 0x300a0e18
     /** The most light that any place has. */
-    const val MOST_LIGHT = .1
+    const val MOST_LIGHT = .115
 
     suspend fun of(picture: Bitmap): Bitmap = withContext(Dispatchers.Default) {
         val width = (HEIGHT * picture.width / picture.height).coerceIn(1, 3 * HEIGHT)

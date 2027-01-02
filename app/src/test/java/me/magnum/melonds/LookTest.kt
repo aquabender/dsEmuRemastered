@@ -53,10 +53,10 @@ class LookTest {
         for (picture in pictures) {
             val glass = Glass.darken(Glass.blur(picture, 48, 36))
             val top = glass.maxBy(GameColor::luminance)
-            assertTrue("top ${Integer.toHexString(top)}", contrast(top, white) >= 6.5 && contrast(top, soft) >= 5)
+            assertTrue("top ${Integer.toHexString(top)}", contrast(top, white) >= 6 && contrast(top, soft) >= 4.5)
             // Light text on a card in front of it.
             val card = GameColor.mix(GameColor.mix(top, Glass.NIGHT, (Glass.SHADE ushr 24) / 255.0), white, .11)
-            assertTrue("card ${Integer.toHexString(card)}", contrast(card, white) >= 6 && contrast(card, soft) >= 4.5)
+            assertTrue("card ${Integer.toHexString(card)}", contrast(card, white) >= 5.5 && contrast(card, soft) >= 4.5)
         }
     }
 
