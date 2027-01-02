@@ -84,6 +84,9 @@ object MelonEmulator {
     /** How many letters on the two screens are drawn again right now. */
     external fun getDrawnLetters(): Int
 
+    /** Whether some letters still look as in the game, only because the app has not drawn them yet. */
+    external fun hasUnfinishedLetters(): Boolean
+
     /** How many textures the last frame had to show as they were, because the better ones are still being drawn. */
     external fun getMissingTextures(): Int
 

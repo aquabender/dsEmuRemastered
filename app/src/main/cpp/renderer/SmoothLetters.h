@@ -17,12 +17,15 @@ namespace Twinleaf
 class SmoothLetters
 {
 public:
-    /// The player's choice.
+    /// App: the player's choice. Counts from the next frame.
+    static void Choose(bool wanted);
     static std::atomic<bool> Wanted;
     /// How many letters of the game the app knows, or -1 as long as it is still reading.
     static std::atomic<int> Known;
     /// How many of them it draws on the screens right now.
     static std::atomic<int> Drawn;
+    /// Whether letters on the screens still have the look of the game, only because nobody has drawn them yet.
+    static std::atomic<bool> Unfinished;
     /// The typeface that letters are drawn with. Set it before the first game.
     static GameLetters::Typeface Typeface;
 

@@ -232,6 +232,14 @@ def menu():
         check('Original is one press away and forgets nothing', coarse(plain) and choice() == SHARP, (slanted(plain), choice()))
         step(RIGHT)
         check('and so is the way back', (look() == new).all())
+        # The better textures are made beside the game, which stands still. So its last picture is another one every time.
+        back = []
+        for _ in range(8):
+            step(LEFT)
+            time.sleep(1)
+            step(RIGHT)
+            back.append(bool((look() == new).all()))
+        check('however often', all(back), back)
         step(DOWN, DOWN, LEFT)
         smooth = look()
         check('Smooth looks different', clean(smooth) and (smooth != new).any() and choice() == SMOOTH, (slanted(smooth), choice()))

@@ -1006,16 +1006,19 @@ class EmulatorViewModel @Inject constructor(
             if (otherRenderer) emulatorManager.updateRomEmulatorConfiguration(rom, graphics.value)
             // The game needs a few frames until it uses the numbers of another view.
             drawWhilePaused(6)
-            showTexturesWhilePaused()
+            finishWhilePaused()
         }
     }
 
-    /** Better textures are drawn beside the game, so a paused one shows them a little later. */
-    private suspend fun showTexturesWhilePaused() {
+    /** Better textures and letters are made beside the game, so a paused one shows them a little later. */
+    private suspend fun finishWhilePaused() {
         repeat(12) {
             delay(150)
-            if (graphics.value.textures == 0 || MelonEmulator.getMissingTextures() == 0) return
+            if (graphics.value.textures == 0 && graphics.value.letters == 0) return
+            val finished = MelonEmulator.getMissingTextures() == 0 && !MelonEmulator.hasUnfinishedLetters()
+            // The DS shows a 3D picture one frame after it was drawn, so the finished one needs these frames too.
             drawWhilePaused(2)
+            if (finished) return
         }
     }
 

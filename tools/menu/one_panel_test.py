@@ -598,7 +598,7 @@ def switch():
         running = app()
         press(L3, wait=1)
         press(R1, R1, wait=.9)
-        both().tap('Panels: Both', wait=1.2)
+        find_both().tap('Panels: Both', wait=1.2)
         press(B, wait=.8)
         pictures = drawn()
         check('switch: a game that began on one panel can go on on both', app() == running and len(pictures) == 2 and min(pictures) > 20, pictures)
@@ -646,7 +646,7 @@ def answers(running):
     return alive
 
 
-def both():
+def find_both():
     """Where the finger finds "Panels: Both". With all rows for one panel, it lies further down in the Display tab."""
     for _ in range(3):
         if Screen().has('Panels: Both'):
@@ -668,7 +668,7 @@ def stuck():
             running = app()
             press(L3, wait=1)
             press(R1, R1, *([] if single else [DOWN] * 3), wait=.8)
-            box = both().place('Panels: Both') if single else None
+            box = find_both().place('Panels: Both') if single else None
             with debugger(running) as (say, said):
                 say(f'stop thread in {place}')
                 time.sleep(2)
@@ -725,7 +725,7 @@ def endless():
         check('endless: the paused game is still drawn', set_ and len(pictures) == 1 and pictures[0] > 20, set_, pictures)
         press(RIGHT, wait=.8)
         check('endless: a choice in the menu shows at once', picture().screens() != before, before)
-        both().tap('Panels: Both', wait=1)
+        find_both().tap('Panels: Both', wait=1)
         check('endless: a finger brings the second panel back', answers(running) and until(m.on_lower), app() == running)
         if app() == running:
             # After a finger, the first press only shows where the pad is.

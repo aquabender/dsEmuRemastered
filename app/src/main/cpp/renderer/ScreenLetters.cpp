@@ -151,7 +151,11 @@ bool ScreenLetters::Build()
 bool ScreenLetters::Prepare(std::shared_ptr<TexturePack> pack, std::shared_ptr<GameLetters> game)
 {
     if (State == Untried) State = Build() ? Ready : Broken;
-    if (State != Ready) return false;
+    if (State != Ready)
+    {
+        SmoothLetters::Unfinished = false;
+        return false;
+    }
     if (pack == Pack && game == Game)
     {
         if (NextFinder.valid() && NextFinder.wait_for(std::chrono::seconds(0)) == std::future_status::ready) Finder = NextFinder.get();
@@ -186,6 +190,7 @@ bool ScreenLetters::Prepare(std::shared_ptr<TexturePack> pack, std::shared_ptr<G
         Sheets.push_back(sheet);
     }
     NextFinder = std::async(std::launch::async, [fonts = std::move(fonts)] { return std::make_unique<GlyphFinder>(fonts); });
+    SmoothLetters::Unfinished = Game != nullptr;
     return false;
 }
 
@@ -270,6 +275,7 @@ void ScreenLetters::Find(const u32* screens[2], int scale)
         for (Screen& screen : Screens) screen = Screen();
         if (Pack) Pack->GlyphsReplaced = 0;
         SmoothLetters::Drawn = 0;
+        SmoothLetters::Unfinished = false;
         return;
     }
     const size_t packSheets = Sheets.size() - (Game ? 1 : 0);
@@ -341,6 +347,7 @@ void ScreenLetters::Find(const u32* screens[2], int scale)
     }
     if (Pack) Pack->GlyphsReplaced = drawn[0];
     SmoothLetters::Drawn = drawn[1];
+    SmoothLetters::Unfinished = Screens[0].Unfinished || Screens[1].Unfinished;
 }
 
 void ScreenLetters::Draw(int scale, int left)

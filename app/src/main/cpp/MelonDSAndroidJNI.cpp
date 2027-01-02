@@ -269,7 +269,7 @@ Java_me_magnum_melonds_MelonEmulator_setSunShadows(JNIEnv*, jobject, jint streng
 JNIEXPORT void JNICALL
 Java_me_magnum_melonds_MelonEmulator_setLetters(JNIEnv*, jobject, jint style)
 {
-    Twinleaf::SmoothLetters::Wanted = style > 0;
+    Twinleaf::SmoothLetters::Choose(style > 0);
 }
 
 JNIEXPORT jint JNICALL
@@ -282,6 +282,12 @@ JNIEXPORT jint JNICALL
 Java_me_magnum_melonds_MelonEmulator_getDrawnLetters(JNIEnv*, jobject)
 {
     return Twinleaf::SmoothLetters::Drawn;
+}
+
+JNIEXPORT jboolean JNICALL
+Java_me_magnum_melonds_MelonEmulator_hasUnfinishedLetters(JNIEnv*, jobject)
+{
+    return Twinleaf::SmoothLetters::Unfinished;
 }
 
 JNIEXPORT jstring JNICALL

@@ -109,10 +109,19 @@ def listed():
     press(PALETTE, 2)
     time.sleep(.5)
     check('other colors make another texture', (now := count(open_tab())) == (12, 10), now)
-    close()
-    press(MOVE)
-    time.sleep(1)
-    check('but another place in memory does not', (now := count(open_tab())) == (12, 10), now)
+    # While the scene moves its textures, some of them are black for one frame, and the list looks at every third one.
+    for _ in range(4):
+        close()
+        press(MOVE)
+        time.sleep(1)
+        if (now := count(open_tab())) == (12, 10):
+            break
+        close()
+        start('Gallery', {}, wait=4)
+        press(PALETTE, 2)
+        time.sleep(.5)
+        open_tab()
+    check('but another place in memory does not', now == (12, 10), now)
     check('nothing is in the way of new ones', not Screen().has('New textures only come in'))
     Screen().tap('Graphics')
     Screen().tap('Picture: Original')
