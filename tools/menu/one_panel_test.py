@@ -358,7 +358,8 @@ def away():
     check('away: after sleep', until(right))
     press(3, wait=1.5)
     shell(f'am start -W -n {m.APP}/me.magnum.melonds.ui.emulator.EmulatorActivity --activity-reorder-to-front')
-    check('away: after a visit to the home screen', until(right))
+    back = until(right)
+    check('away: after a visit to the home screen', back, *(() if back else (menu_is_open(), picture().box(TOP, SMALL), picture().box(TOUCH, SMALL), beside, m.in_front())))
     try:
         shell('wm size 1240x1080')
         check('away: the panel gets smaller', until(lambda: near(picture().box(TOP), (666, 411, 945, 620), 2) and share((0, 0, 650, 1080)) > .7),

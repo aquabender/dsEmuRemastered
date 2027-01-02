@@ -1914,9 +1914,9 @@ The owner has not tried it yet. This list is in the release notes:
 
 ## Milestone 12, part 2, update 1 · A clearer glass
 
-App code [57421d23](https://github.com/aquabender/dsEmuRemastered/commit/57421d23396df5620d2c4ea500f65cc4821f1012), built for all processor types, SHA-256 `c17bed8aed0fbdbfce6400135f444bdb08a30e22aede8764f9bc5dadec50b99e`. It is not published. The numbers come from the PC and the simulator.
+App code [60da74a5](https://github.com/aquabender/dsEmuRemastered/commit/60da74a5209e7d90fd89320f879e100f68d0b8e8), built for all processor types, SHA-256 `d05b6d8265c4ccfc5f4f28500ae7f11e4f0426a97937cea67c6988e32a145ff9`. It is not published. The numbers come from the PC and the simulator.
 
-The owner asked why the dark look is not as see-through as the sketch that they had chosen. Its picture was blurred about five times as much.
+The owner asked why the dark look is not as see-through as the sketch that they had chosen. Its picture was blurred about five times as much. On the way, a fault of parts 1 and 2 was found and fixed: the library could freeze after sleep.
 
 ### Beside the sketch
 
@@ -1941,9 +1941,46 @@ I also looked at three more games, at the library and at one panel. Pictures fro
 
 `GlassTest` in the simulator: 46 ms for a picture with 1280 x 960 pixels, 24 ms for 1280 x 720, and 13 ms for one in the library. That happens away from the main thread, so neither the game nor the menu waits for it.
 
+### After sleep
+
+The library on two panels: leave it, open it again, sleep, wake up, press a key.
+
+| Build | Wake-ups | Without an answer to the key |
+| --- | --- | --- |
+| Milestone 8, part 2 | 13 | 0 |
+| This update before the fix, with the same library as the published part 2 | 8 | 2 |
+| This update | 24 | 0 |
+
+The new part `waking` of `library_test.py` does this six times. On two simulators, the library froze at the second time before the fix.
+
 ### Everything on the final file
 
-The complete run is still going on.
+| Test | Result |
+| --- | --- |
+| Unit tests | 101 of 101 |
+| Tests in the app on Android, with the new `GlassTest` | 30 of 30 |
+| `tools/packs/test_glyphs.py` | All checks passed |
+| `tools/textures/test_textures.py` | 4728 of 4728 |
+| `tools/textures/list_test.py` | 82 of 82 |
+| `tools/textures/scene_test.py` | 42 of 42 |
+| `tools/letters/test_letters.py`, also with `--checked` | All ten parts passed |
+| `tools/letters/scene_test.py` | 55 of 55 |
+| `tools/widescreen/test_widescreen.py` | 145 of 145 and 90750 of 90750 |
+| `tools/widescreen/scene_test.py` | 19 of 19 |
+| `tools/states/test_states.py` | 86 of 86 |
+| `tools/states/resume_test.py`, two times | 70 of 70 both times |
+| `tools/light/test_light.py` | 24679 of 24679 |
+| `tools/light/picture_test.py` | 103 of 103 |
+| `tools/menu/menu_test.py` | 81 of 81 |
+| `tools/menu/one_panel_test.py` | 136 of 137, see below |
+| `tools/menu/library_test.py`, with the new part | 123 of 123 |
+| Shaders, checked with glslc | 52 of 52 |
+| Original, ten scenes | The same picture as in the published build, pixel by pixel. In one of them a small square moves all the time, so it was left out |
+| Installed over the published build | All 30 files with settings, profiles, saves, states and pictures stay as they were |
+
+In `one_panel_test.py`, the picture was not right once after a visit to the home screen with the menu open. That check then passed four times alone and three times in the same order as before with this file, and four times with the published one. Its cause is not known. The test prints what it sees if it happens again.
+
+The first run of the day had many failures, and they were my own doing. A second screen from taking the pictures was still plugged into both simulators. The affected parts ran again without it. That repeated run is also where the fault after sleep came to light.
 
 ### Not tested
 
@@ -1955,3 +1992,4 @@ The complete run is still going on.
 1. Open the menu in a game with **System → Dark look** on. Do you recognize the place behind the cards?
 2. Is the small gray text easy to read, also over a bright scene such as snow or a white page?
 3. Go through the library with the pad. Does the picture behind the games change smoothly?
+4. Leave the app with Home, open it again, let the Thor sleep in the library for a few seconds and wake it up. Do both screens come back, and does the pad work? Do it three or four times.
