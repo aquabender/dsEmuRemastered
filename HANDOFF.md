@@ -1,42 +1,46 @@
-# Twinleaf DS · Milestone 8, part 2
+# Twinleaf DS · Milestone 12, part 1
 
 ## 1. What changed and why
 
-The newest release is [twinleaf-m8-part-2-debug](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m8-part-2-debug): [part 2](docs/MILESTONE-8.md#textures-tab) of Milestone 8, a Textures tab in the menu of a running game, with an export as an HD pack. It was tested in the simulator only. The owner asked for it on 2026-12-31, and their [five answers](docs/MILESTONE-8.md#the-owners-answers) say how it should be.
+[Part 1 of Milestone 12](docs/MILESTONE-12.md) is built and tested in the simulator: a new look for all menus, and a library like a 3DS. The owner asked for ten questions about it on 2027-01-01, and their answers say how it should be. **It is not published yet, and that needs the owner's yes.**
 
-What part 2 brings:
+What part 1 brings:
 
-- A list of every texture that the 3D scene has used since the start of the game. It works for every game with 3D graphics, as long as the graphics chip draws them.
-- The tab **Textures**: small pictures of all of them, those on the screens first, and a larger look at one beside its version four times as large.
-- **Save file** writes a zip that works as an HD pack at once: every texture four times as large, the originals beside them, `pack.json` and a short explanation. It goes on when the menu closes, it can be cancelled, and it stops at the size that the app can import.
-- The menu of a game closes now when the home screen starts another one.
-- The picture, the game, its saves and its states stay as they were.
+- Two looks. **Soft** is light and has the color of the game at the top. **Glass** is dark and lies over a blurred picture of the game. The switch is **System → Dark look**. Every setting is a card of its own, and the letters are rounder (Nunito).
+- The library has the games on the lower panel, as tiles with their last scene, and the chosen game big on the upper one. L1 or R1 opens its tabs, as before.
+- When a game is left, the app copies one of its two screens, as sharp as it was drawn. That picture stays on the device.
+- A page for all games behind **Settings** has everything that was in the bar at the top: order, dark look, new games, the menu of the DS or DSi, DSiWare and the settings of the app.
+- The picture of a game, its saves and its states stay as they were. All functions of the old menus are still there.
+- An older fault is fixed too. With the menu open, the picture behind it could keep its coarse textures or letters until the game went on.
 
-The release before it is [twinleaf-m8-part-1-update-1-debug](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m8-part-1-update-1-debug), smooth letters with thinner strokes. **The owner has not reported on any part of Milestone 8 from normal play yet, and their own app on the Thor may still have twinleaf-m7-update-1-debug.** With their yes to a release, it may be installed there over the cable when the Thor is plugged in, see [DEVICE-TESTS.md](docs/DEVICE-TESTS.md).
+The newest release is still [twinleaf-m8-part-2-debug](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m8-part-2-debug), the Textures tab of Milestone 8. **The owner has not reported on any part of Milestone 8 from normal play yet, and their own app on the Thor may still have twinleaf-m7-update-1-debug.** With their yes to a release, it may be installed there over the cable when the Thor is plugged in, see [DEVICE-TESTS.md](docs/DEVICE-TESTS.md).
 
-**A rule of the owner since 2026-12-29:** ask them five questions about what you are going to code before you start anything new, and start after the answers. The answers for Milestone 8 covered both parts, and both are built now.
+**A rule of the owner since 2026-12-29:** ask them five questions about what you are going to code before you start anything new, and start after the answers. The ten answers of 2027-01-01 cover all three parts of Milestone 12, in their order. Each part is a release of its own and needs its own yes.
 
 ## 2. Files
 
-Changed since twinleaf-m8-part-1-update-1-debug (app code e86ddd37):
+Changed since twinleaf-m8-part-2-debug (app code 73a38050):
 
-- **Gradle:** nothing.
-- **CMake:** `app/CMakeLists.txt` (the two new files).
-- **JNI:** new `app/src/main/cpp/SeenTexturesJNI.cpp` (gives the app the list, the pictures and the names). `app/src/main/cpp/MelonDSAndroidJNI.cpp` (a new game empties the list).
-- **C/C++**, in `app/src/main/cpp/renderer/`: new `SeenTextures` (the list, without OpenGL). Changed: `TextureReplacer` (looks through the scene every third picture, and reads the texture memory only when it has to), `TexturePack` (`ShapeAttributes`, what belongs into a name) and `TextureFilter` (`Enlarge` with a chosen size). The core did not change.
-- **Kotlin**, in `app/src/main/java/me/magnum/melonds/`: new `packs/SeenTextures.kt`, `packs/PackExport.kt` and `ui/emulator/TexturePage.kt`. Changed: `packs/PackStore.kt`, `ui/emulator/EmulatorMenu.kt`, `ui/emulator/EmulatorActivity.kt`, `ui/menu/GameMenu.kt`, `ui/menu/PageBuilder.kt`. New drawing: `res/drawable/menu_textures.xml`.
-- **Tests and tools:** new `tools/textures/list_test.py`, `PackExportTest.kt`, and `PackExportStateTest.kt` (runs on a device). Changed: `tools/textures/texture_test.cpp`, `tools/textures/test_textures.py`, `tools/menu/menu_test.py`.
+- **Gradle, CMake:** nothing. The core did not change.
+- **JNI and C/C++**, only for the older fault, in `app/src/main/cpp/`: `MelonDSAndroidJNI.cpp`, `renderer/SmoothLetters.cpp`, `renderer/SmoothLetters.h`, `renderer/ScreenLetters.cpp`. The Kotlin side of it is in `MelonEmulator.kt` and `EmulatorViewModel.kt`.
+- **Kotlin**, in `app/src/main/java/me/magnum/melonds/`:
+  - New look: `profiles/TwinUi.kt`, new `profiles/GameColor.kt`, new `ui/menu/Backdrop.kt`, `ui/menu/MenuFrame.kt`, `MenuControls.kt`, `PageBuilder.kt`, `GameCard.kt`, `GameMenu.kt`, `TabbedMenu.kt`, new `PadSteps.kt`.
+  - Library, in `ui/romlist/`: new `Shelf.kt`, `Hero.kt`, `GameTile.kt`. Changed: `LibraryPanels.kt`, `LibraryMenu.kt`, `LibraryFragment.kt`, `RomListActivity.kt`, `RomListViewModel.kt`, `NoRomSearchDirectoriesFragment.kt`. Gone: `LibraryCards.kt`, `LibraryGrid.kt`.
+  - Last scene: new `ui/emulator/render/SceneCamera.kt` and `impl/SceneStore.kt`. Changed: `FrameRenderCoordinator.kt`, `GlContext.kt`, `EmulatorActivity.kt`, `EmulatorViewModel.kt`, `EmulatorMenu.kt`, `ui/menu/GameData.kt`, `impl/SaveStateScreenshotProvider.kt`. `ExternalPresentation.kt` only gives the bar of a panel the color of the menu.
+- **Resources:** new `assets/fonts/nunito.ttf` with its license. `layout/activity_rom_list.xml` is only a frame now. Gone: `layout/library_fragment.xml`, `menu/rom_list_menu.xml`.
+- **Tests and tools:** new `LookTest.kt`, `tools/menu/library_test.py` rewritten. Changed: `tools/menu/menu_test.py`, `tools/menu/one_panel_test.py`, `tools/textures/list_test.py`, `tools/textures/scene_test.py`.
 
-What part 1 and its update changed is in the [progress file](docs/PROGRESS.md).
+What the parts before it changed is in the [progress file](docs/PROGRESS.md).
 
 ## 3. Build status
 
-Passing. It is built for all processor types from 73a38050, SHA-256 `8e996340b29b9fd4d3864e39bda86fd627665bc8912f1c9a25d0646d309ab767`. The local package is `../Milestone-8-part-2/`.
+Passing. It is built for all processor types from 15044b89, SHA-256 `42953a663de5b2c6ca84a60e75e4e90c8bf78558dec633a153a3607c703d6a1a`. The local package is `../Milestone-12-part-1/`.
 
-Every test passed on this file: 92 unit tests, 29 tests in the app, 52 shaders, the new `tools/textures/list_test.py` and the tests of all older milestones. With **Original**, every still picture is the same as in the published build. The [test report](docs/TESTS.md#milestone-8-part-2--textures-tab) has all numbers. Nothing of part 2 has run on the owner's Thor yet, because it was not connected.
+Every test passed on this file. The [test report](docs/TESTS.md#milestone-12-part-1--a-new-look-and-the-library-like-a-3ds) has all numbers. Nothing of it has run on the owner's Thor yet, because it was not connected.
 
 ## 4. Known bugs and open points
 
+- **The new look and the library:** not seen on the Thor yet. A game that was played before this build shows the picture of its newest state until it is left once more, and that picture is only as sharp as a DS. Android 7 has its own letters in the menus. The screens for all settings, the buttons, the cheat list and the questions are still Android's.
 - **Textures tab:** it only has textures of the 3D scene, only while the graphics chip draws it, and only what the game has shown since its start. Texts and figures that a game draws as small 3D pieces are in the list too. A texture whose colors change is there once for every set of colors. Films are left out. See the [list](docs/MILESTONE-8.md#textures-tab). What it costs on the Thor is not known. In the simulator, the difference was too small to measure.
 - **Smooth letters:** texts that are pictures, that a game fades, or that belong to the 3D world keep their pixels. So do letters that touch each other. A shadow that a game makes by writing the same text twice stays behind the smooth letter. Very small, dense signs can look full. Two fonts that are bold in the game look thinner than there. One letter can keep its old look for one picture. See the [list](docs/MILESTONE-8.md#smooth-letters).
 - **What smooth letters cost:** on the owner's Thor, 0.2 to 0.4 ms more processor time per picture with text in four games, and 0.9 ms in a race of Mario Kart DS, where everything moves. The power changes by 0.1 W at most, and two measurements of the same thing differ by up to 0.16 W. A new page of text costs 1.5 ms once.
@@ -64,15 +68,14 @@ Every test passed on this file: 92 unit tests, 29 tests in the app, 52 shaders, 
 - After going on where a game was left, a half-finished counter inside an achievement starts again. The state is loaded before the achievements are.
 - RetroAchievements works in casual mode, also with widescreen. That was [tried with a stand-in for the server](docs/TESTS.md#retroachievements). Two things are open, and the owner has been asked about them. The app still calls itself melonDS Android there (`common/network/MelonOkHttpInterceptor.kt`), but it needs a name of its own. And the hardcore switch should go (`xml/pref_retroachievements.xml`, `isRetroAchievementsHardcoreEnabled`), because RetroAchievements has not approved this app, and hardcore unlocks from it can get an account taken off the leaderboard.
 - Not tested at all: the menu over the DS's own firmware menu, RetroAchievements with a real account, the microphone choice "This device", a save folder on a real memory card.
-- States have no names yet, unlike in the video.
-- The screens for all settings, buttons and the cheat list are still Android's.
+- States have no names yet. They come with part 2 of Milestone 12.
 - The timing was measured in the simulator and says nothing about the Thor. Input latency, heat and long sessions have not been measured on any build.
 - From Milestone 4: 37 published patches name no exact version and are left out. Wide 3D is the way for those games now.
 
 ## 5. Exact next step
 
-1. **Wait for the owner's report** on the [checks of part 2](docs/TESTS.md#thor-verification-18), and act on it first. If their Thor is plugged in, compare the speed there, this build against the release before it, with `tools/device/speed_test.py`.
-2. **Go on with [Milestone 12](docs/MILESTONE-12.md), part 1:** the new look on every page, and the library like a 3DS. The owner answered ten questions about it on 2027-01-01, and that is the go-ahead. Show them pictures before a look is final. Milestones 9 to 11 come later, and each needs five questions first.
+1. **Ask the owner whether to publish part 1,** with pictures of it. After their yes, publish `../Milestone-12-part-1/` as `twinleaf-m12-part-1-debug`, see [below](#publishing-a-release), and give them the [checks](docs/TESTS.md#thor-verification-19). If their Thor is plugged in, look at the library and at a last scene there first, with the test app.
+2. **Then part 2 of [Milestone 12](docs/MILESTONE-12.md):** the quick page in the **Games** tab (resume, quick save, quick load, and settings that the player pins there), and save states with two big pictures in a row and names. Start with `GameMenu.kt` and `PageBuilder.kt`. Part 3 is the loading screen, movement and soft sounds.
 3. If the owner reports from the Thor on the [list of checks](docs/TESTS.md#thor-verification-17) or the [one of Milestone 7, update 1](docs/TESTS.md#thor-verification-15), where the battery and new crashes are still open, act on that first. For letters that look wrong, start with `GlyphFinder.cpp` (which letter goes where) and with `LetterPen.cpp` or `SoftPen.cpp` (how it looks). For the Textures tab, start with `TextureReplacer::Look` (what gets into the list), `TexturePage.kt` (the tab) and `PackExport.kt` (the file). For the library, start with `ui/romlist/LibraryPanels.kt` (panels, pad, which game is chosen) and `LibraryMenu.kt` (content of the tabs). For the menu in a game, start with `ui/menu/TabbedMenu.kt` and `EmulatorMenu.kt`. For the screens on one panel, start with `impl/layout/OnePanel.kt` and `EmulatorActivity.arrange`. For a panel that stays black, a picture that stands still or a crash while the panels change, start with `EmulatorSurfaceView.kt` and `FrameRenderCoordinator.kt`. For the sides, start with `SideLines.cpp`. For things that the game leaves out, start with `wide3d.txt` and `Widescreen.kt`. For wrong shadows, start with `SunView.cpp` (where the sun stands, what throws a shadow) and `SceneLight.cpp` (what the picture gets). For going on after a game was left, start with `EmulatorViewModel.kt` and `FileSystemSaveStatesRepository.kt`.
 4. **Use the owner's Thor for a short check before each release.** They allow it whenever it is plugged in. [DEVICE-TESTS.md](docs/DEVICE-TESTS.md) has their answers, the rules and the commands. Everything that resets settings and saves or makes the app crash stays in the simulator.
 
@@ -108,7 +111,7 @@ python -B tools/states/resume_test.py emulator-5584
 python -B tools/states/resume_test.py emulator-5584 --beside
 ```
 
-The Python lines need the simulator, except for `check_shaders.py`. The last ten also need the installed app and `adb shell "wm size 1920x1080; wm density 260"`, and they refuse to run on a real device. Run them one after the other, because they share the one display. `library_test.py` needs the nine scenes from `tools/panel-test/build.py` in Download/DS and nothing else there, and takes about 15 minutes. It also runs in parts, for example `cards pad`. The parts `stuck` and `endless` of `one_panel_test.py` use the debugger from `JAVA_HOME`.
+The Python lines need the simulator, except for `check_shaders.py`. The last ten also need the installed app and `adb shell "wm size 1920x1080; wm density 260"`, and they refuse to run on a real device. Run them one after the other, because they share the one display. `library_test.py` needs the nine scenes from `tools/panel-test/build.py` in Download/DS and nothing else there, and takes about 15 minutes. It also runs in parts, for example `tiles pad`. The parts `stuck` and `endless` of `one_panel_test.py` use the debugger from `JAVA_HOME`.
 
 ## Notes
 
@@ -119,6 +122,7 @@ The Python lines need the simulator, except for `check_shaders.py`. The last ten
 - Start Twinleaf33 with `-gpu host`. With software GLES it only has ES 3.0, and OpenGL 3D and packs are off. Guest ANGLE crashes this image. The simulator has ES 3.1 and the Thor has ES 3.2.
 - A build for one ABI (`-Pandroid.injected.build.abi=x86_64`) lands in `app/build/intermediates/apk/`, not in `outputs`, and needs `adb install -t`. Never ship that APK.
 - `settings put global overlay_display_devices 800x600/180` adds a second display. Delete the setting afterwards. The app remembers its lower display by name and size, so assign a display of another size again with **Assign displays**. Use 1240x1080/320 and `wm size 1920x1080` for the panels of the Thor.
+- For a second screen exactly like the lower one of the Thor, run `adb -s emulator-5584 emu multidisplay add 1 1240 1080 369 1035` and assign `Emulator 2D Display|false|1240x1080` as the lower panel. `adb -s emulator-5584 emu screenrecord screenshot --display 1 <folder>` takes a picture of it, in full size and not see-through. `multidisplay del 1` removes it again, and the tests need that.
 - `uiautomator dump` works only once at a time. Two scripts beside each other end in empty dumps.
 - Debug builds have two launcher entries. Start the library with `am start -n io.github.aquabender.twinleaf.dev/me.magnum.melonds.ui.romlist.RomListActivity`.
 - `input keyevent` is too short for the test scenes most of the time, but not always. Use `input keyevent --longpress`, and press nothing that the scene should not see.

@@ -1707,3 +1707,120 @@ The owner has not tried it yet. This list goes into the release notes:
 3. Go to **Packs** and import this file. Every texture in the game should be sharper now. Is one missing, or does one look wrong?
 4. If you like, open the zip on a PC, paint something big over one image in the folder **textures**, zip everything again and import it. Do you see it in the game?
 5. Play for ten minutes without the charger. Is it as fluent as before? What does the second line of **Speed** say? And is there a new **Last crash** or **Last problem** at the end of **L3 → System**? Then please send the text.
+
+## Milestone 12, part 1 · A new look, and the library like a 3DS
+
+App code [15044b89](https://github.com/aquabender/dsEmuRemastered/commit/15044b899929d34ca8f84b46b182a8122340ed37). The owner has not tried it yet. The numbers come from the PC and the simulator.
+
+### The two looks
+
+`LookTest.kt` has five tests that run on the PC:
+
+- Every text has enough contrast in both looks, for 125 colors of a game. That is 4.5 to 1 for normal text and 3 to 1 for the thick line around what is chosen.
+- The color of a game comes from the strongest color of its icon. A gray, black or white icon gives none.
+- The blurred picture behind the dark look gets dark enough for white text, also when the game shows pure white.
+- The blur keeps an even area as it is and spreads a single point evenly.
+- Of two screens, the one with more in it is chosen for the last scene.
+
+All ten tabs of a running game were looked at in both looks, on panels that are 538 and 400 dp wide. The lower panel of the Thor is 538 dp wide.
+
+### The library
+
+`tools/menu/library_test.py` was rewritten for the new library:
+
+| Part | Checks | What it checks |
+| --- | --- | --- |
+| tiles | 11 | What a tile and the upper picture show: names, icons, the last scene, and what is marked |
+| pad | 8 | The pad goes through tiles and buttons, and every key does what the line at the bottom says. **X** asks first |
+| sorting | 3 | The four orders, also after a restart |
+| many | 4 | 69 games: a held cross goes to the last row and back, and a new order begins at its first game |
+| names | 13 | Rename, and the search with its question for a name |
+| every | 6 | The page for all games: settings, order, look, a search for new games, and the menu of the console |
+| tabs | 18 | The tabs of a game that is not running |
+| places | 8 | Continue, and what is asked when a place is damaged or from another version |
+| scenes | 4 | Which picture a tile shows: the last scene, the one of the newest state, or the icon |
+| once | 2 | Starting over counts for one start only |
+| states | 8 | States from the library: start from one, play from there, delete |
+| packs | 4 | Import and remove a pack there |
+| profiles | 3 | Export and import of a profile |
+| panels | 12 | Both panels: what each one shows, also after sleep, after a game, and when the lower one goes away and comes back |
+| touch | 10 | The same with a finger |
+
+`tools/menu/one_panel_test.py` and `tools/menu/menu_test.py` go through the new menus too. Only the places that a finger has to hit changed in them.
+
+### On a second screen like the one of a Thor
+
+The simulator can have a real second screen with 1240x1080 pixels at 369 dpi, like the lower panel of the Thor. The library, its tabs and a running game were looked at on both screens in their full size, in both looks. Five commercial games of the owner were in the library for that. Each one shows its last scene, its own color and its name, and nothing is cut off. The copies are gone from the simulator.
+
+### What it costs
+
+The drawing of a running game did not change. Processor time of the app for one second of a scene in the simulator, as the median of four rounds in a mixed order:
+
+| Scene | Published build | This build |
+| --- | --- | --- |
+| Prism Studio | 529 ms | 536 ms |
+| Prism Isle | 541 ms | 510 ms |
+
+The rounds of the same build differ by up to 81 ms.
+
+### Faults that the tests found
+
+- After a start with an empty library, the pad was on a button and not on the first game.
+- The buttons above the games never showed their names.
+- The library came back scrolled to another place.
+- After a new order, a long library could stay at its end while its first game was chosen.
+- A tap on a game while the search was open left the question on the upper panel.
+- On a panel as wide as the lower one of the Thor, the line with the facts of a game was cut off.
+
+One more fault is older than this build:
+
+- With the menu open, the picture behind it could keep its coarse textures until the game went on, for example after **Original** and back. Better textures are made beside the game, and a game that stands still only draws a few frames. The DS shows a 3D picture one frame after it was drawn, so nobody saw the first complete picture when it was also the last one. This was so since Milestone 7. In the simulator it happened in 9 of 30 changes, with the published build in 2 of 10. With the fix, all 21 were right, and `tools/textures/scene_test.py` now does it nine times.
+- Smooth letters had the same gap when the app was not ready with a letter in time. A private build that gets ready half a second late never showed them behind the menu. With the fix, they all come.
+
+### Two checks that were too strict
+
+- A line that a finger draws out of the small touch screen had to begin left of its middle. The scene looks at the pen once per frame, and a finger that already moves in that frame is 1 to 3 pixels further. That happened in 9 of 184 lines with this build and in 6 of 184 with the published one, so the check now allows the way of one frame.
+- The texture list had to have exactly 12 textures after the scene had moved them. While it moves them, some are black for one frame, and the list looks at every third frame. The test now tries again when it has hit that one.
+
+### Everything on the final file
+
+SHA-256 `42953a663de5b2c6…`, with the libraries for all processor types. The tests ran on two simulators side by side.
+
+| Test | Result |
+| --- | --- |
+| Unit tests | 97 passed, 5 of them new |
+| Tests in the app | 29 passed |
+| `tools/check_shaders.py` | 52 of 52 programs compile |
+| `tools/textures/test_textures.py` | 4728 of 4728 |
+| `tools/textures/list_test.py` | 82 of 82 |
+| `tools/textures/scene_test.py` | 42 of 42 |
+| `tools/letters/test_letters.py`, also with `--checked` | All ten parts passed |
+| `tools/letters/scene_test.py` | 55 of 55 |
+| `tools/packs/test_glyphs.py` | All passed |
+| `tools/widescreen/test_widescreen.py` | 145 of 145 and 90750 of 90750 |
+| `tools/widescreen/scene_test.py` | 19 of 19 |
+| `tools/states/test_states.py` | 86 of 86 |
+| `tools/states/resume_test.py`, two times | 70 of 70 each time |
+| `tools/light/test_light.py` | 24679 of 24679 |
+| `tools/light/picture_test.py` | 103 of 103 |
+| `tools/menu/menu_test.py` | 66 of 66 |
+| `tools/menu/one_panel_test.py` | 137 of 137 |
+| `tools/menu/library_test.py` | 114 of 114 |
+| Original, ten scenes | The same picture as in the published build, pixel by pixel. In one of them a small square moves all the time, so it was left out |
+| Installed over the published build | All 38 files with settings, profiles and saves stay as they were |
+
+### Not tested
+
+- This build on the Thor, because it was not connected: how the new look and the library feel there, and whether a last scene looks right with its graphics chip.
+- A library with more than 69 games.
+- Android 7. The letters stay those of the device there.
+
+### Thor verification
+
+The owner has not tried it yet. This list goes into the release notes:
+
+1. Open the app. Your games should be on the lower screen and the chosen one big on the upper one. Move with the cross and with a finger. Is it fluent?
+2. Start a game, walk somewhere and leave it with **L3 → Stop**. Does its tile show that place? Is the picture on the upper screen sharp? Then press the button for **Continue**: does it go on there?
+3. Press **L1** or **R1** on a game. Do its tabs open on the lower screen? Look through them, also in a running game with **L3**. Is anything hard to read or cut off?
+4. Switch on **Dark look** in **System**, in a game and in the library. Do you like it with your games? Is every text easy to read?
+5. Try the three buttons above the games: search for a part of a name, change the order, and look at the page behind **Settings**. Is something missing that you have used before?

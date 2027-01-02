@@ -229,12 +229,13 @@ def edges():
         seen = middle(picture().box(WHITE, screen))
         check(f'touch: the {name} pixel of a turned screen', seen and all(abs(a - b) < 14 for a, b in zip(seen, spot(screen, 2, *target))), seen, corner)
 
-    # A contact that leaves the small screen stays at its edge.
+    # A contact that leaves the small screen stays at its edge. The scene looks at the pen once per frame, and this one
+    # moves by 21 pixels in that time, so the line can begin a little further to the right.
     play(kind=LARGE, corner=SW)
     _, screen = picture().screens()
     pen(middle(screen) and [round(value) for value in middle(screen)], (screen[2] + 500, round(middle(screen)[1])), 600)
     seen = picture().box(WHITE, screen)
-    check('touch: a line that leaves the small screen ends at its edge', seen and screen[2] - seen[2] <= 4 and seen[0] < middle(screen)[0], seen, screen)
+    check('touch: a line that leaves the small screen ends at its edge', seen and screen[2] - seen[2] <= 4 and seen[0] < middle(screen)[0] + 25, seen, screen)
 
 
 def hold(axis, way, long=.5):
