@@ -1710,7 +1710,7 @@ The owner has not tried it yet. This list goes into the release notes:
 
 ## Milestone 12, part 1 · A new look, and the library like a 3DS
 
-App code [15044b89](https://github.com/aquabender/dsEmuRemastered/commit/15044b899929d34ca8f84b46b182a8122340ed37). The owner has not tried it yet. The numbers come from the PC and the simulator.
+App code [15044b89](https://github.com/aquabender/dsEmuRemastered/commit/15044b899929d34ca8f84b46b182a8122340ed37). It is [published](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m12-part-1-debug). Both files were read back from the public links, and their hashes match. The owner has not tried it yet. The numbers come from the PC and the simulator.
 
 ### The two looks
 

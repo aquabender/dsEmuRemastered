@@ -2,7 +2,7 @@
 
 ## 1. What changed and why
 
-[Part 1 of Milestone 12](docs/MILESTONE-12.md) is built and tested in the simulator: a new look for all menus, and a library like a 3DS. The owner asked for ten questions about it on 2027-01-01, and their answers say how it should be. **It is not published yet, and that needs the owner's yes.**
+The newest release is [twinleaf-m12-part-1-debug](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m12-part-1-debug): [part 1 of Milestone 12](docs/MILESTONE-12.md), a new look for all menus, and a library like a 3DS. The owner asked for ten questions about it on 2027-01-01, and their answers say how it should be. It was tested in the simulator only.
 
 What part 1 brings:
 
@@ -13,7 +13,7 @@ What part 1 brings:
 - The picture of a game, its saves and its states stay as they were. All functions of the old menus are still there.
 - An older fault is fixed too. With the menu open, the picture behind it could keep its coarse textures or letters until the game went on.
 
-The newest release is still [twinleaf-m8-part-2-debug](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m8-part-2-debug), the Textures tab of Milestone 8. **The owner has not reported on any part of Milestone 8 from normal play yet, and their own app on the Thor may still have twinleaf-m7-update-1-debug.** With their yes to a release, it may be installed there over the cable when the Thor is plugged in, see [DEVICE-TESTS.md](docs/DEVICE-TESTS.md).
+The release before it is [twinleaf-m8-part-2-debug](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m8-part-2-debug), the Textures tab of Milestone 8. **The owner has not reported on any part of Milestone 8 from normal play yet, and their own app on the Thor may still have twinleaf-m7-update-1-debug.** With their yes to a release, it may be installed there over the cable when the Thor is plugged in, see [DEVICE-TESTS.md](docs/DEVICE-TESTS.md).
 
 **A rule of the owner since 2026-12-29:** ask them five questions about what you are going to code before you start anything new, and start after the answers. The ten answers of 2027-01-01 cover all three parts of Milestone 12, in their order. Each part is a release of its own and needs its own yes.
 
@@ -74,7 +74,7 @@ Every test passed on this file. The [test report](docs/TESTS.md#milestone-12-par
 
 ## 5. Exact next step
 
-1. **Ask the owner whether to publish part 1,** with pictures of it. After their yes, publish `../Milestone-12-part-1/` as `twinleaf-m12-part-1-debug`, see [below](#publishing-a-release), and give them the [checks](docs/TESTS.md#thor-verification-19). If their Thor is plugged in, look at the library and at a last scene there first, with the test app.
+1. **Wait for the owner's report** on the [checks of part 1](docs/TESTS.md#thor-verification-19), and act on it first. If their Thor is plugged in, look at the library and at a last scene there with the test app. They have said yes to this release, so it may be installed in their own app too, while that one is not running.
 2. **Then part 2 of [Milestone 12](docs/MILESTONE-12.md):** the quick page in the **Games** tab (resume, quick save, quick load, and settings that the player pins there), and save states with two big pictures in a row and names. Start with `GameMenu.kt` and `PageBuilder.kt`. Part 3 is the loading screen, movement and soft sounds.
 3. If the owner reports from the Thor on the [list of checks](docs/TESTS.md#thor-verification-17) or the [one of Milestone 7, update 1](docs/TESTS.md#thor-verification-15), where the battery and new crashes are still open, act on that first. For letters that look wrong, start with `GlyphFinder.cpp` (which letter goes where) and with `LetterPen.cpp` or `SoftPen.cpp` (how it looks). For the Textures tab, start with `TextureReplacer::Look` (what gets into the list), `TexturePage.kt` (the tab) and `PackExport.kt` (the file). For the library, start with `ui/romlist/LibraryPanels.kt` (panels, pad, which game is chosen) and `LibraryMenu.kt` (content of the tabs). For the menu in a game, start with `ui/menu/TabbedMenu.kt` and `EmulatorMenu.kt`. For the screens on one panel, start with `impl/layout/OnePanel.kt` and `EmulatorActivity.arrange`. For a panel that stays black, a picture that stands still or a crash while the panels change, start with `EmulatorSurfaceView.kt` and `FrameRenderCoordinator.kt`. For the sides, start with `SideLines.cpp`. For things that the game leaves out, start with `wide3d.txt` and `Widescreen.kt`. For wrong shadows, start with `SunView.cpp` (where the sun stands, what throws a shadow) and `SceneLight.cpp` (what the picture gets). For going on after a game was left, start with `EmulatorViewModel.kt` and `FileSystemSaveStatesRepository.kt`.
 4. **Use the owner's Thor for a short check before each release.** They allow it whenever it is plugged in. [DEVICE-TESTS.md](docs/DEVICE-TESTS.md) has their answers, the rules and the commands. Everything that resets settings and saves or makes the app crash stays in the simulator.
