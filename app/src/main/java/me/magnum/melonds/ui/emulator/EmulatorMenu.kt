@@ -33,6 +33,7 @@ import me.magnum.melonds.ui.menu.PageBuilder
 import me.magnum.melonds.ui.menu.Pins
 import me.magnum.melonds.ui.menu.Press
 import me.magnum.melonds.ui.menu.ScreenPicture
+import me.magnum.melonds.ui.menu.Stop
 import me.magnum.melonds.ui.menu.TabbedMenu
 import me.magnum.melonds.ui.menu.age
 import me.magnum.melonds.ui.menu.largeButton
@@ -131,10 +132,11 @@ internal class EmulatorMenu(private val activity: EmulatorActivity) : GameMenu(a
         })
         if (rom != null) {
             if (slots == null) loadSlots()
-            val slot = slots?.find { it.slot == SaveStateSlot.QUICK_SAVE_SLOT }
-            val state = slot?.takeIf { it.exists }
-            tiles += ui.largeButton("Quick save", quickNote, R.drawable.menu_save, on = slot != null) {
-                slot?.let { save(it) { saved -> quickNote = if (saved) "Saved" else "Not saved" } }
+            val state = slots?.find { it.slot == SaveStateSlot.QUICK_SAVE_SLOT && it.exists }
+            tiles += ui.largeButton("Quick save", quickNote, R.drawable.menu_save) {
+                save(state ?: SaveStateSlot(SaveStateSlot.QUICK_SAVE_SLOT, false, null, null)) { saved ->
+                    quickNote = if (saved) "Saved" else "Not saved"
+                }
             }
             val age = when {
                 !canLoadStates -> "Not in hardcore mode"
@@ -142,13 +144,17 @@ internal class EmulatorMenu(private val activity: EmulatorActivity) : GameMenu(a
                 else -> if (slots == null) "" else "Nothing saved yet"
             }
             tiles += ui.largeButton("Quick load", age, R.drawable.menu_load, state?.takeIf { it.screenshot != null }?.let { statePicture(it, 8) },
-                on = state != null && canLoadStates) {
-                state?.let(::load)
+                on = canLoadStates && (state != null || slots == null)) {
+                scope.launch {
+                    if (slots == null) loadSlots().join()
+                    slots?.find { it.slot == SaveStateSlot.QUICK_SAVE_SLOT && it.exists }?.let(::load)
+                }
             }
         }
         val line = ui.row()
         for (tile in tiles) line.addView(tile, LinearLayout.LayoutParams(0, -1, 1f).apply { setMargins(ui.dp(4), ui.dp(4), ui.dp(4), ui.dp(4)) })
-        add(line, tiles.filter { it.isEnabled }.map(::stop), gap = 0)
+        // The pad can go to all of them, also to one that does nothing now. Otherwise somebody who is quick would save instead of load.
+        add(line, tiles.map { tile -> Stop(tile) { if (tile.isEnabled) tile.performClick() } }, gap = 0)
     }
 
     private fun PageBuilder.others() {
@@ -173,7 +179,7 @@ internal class EmulatorMenu(private val activity: EmulatorActivity) : GameMenu(a
         GameCard(ui, button(press), ui.ring(18)).apply {
             show(icon, data.smoothIcons)
             title(name)
-            facts(maker, cart, null)
+            facts(maker, cart)
             setOnClickListener { button.performClick() }
         }
 

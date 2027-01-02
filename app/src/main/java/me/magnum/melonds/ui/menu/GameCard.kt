@@ -108,9 +108,9 @@ internal class GameCard(private val ui: TwinUi, val button: TextView, frame: Dra
     }
 
     /** The labels have room for one row, also as long as nobody has read the [cart]. */
-    fun facts(maker: String, cart: CartInfo?, vararg more: String?) {
+    fun facts(maker: String, cart: CartInfo?) {
         facts.removeAllViews()
-        listOfNotNull(cart?.region, cart?.size, *more).forEach { facts.addView(ui.badge(it)) }
+        listOfNotNull(cart?.region, cart?.size).forEach { facts.addView(ui.badge(it)) }
         this.maker.text = listOfNotNull(maker.ifBlank { null }, cart?.code).joinToString("  ·  ")
     }
 }

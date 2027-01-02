@@ -19,6 +19,8 @@ import time
 import zlib
 from pathlib import Path
 
+from PIL import Image
+
 ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT / 'tools/states'), str(ROOT / 'tools/packs')]
 import menu_test
@@ -596,6 +598,68 @@ def saved_states():
     check('States: the second press deletes the state', until(lambda: not Screen().has('Quick save')))
 
 
+PICTURES = 'files/ss_screenshots'
+
+
+def named_states():
+    """Names and pictures of states, in a game and in the library."""
+    def app(command):
+        return shell(f"run-as {APP} sh -c '{command}'")
+
+    def tab():
+        library(keep=True)
+        to('Prism Gallery')
+        press(R1, R1, wait=1.5)
+
+    def red():
+        """How much of the picture on the first card is red."""
+        left, _, _, _ = Screen().place('Slot 1')
+        seen = Capture().area(range(left + 20, left + 260, 8), range(330, 430, 8))
+        return sum(r > 200 and g < 60 and b < 60 for r, g, b in seen) / len(seen)
+
+    states.fresh()
+    app(f'rm -rf {PICTURES} shared_prefs/state_names.xml')
+    library()
+    states.start()
+    shows('teal')
+    press(L3, wait=1)
+    press(R1, A, wait=2)
+    until(lambda: Screen().has('Slot 1: Load'))
+    press(B, wait=.6)
+    stop()
+    states.arrived()
+    tab()
+    check('names: a state without one has the number of its place', until(lambda: Screen().has('Slot 1: Play from here', 'Slot 1: Rename')))
+    Screen().tap('Slot 1: Rename', wait=1.2)
+    shell('input text Teal%sbanner')
+    Screen().tap('OK', wait=1)
+    check('names: the library can give it one', until(lambda: Screen().has('Teal banner: Play from here', 'Slot 1  ')))
+    tab()
+    check('names: it stays after a restart of the app', until(lambda: Screen().has('Teal banner: Play from here')))
+    Screen().tap('Teal banner: Rename', wait=1.2)
+    Screen().tap('NO NAME', wait=1)
+    check('names: and the library can take it away', until(lambda: Screen().has('Slot 1: Play from here')))
+
+    sharp = app(f'ls {PICTURES}/*/1.jpg')
+    with tempfile.TemporaryDirectory() as folder:
+        plain = Path(folder, 'red.jpg')
+        Image.new('RGB', (1280, 960), (255, 0, 0)).save(plain)
+        adb('push', str(plain), '/data/local/tmp/red.jpg')
+    app(f'cp /data/local/tmp/red.jpg {sharp}')
+    tab()
+    check('pictures: the sharp one of a state is on its card', until(lambda: red() > .95), red())
+    app(f'touch -t 202601010000 {sharp}')  # as if an older build had saved another state there since
+    tab()
+    check('pictures: one that is older than the state is not', until(lambda: red() < .05), red())
+    app(f'rm {sharp}')
+    tab()
+    check('pictures: a state of an older build shows its small one', len({*Capture().area(range(60, 600, 9), range(330, 430, 9))}) > 3)
+    Screen().tap('Slot 1: Delete')
+    Screen().tap('Slot 1: Delete', wait=1)
+    check('pictures: both go with the state', until(lambda: not app(f'ls {PICTURES}/*/1.* 2>/dev/null || true')), app(f'ls {PICTURES}/*'))
+    shell('rm -f /data/local/tmp/red.jpg')
+
+
 DOWNLOADS = FOLDER.rsplit('/', 1)[0]
 EXPORT = f'Twinleaf-{DIGEST[:10]}.json'
 
@@ -862,7 +926,7 @@ def main():
         sys.exit('This is not a simulator.')
     shell(f'am force-stop {APP}')
     parts = {'tiles': tiles, 'pad': pad, 'sorting': sorting, 'many': many, 'names': names, 'every': every, 'tabs': tabs,
-             'places': places, 'scenes': scenes, 'once': once, 'states': saved_states, 'packs': packs, 'profiles': copies, 'panels': panels, 'touch': touch}
+             'places': places, 'scenes': scenes, 'once': once, 'states': saved_states, 'named': named_states, 'packs': packs, 'profiles': copies, 'panels': panels, 'touch': touch}
     for name in sys.argv[2:] or parts:
         parts[name]()
     shell(f'am force-stop {APP}')

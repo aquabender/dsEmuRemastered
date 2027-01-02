@@ -184,6 +184,21 @@ def games_and_states():
     press(RIGHT, RIGHT, A, wait=1)
     check('Quick load brings the saved moment back and closes the menu', Capture().area(*title) == before)
 
+    state = f'{SAVES}/Isle.ml0'
+    saved = shell(f'stat -c %y {state}')
+    shell(f'input keyevent {L3}; input keyevent {RIGHT}; input keyevent {RIGHT}; input keyevent {A}')
+    time.sleep(1.5)
+    check('Quick load: somebody who is quick does not save instead', shell(f'stat -c %y {state}') == saved)
+
+    def picture():
+        return shell(f"run-as {APP} sh -c 'stat -c %y files/ss_screenshots/*/0.jpg files/ss_screenshots/*/0.png'").split('\n')
+    old = picture()
+    if 'Resume' not in str(Screen().nodes):
+        press(L3, wait=1)
+    press(RIGHT)
+    shell(f'input keyevent {A} {B}')
+    check('Quick save: it gets its picture even if the menu closes at once', until(lambda: len({*picture()} - {*old}) == 2), old, picture())
+
     press(L3, wait=1)
     press(R1, wait=1)
     screen = Screen()

@@ -698,12 +698,15 @@ class EmulatorViewModel @Inject constructor(
     /** For the menu, which keeps the game paused. Waits for the picture too, unless that needs the game to go on. */
     suspend fun saveStateToSlot(slot: SaveStateSlot): Boolean {
         val rom = runningRom ?: return false
-        // The name of a state whose file is gone.
-        if (!slot.exists) saveStatesRepository.setRomSaveStateName(rom, slot, null)
-        val picture = saveRomState(rom, slot)
-        if (picture == null) _toastEvent.emit(ToastEvent.StateSaveFailed)
-        if (canLoadStates) picture?.join()
-        return picture != null
+        // The menu can close before this is done. The state still has to get its own picture then.
+        return sessionCoroutineScope.async {
+            // The name of a state whose file is gone.
+            if (!slot.exists) saveStatesRepository.setRomSaveStateName(rom, slot, null)
+            val picture = saveRomState(rom, slot)
+            if (picture == null) _toastEvent.emit(ToastEvent.StateSaveFailed)
+            if (canLoadStates) picture?.join()
+            picture != null
+        }.await()
     }
 
     fun loadStateFromSlot(slot: SaveStateSlot) {
