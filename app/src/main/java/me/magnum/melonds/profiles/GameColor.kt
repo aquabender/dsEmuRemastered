@@ -54,10 +54,9 @@ internal object GameColor {
     fun on(fill: Int) = if (luminance(fill) <= .18) WHITE else INK
 
     /** From 0 for black to 1 for white, as the eye sees it. */
-    fun luminance(color: Int): Double {
-        fun light(index: Int) = (part(color, index) / 255.0).let { if (it <= .04045) it / 12.92 else ((it + .055) / 1.055).pow(2.4) }
-        return .2126 * light(0) + .7152 * light(1) + .0722 * light(2)
-    }
+    fun luminance(color: Int) = .2126 * light[part(color, 0)] + .7152 * light[part(color, 1)] + .0722 * light[part(color, 2)]
+
+    private val light = DoubleArray(256) { (it / 255.0).let { part -> if (part <= .04045) part / 12.92 else ((part + .055) / 1.055).pow(2.4) } }
 
     /** [share] says how much of [other] there is, from 0 to 1. */
     fun mix(color: Int, other: Int, share: Double) = color { part(color, it) * (1 - share) + part(other, it) * share }

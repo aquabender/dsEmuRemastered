@@ -34,6 +34,7 @@ import me.magnum.melonds.profiles.TwinUi
 import me.magnum.melonds.impl.layout.panel
 import me.magnum.melonds.ui.emulator.EmulatorActivity
 import me.magnum.melonds.ui.menu.GameData
+import me.magnum.melonds.ui.menu.Glass
 import me.magnum.melonds.ui.menu.MenuHeader
 import me.magnum.melonds.ui.menu.MenuPage
 import me.magnum.melonds.ui.menu.MenuPanel
@@ -242,12 +243,19 @@ internal class LibraryPanels(
 
     // The chosen game
 
-    /** A picture that was looked for. There may be none. */
-    class Known(val picture: Bitmap?)
+    /** A picture that was looked for, and the glass that was made of it. There may be none. */
+    class Known(val picture: Bitmap?) {
+        var glass: Bitmap? = null
+    }
     private val pictures = LruCache<Uri, Known>(48)
     fun knownPicture(game: Rom): Known? = pictures[game.uri]
     /** The last scene of [game], as large as a tile needs it. */
-    suspend fun picture(game: Rom) = (pictures[game.uri] ?: Known(data.scene(game, 360)).also { pictures.put(game.uri, it) }).picture
+    suspend fun picture(game: Rom) = find(game).picture
+    private suspend fun find(game: Rom) = pictures[game.uri] ?: Known(data.scene(game, 360)).also { pictures.put(game.uri, it) }
+    /** What lies behind the pages of [game] in the dark look. */
+    suspend fun glass(game: Rom): Bitmap? = if (!TwinUi(activity).dark) null else with(find(game)) {
+        glass ?: picture?.let { Glass.of(it) }?.also { glass = it }
+    }
 
     private var showing: Job? = null
     /** Whether the chosen game goes on somewhere. */
@@ -278,7 +286,7 @@ internal class LibraryPanels(
             }
             tellKeys()
             hero.picture(scene, icon, data.smoothIcons, icon?.color ?: GameColor.NONE)
-            shelf?.introduce(game.title, about, continues, icon?.color ?: GameColor.NONE, picture(game))
+            shelf?.introduce(game.title, about, continues, icon?.color ?: GameColor.NONE, glass(game))
         }
     }
 
@@ -465,7 +473,10 @@ internal class LibraryPanels(
         more = TabbedMenu(activity, listOf(MenuPage("All games", R.drawable.menu_system) { allGames() }), {
             val leaf = ContextCompat.getDrawable(activity, R.drawable.ic_twinleaf)?.toBitmap(96, 96)
             MenuHeader(activity.getString(R.string.app_name), listOf(if (games.size == 1) "1 game" else "${games.size} games"), leaf)
-        }, "A   Choose       B   Back to the games") { closeMore() }.also { it.mount(panel()) }
+        }, "A   Choose       B   Back to the games") { closeMore() }.also {
+            it.glass = selected?.let { game -> pictures[game.uri]?.glass }
+            it.mount(panel())
+        }
         listen()
         tellKeys()
     }

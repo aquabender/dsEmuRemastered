@@ -101,7 +101,7 @@ internal class LibraryMenu(
 
     private val about = scope.launch {
         icon = icon ?: data.icon(rom)
-        menu.picture = library.picture(rom)
+        menu.glass = library.glass(rom)
         cart = cart ?: data.profiles.cart(host, rom)
         menu.rebuild()
     }

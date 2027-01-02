@@ -209,24 +209,24 @@ internal class Shelf(
 
     private var color = 0
     private var line = ""
-    private var picture: Bitmap? = null
+    private var glass: Bitmap? = null
 
-    /** Shows what belongs to the chosen game: its name and where it goes on, and its color. */
-    fun introduce(title: String, about: String, continues: Boolean, color: Int, picture: Bitmap?) {
+    /** Shows what belongs to the chosen game: its name and where it goes on, its color, and in the dark look its [glass]. */
+    fun introduce(title: String, about: String, continues: Boolean, color: Int, glass: Bitmap?) {
         name.text = title
         line = about
         ask(null)
         word.text = if (continues) "Continue" else "Play"
         play.contentDescription = word.text
-        if (color == this.color && (picture === this.picture || !ui.dark)) return
+        if (color == this.color && glass === this.glass) return
         this.color = color
-        this.picture = picture
+        this.glass = glass
         val look = TwinUi(ui.context, color)
         play.background = look.ripple(look.raised(primary = true))
         word.setTextColor(look.onAccent)
         word.compoundDrawables[0]?.setTint(look.onAccent)
         val now = (view.background as? TransitionDrawable)?.getDrawable(1) ?: view.background
-        view.background = TransitionDrawable(arrayOf(now, Backdrop(look, picture))).apply { startTransition(160) }
+        view.background = TransitionDrawable(arrayOf(now, Backdrop(look, glass))).apply { startTransition(160) }
     }
 
     /** Puts a question in the place of the line about the chosen game. Null brings that back. */

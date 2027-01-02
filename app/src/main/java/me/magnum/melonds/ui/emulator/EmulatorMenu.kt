@@ -26,6 +26,7 @@ import me.magnum.melonds.ui.emulator.model.EmulatorState
 import me.magnum.melonds.ui.emulator.model.LaunchArgs
 import me.magnum.melonds.ui.menu.GameCard
 import me.magnum.melonds.ui.menu.GameMenu
+import me.magnum.melonds.ui.menu.Glass
 import me.magnum.melonds.ui.menu.MenuHeader
 import me.magnum.melonds.ui.menu.MenuPage
 import me.magnum.melonds.ui.menu.MenuResults
@@ -55,6 +56,8 @@ internal class EmulatorMenu(private val activity: EmulatorActivity) : GameMenu(a
     private val title = rom?.title ?: "DS system menu"
     private var icon = rom?.let(activity.gameData::knownIcon)
     private var recent = emptyList<Entry>()
+    /** What the game shows while the menu is open. */
+    private var scene: Bitmap? = null
     private val textures = TexturePage(scope, { menu.refresh() }) {
         activity.menuResults.textures.launch("${title.filter { it.isLetterOrDigit() || it in " -" }.trim()} textures.zip")
     }
@@ -80,7 +83,10 @@ internal class EmulatorMenu(private val activity: EmulatorActivity) : GameMenu(a
     }
 
     init {
-        scope.launch { menu.picture = activity.takeScene() }
+        scope.launch {
+            scene = activity.takeScene()
+            menu.glass = scene?.let { Glass.of(it) }
+        }
         scope.launch {
             if (icon == null) {
                 icon = rom?.let { data.icon(it) }
@@ -210,7 +216,7 @@ internal class EmulatorMenu(private val activity: EmulatorActivity) : GameMenu(a
 
     /** It shows what the state will show. */
     private fun PageBuilder.newState(slot: SaveStateSlot) = stateCard("new", ScreenPicture(ui).apply {
-        image.setImageBitmap(menu.picture)
+        image.setImageBitmap(scene)
         image.alpha = .4f
         addView(ImageView(context).apply {
             setImageDrawable(ui.icon(R.drawable.menu_add, 44, Color.WHITE))

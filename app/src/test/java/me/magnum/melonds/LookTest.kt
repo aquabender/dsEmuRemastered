@@ -39,14 +39,43 @@ class LookTest {
         assertNull(GameColor.of(icon(0xff808080.toInt() to 1000, 0xffffffff.toInt() to 24)))
     }
 
+    private val pictures = listOf<(Int) -> Int>(
+        { if (it % 7 == 0 || it > 900) 0xffffffff.toInt() else 0xff10a0e0.toInt() },
+        { 0xffffffff.toInt() },
+        { if (it % 48 < 6) 0xffffffff.toInt() else 0xff101428.toInt() },
+        { if (it % 48 < 30) 0xffffff00.toInt() else 0xff00ff00.toInt() },
+    ).map { IntArray(48 * 36, it) }
+
     @Test
     fun theGlassIsDarkBehindEveryPicture() {
-        val picture = IntArray(48 * 36) { if (it % 7 == 0 || it > 900) 0xffffffff.toInt() else 0xff10a0e0.toInt() }
-        val glass = Glass.darken(Glass.blur(picture, 48, 36))
-        // Light text on a card in front of it.
-        val most = glass.maxOf { GameColor.luminance(GameColor.mix(it, 0xffffffff.toInt(), .11)) }
-        assertTrue("$most", 1.05 / (most + .05) >= 6)
-        assertTrue("$most", (GameColor.luminance(0xffccd1dc.toInt()) + .05) / (most + .05) >= 4.5)
+        val white = 0xffffffff.toInt()
+        val soft = 0xffdce0e9.toInt()
+        for (picture in pictures) {
+            val glass = Glass.darken(Glass.blur(picture, 48, 36))
+            val top = glass.maxBy(GameColor::luminance)
+            assertTrue("top ${Integer.toHexString(top)}", contrast(top, white) >= 6.5 && contrast(top, soft) >= 5)
+            // Light text on a card in front of it.
+            val card = GameColor.mix(GameColor.mix(top, Glass.NIGHT, (Glass.SHADE ushr 24) / 255.0), white, .11)
+            assertTrue("card ${Integer.toHexString(card)}", contrast(card, white) >= 6 && contrast(card, soft) >= 4.5)
+        }
+    }
+
+    @Test
+    fun oneStillSeesThePlaceThroughTheGlass() {
+        // Somebody stands in the middle, on a bright and on a dark ground, and a white sign is in a corner.
+        fun figure(ground: Int, body: Int) = IntArray(240 * 180) {
+            val (x, y) = it % 240 to it / 240
+            if (x in 105 until 135 && y in 60 until 120) body else if (x < 24 && y < 18) 0xffffffff.toInt() else ground
+        }
+        for ((ground, body) in listOf(0xffe0d8b0 to 0xff205030, 0xff203048 to 0xffb06040, 0xff60a060 to 0xff303030)) {
+            val glass = Glass.darken(Glass.blur(figure(ground.toInt(), body.toInt()), 240, 180))
+            val inside = glass[90 * 240 + 120]
+            val around = glass[90 * 240 + 80]
+            assertTrue("${Integer.toHexString(inside)} on ${Integer.toHexString(around)}", contrast(inside, around) >= 1.3)
+            // Its edge is soft, but it is where it was.
+            assertEquals(around, glass[90 * 240 + 95])
+            assertEquals(inside, glass[90 * 240 + 113])
+        }
     }
 
     @Test

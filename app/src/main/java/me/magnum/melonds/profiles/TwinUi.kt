@@ -38,10 +38,10 @@ class TwinUi(val context: Context, val game: Int = GameColor.NONE) {
     /** A button that is not the main one. */
     val key = if (dark) 0x29ffffff else 0xffe6ebf4.toInt()
     val ink = if (dark) 0xffffffff.toInt() else 0xff171a21.toInt()
-    val soft = if (dark) 0xffccd1dc.toInt() else 0xff565d6c.toInt()
+    val soft = if (dark) 0xffdce0e9.toInt() else 0xff565d6c.toInt()
     /** For text and lines that stand out. */
     val blue = if (dark) GameColor.glow(game) else 0xff1d5fd6.toInt()
-    val red = if (dark) 0xffffa79e.toInt() else 0xffb8352c.toInt()
+    val red = if (dark) 0xffffb6ad.toInt() else 0xffb8352c.toInt()
     /** What is chosen, and the main button. */
     val accent = if (dark) GameColor.fill(game) else 0xff2f6fe4.toInt()
     val onAccent = if (dark) GameColor.on(accent) else Color.WHITE

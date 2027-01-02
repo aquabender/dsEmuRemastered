@@ -105,8 +105,8 @@ internal class TabbedMenu(
         hints.postDelayed(keysAgain, 3000)
     }
 
-    /** What the game shows, for the dark look. It may come a moment later than the menu. */
-    var picture: Bitmap? = null
+    /** What the game shows, seen through [Glass], for the dark look. It may come a moment later than the menu. */
+    var glass: Bitmap? = null
         set(value) {
             field = value
             if (!mounted || !ui.dark || value == null) return
@@ -267,7 +267,7 @@ internal class TabbedMenu(
             }
         }.apply {
             isClickable = true
-            background = Backdrop(this@with, picture)
+            background = Backdrop(this@with, glass)
             if (onHost) ViewCompat.getRootWindowInsets(activity.window.decorView)
                 ?.getInsets(WindowInsetsCompat.Type.displayCutout() or WindowInsetsCompat.Type.systemBars())?.let {
                     // The other sides of a menu beside the picture are not at an edge of the host.
