@@ -15,6 +15,8 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.graphics.Insets
 import androidx.core.view.children
+import androidx.core.view.doOnAttach
+import androidx.core.view.doOnDetach
 import androidx.core.view.isVisible
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.GridLayoutManager
@@ -276,15 +278,22 @@ internal class Shelf(
         }
         // Only once the tiles are there, the grid moves no further than it has to. Android forgets what a view wishes during
         // its own layout, so this waits until the next picture is about to be drawn.
-        grid.viewTreeObserver.addOnPreDrawListener(object : ViewTreeObserver.OnPreDrawListener {
-            override fun onPreDraw(): Boolean {
-                grid.viewTreeObserver.removeOnPreDrawListener(this)
-                val index = outOfSight() ?: return true
-                layout.scrollToPosition(index)
-                return false
+        grid.doOnAttach {
+            val window = grid.viewTreeObserver
+            val moving = object : ViewTreeObserver.OnPreDrawListener {
+                override fun onPreDraw(): Boolean {
+                    window.removeOnPreDrawListener(this)
+                    val index = outOfSight() ?: return true
+                    layout.scrollToPosition(index)
+                    return false
+                }
             }
-        })
-        grid.invalidate()
+            window.addOnPreDrawListener(moving)
+            // After sleep, the tiles can go on to the other panel before that. The window that they leave must not wait for
+            // them, or nothing is ever drawn in it again.
+            grid.doOnDetach { if (window.isAlive) window.removeOnPreDrawListener(moving) }
+            grid.invalidate()
+        }
     }
 
     /** The place of the chosen game, unless all of its tile is in sight. */

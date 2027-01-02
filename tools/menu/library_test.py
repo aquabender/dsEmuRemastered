@@ -795,6 +795,27 @@ def scene_above():
 KEYS, HINT = 'L1 R1   Settings of the game', range(518, 536, 1)
 
 
+def waking():
+    """After sleep, the second panel can be there later than the first one. The tiles go from one to the other then."""
+    shell('settings put global overlay_display_devices 1240x1080/320')
+    time.sleep(2)
+    try:
+        states.fresh()
+        library(PAIR)
+        rounds = []
+        for number in range(6):
+            press(BACK, wait=1)
+            shell(f'am start -W -n {LIBRARY}')
+            time.sleep(1)
+            press(223, wait=1.5)
+            press(224, wait=1.5)
+            press(LEFT if number % 2 else RIGHT, wait=.6)
+            rounds.append(bool(until(lambda: upper() == GAMES[(number + 1) % 2])))
+        check('two panels: after every sleep both are there, and the pad works', all(rounds), rounds)
+    finally:
+        shell('settings delete global overlay_display_devices')
+
+
 def panels():
     shell('settings put global overlay_display_devices 1240x1080/320')
     time.sleep(2)
@@ -926,7 +947,7 @@ def main():
         sys.exit('This is not a simulator.')
     shell(f'am force-stop {APP}')
     parts = {'tiles': tiles, 'pad': pad, 'sorting': sorting, 'many': many, 'names': names, 'every': every, 'tabs': tabs,
-             'places': places, 'scenes': scenes, 'once': once, 'states': saved_states, 'named': named_states, 'packs': packs, 'profiles': copies, 'panels': panels, 'touch': touch}
+             'places': places, 'scenes': scenes, 'once': once, 'states': saved_states, 'named': named_states, 'packs': packs, 'profiles': copies, 'panels': panels, 'waking': waking, 'touch': touch}
     for name in sys.argv[2:] or parts:
         parts[name]()
     shell(f'am force-stop {APP}')
