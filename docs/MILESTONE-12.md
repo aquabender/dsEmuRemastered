@@ -1,6 +1,6 @@
 # Milestone 12 · A new look for the menus
 
-**Status: the owner asked for ten questions on 2027-01-01 and answered them, and with that part 1 has its go-ahead. It comes before Milestones 9 to 11, which keep their numbers. Part 1 is [published](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m12-part-1-debug) since 2027-01-02. Part 2 is built since the same day, and it is not published. Both were tested in the simulator only, and the owner's report from the Thor is open.**
+**Status: the owner asked for ten questions on 2027-01-01 and answered them, and with that part 1 has its go-ahead. It comes before Milestones 9 to 11, which keep their numbers. Part 1 is [published](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m12-part-1-debug) since 2027-01-02. Part 2 is [published](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m12-part-2-debug) since the same day. Both were tested in the simulator only, and the owner's report from the Thor is open.**
 
 ## The owner's answers
 
@@ -22,7 +22,7 @@
 | Part | What it brings | State |
 | --- | --- | --- |
 | 1 | [The new look](#the-two-looks) on every page, and [the library like a 3DS](#the-library) | [Published](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m12-part-1-debug), waits for the owner's report |
-| 2 | [The quick page](#the-quick-page), and [save states with big pictures and names](#save-states) | Built and tested in the simulator, not published |
+| 2 | [The quick page](#the-quick-page), and [save states with big pictures and names](#save-states) | [Published](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m12-part-2-debug), waits for the owner's report |
 | 3 | Loading screen, movement and sounds | Planned |
 
 ## Rules

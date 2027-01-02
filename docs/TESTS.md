@@ -1827,7 +1827,7 @@ The owner has not tried it yet. This list goes into the release notes:
 
 ## Milestone 12, part 2 · The quick page, and states with pictures and names
 
-App code [5b4292d5](https://github.com/aquabender/dsEmuRemastered/commit/5b4292d50110028264dc46279f60c08c3227b5c1). It is not published, and the owner has not tried it yet. The numbers come from the PC and the simulator.
+App code [5b4292d5](https://github.com/aquabender/dsEmuRemastered/commit/5b4292d50110028264dc46279f60c08c3227b5c1), published as [twinleaf-m12-part-2-debug](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m12-part-2-debug). The owner has not tried it yet. The numbers come from the PC and the simulator.
 
 ### The quick page
 
@@ -1904,7 +1904,7 @@ One check of `resume_test.py` failed in one of the two runs. That test ends the 
 
 ### Thor verification
 
-The owner has not tried it yet:
+The owner has not tried it yet. This list is in the release notes:
 
 1. Open the menu in a game with **L3**. Press **Quick save**, walk on, open the menu again and press **Quick load**. Are you back, and does the button show the right picture?
 2. Make states at two or three places in the **States** tab. Are the pictures sharp, and is the newest state beside **New state**?
