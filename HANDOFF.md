@@ -2,9 +2,9 @@
 
 ## 1. What changed and why
 
-**In work since 2027-01-02, built and not published: [Milestone 8, part 3](docs/MILESTONE-8.md#remastered-and-re-game).** The owner got a showcase of letters in a style they like and asked for it in the app, as a choice in **Graphics → Letters**. After five answers it became two choices: **Remastered** is as thick as the showcase, and **Re-Game** is as thick as the letters of each game. All letters of a font get one size and stand on the line of the game. The alphabet is our own drawing. 29 letters of the showcase were traced from somebody else's font, and none of them may come into this repository or a release. Original and Smooth are as before. The owner has a picture of all four looks from two of their games, and their opinion is open.
+**The newest release is [twinleaf-m8-part-3-debug](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m8-part-3-debug): [Milestone 8, part 3](docs/MILESTONE-8.md#remastered-and-re-game), published on 2027-01-02.** The owner got a showcase of letters in a style they like and asked for it in the app, as a choice in **Graphics → Letters**. After five answers it became two choices: **Remastered** is as thick as the showcase, and **Re-Game** is as thick as the letters of each game. All letters of a font get one size and stand on the line of the game. The alphabet is our own drawing. 29 letters of the showcase were traced from somebody else's font, and none of them may come into this repository or a release. Original and Smooth are as before. The owner has a picture of all four looks from two of their games, and their opinion is open.
 
-The newest release is [twinleaf-m12-part-2-update-1-debug](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m12-part-2-update-1-debug): a clearer glass in the dark look, and no frozen library after sleep. Before it came [twinleaf-m12-part-2-debug](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m12-part-2-debug), [part 2 of Milestone 12](docs/MILESTONE-12.md): a quick page, and save states with big pictures and names, and [twinleaf-m12-part-1-debug](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m12-part-1-debug), part 1: a new look for all menus, and a library like a 3DS. All three were tested in the simulator only. The owner asked for ten questions about both on 2027-01-01, and their answers say how it should be. Nothing of Milestone 12 has run on their Thor yet.
+The release before it is [twinleaf-m12-part-2-update-1-debug](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m12-part-2-update-1-debug): a clearer glass in the dark look, and no frozen library after sleep. Before it came [twinleaf-m12-part-2-debug](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m12-part-2-debug), [part 2 of Milestone 12](docs/MILESTONE-12.md): a quick page, and save states with big pictures and names, and [twinleaf-m12-part-1-debug](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m12-part-1-debug), part 1: a new look for all menus, and a library like a 3DS. All three were tested in the simulator only. The owner asked for ten questions about both on 2027-01-01, and their answers say how it should be. Nothing of Milestone 12 has run on their Thor yet.
 
 **Update 1 of part 2** is published since 2027-01-02. The owner asked on 2027-01-02 why the dark look is not as see-through as the sketch that they had chosen. The picture of the game behind the menus was blurred about five times as much. Now it is like the sketch. It is in `ui/menu/Backdrop.kt` (`Glass`), and pictures of before and after went to the owner. The same build fixes a real fault of the published parts 1 and 2: after sleep, the library could freeze on the upper panel and take no keys (`Shelf.reveal` in `ui/romlist/Shelf.kt`).
 
@@ -64,7 +64,7 @@ What the parts before it changed is in the [progress file](docs/PROGRESS.md).
 
 ## 3. Build status
 
-**Milestone 8, part 3 builds without errors** (a09296ab, debug, for the processor type of the simulator). The unit tests, all eleven parts of `tools/letters/test_letters.py` and 97 of 97 checks of `tools/letters/scene_test.py` passed. **Not run yet with this code:** the build for all processor types, `test_letters.py --checked`, and every other test of the project. What follows is about the newest release.
+**Milestone 8, part 3 builds without errors** (a09296ab, debug, for all three processor types, SHA-256 `bdbaba0e8f83af943a95fd7973d55779af69804d4df360f73d0901f256d2ee61`). With this file, 101 unit tests, all eleven parts of `tools/letters/test_letters.py` (also with `--checked`), `tools/letters/scene_test.py` and `tools/menu/menu_test.py` passed. The other tests of the project did not run with it, because the owner wanted it published at once. What follows is about the release before it.
 
 Passing. The newest build is update 1 of part 2, from 60da74a5 for all processor types, SHA-256 `d05b6d8265c4ccfc5f4f28500ae7f11e4f0426a97937cea67c6988e32a145ff9`. Its tests are in the [test report](docs/TESTS.md#milestone-12-part-2-update-1--a-clearer-glass).
 
@@ -110,11 +110,10 @@ Every test passed on this file. The [test report](docs/TESTS.md#milestone-12-par
 
 ## 5. Exact next step
 
-**First finish Milestone 8, part 3:**
+**Milestone 8, part 3 is published. The owner said "Nothing else", so start nothing new before they say so.**
 
-1. Hear what the owner says about the picture of the four looks (sent on 2027-01-02, private because it is from their games). Change size or thickness in `Alphabet::Fit` if they want that.
-2. Build for all processor types, run `tools/letters/test_letters.py --checked` and all other tests from the [list of the last release](docs/TESTS.md#milestone-12-part-2-update-1--a-clearer-glass), and write the results into the [test report](docs/TESTS.md#milestone-8-part-3--remastered-and-re-game).
-3. Publish it as `twinleaf-m8-part-3-debug` after their yes. They have not given it. The five checks for the Thor are in the test report.
+1. Hear what they say about the letters on the Thor. The five checks are in the [test report](docs/TESTS.md#milestone-8-part-3--remastered-and-re-game). Size and thickness are in `Alphabet::Fit`.
+2. With the next build, run all tests from the [list of the release before](docs/TESTS.md#milestone-12-part-2-update-1--a-clearer-glass) again.
 
 Then comes what was planned before:
 

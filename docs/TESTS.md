@@ -1996,7 +1996,7 @@ The first run of the day had many failures, and they were my own doing. A second
 
 ## Milestone 8, part 3 · Remastered and Re-Game
 
-App code [a09296ab](https://github.com/aquabender/dsEmuRemastered/commit/a09296ab). The owner said yes to publishing it on 2027-01-02. The file with all three processor types has the SHA-256 `bdbaba0e8f83af943a95fd7973d55779af69804d4df360f73d0901f256d2ee61`. The tests below ran with this file in the simulator.
+App code [a09296ab](https://github.com/aquabender/dsEmuRemastered/commit/a09296ab). It is [published](https://github.com/aquabender/dsEmuRemastered/releases/tag/twinleaf-m8-part-3-debug) since 2027-01-02. Both files were read back from the public links, and their hashes match. The file with all three processor types has the SHA-256 `bdbaba0e8f83af943a95fd7973d55779af69804d4df360f73d0901f256d2ee61`. The tests below ran with this file in the simulator.
 
 ![The same text with Original, Smooth, Remastered and Re-Game](avd/letter-looks.jpg)
 
