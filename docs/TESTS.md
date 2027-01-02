@@ -1996,7 +1996,7 @@ The first run of the day had many failures, and they were my own doing. A second
 
 ## Milestone 8, part 3 · Remastered and Re-Game
 
-App code [a09296ab](https://github.com/aquabender/dsEmuRemastered/commit/a09296ab). It is not published yet. Everything here ran in the simulator, with a build for its processor type.
+App code [a09296ab](https://github.com/aquabender/dsEmuRemastered/commit/a09296ab). The owner said yes to publishing it on 2027-01-02. The file with all three processor types has the SHA-256 `bdbaba0e8f83af943a95fd7973d55779af69804d4df360f73d0901f256d2ee61`. The tests below ran with this file in the simulator.
 
 ![The same text with Original, Smooth, Remastered and Re-Game](avd/letter-looks.jpg)
 
@@ -2031,11 +2031,14 @@ The ink of all letters of a font, compared with the pixels of the game. 1.00 mea
 
 | Test | Result |
 | --- | --- |
-| Unit tests | All passed |
-| `tools/letters/test_letters.py` | All eleven parts passed |
+| Unit tests | 101 passed |
+| `tools/letters/test_letters.py`, also with `--checked` | All eleven parts passed |
 | `tools/letters/scene_test.py` | 97 of 97 |
+| `tools/menu/menu_test.py` | 81 of 81 |
+| Installed over the published build | 0 of 17 files with settings, profiles, saves and states changed |
+| The new letters in the libraries for all three processor types | 123 of 123 signs in each |
 | The same talk in Spirit Tracks and Professor Layton, in all four looks | Looked at, every letter is right |
-| All other tests of this project, `--checked`, and a build for all processor types | Not run yet with this code |
+| All other tests of this project | Not run with this file. The owner wanted it published at once |
 
 ### Not tested
 
