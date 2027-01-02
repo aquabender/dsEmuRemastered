@@ -68,6 +68,17 @@ class GameData @Inject constructor(
     /** Empty if the folder of the states cannot be opened. Otherwise it has all slots, also those without a state. */
     suspend fun states(rom: Rom): List<SaveStateSlot> = withContext(Dispatchers.IO) { states.getRomSaveStates(rom) }
 
+    /** What [slot] shows, at least [width] pixels wide if it can be. */
+    suspend fun picture(rom: Rom, slot: SaveStateSlot, width: Int): Bitmap? =
+        withContext(Dispatchers.IO) { runCatching { scenes.load(rom, slot, width) }.getOrNull() }
+
+    /** The touch screen of the DS, as it was when [slot] was saved. */
+    suspend fun touchScreen(slot: SaveStateSlot): Bitmap? =
+        withContext(Dispatchers.IO) { runCatching { scenes.loadTouchScreen(slot) }.getOrNull() }
+
+    suspend fun nameState(rom: Rom, slot: SaveStateSlot, name: String?) =
+        withContext(Dispatchers.IO) { states.setRomSaveStateName(rom, slot, name) }
+
     suspend fun deleteState(rom: Rom, slot: SaveStateSlot) = withContext(Dispatchers.IO) { states.deleteRomSaveState(rom, slot) }
 
     suspend fun info(rom: Rom): RomInfo? = withContext(Dispatchers.IO) {

@@ -6,33 +6,52 @@ import android.graphics.BitmapFactory
 import android.net.Uri
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableSharedFlow
+import me.magnum.melonds.domain.model.SaveStateSlot
 import me.magnum.melonds.domain.model.rom.Rom
 import me.magnum.melonds.ui.emulator.render.SceneCamera
 import java.io.File
 import javax.inject.Inject
 
-/** The last scene of each game, for the library. It is only on this device, and the next one takes its place. */
+/** Nobody finds half a picture there, even if the app ends in between. */
+internal fun Bitmap.storeAt(file: File) {
+    file.parentFile?.mkdirs()
+    val next = File(file.path + ".new")
+    next.outputStream().use { compress(Bitmap.CompressFormat.JPEG, 90, it) }
+    next.renameTo(file)
+}
+
+/** The last scene of each game, and those of its states. They are only on this device. */
 class SceneStore @Inject constructor(
     @ApplicationContext private val context: Context,
     private val states: SaveStateScreenshotProvider,
 ) {
     private fun file(rom: Rom) = File(File(context.filesDir, "scenes"), "${rom.uri.hashCode()}.jpg")
 
-    fun save(rom: Rom, scene: Bitmap) {
-        val file = file(rom)
-        file.parentFile?.mkdirs()
-        // Nobody finds half a picture, even if the app ends in between.
-        val next = File(file.path + ".new")
-        next.outputStream().use { scene.compress(Bitmap.CompressFormat.JPEG, 90, it) }
-        next.renameTo(file)
-    }
+    fun save(rom: Rom, scene: Bitmap) = scene.storeAt(file(rom))
 
     /** The last scene, or the better half of the newest picture that a state has. At least [width] pixels wide if it can be. */
     fun load(rom: Rom, width: Int): Bitmap? {
         val scene = file(rom)
         val state = states.getNewestScreenshot(rom)
         if (scene.isFile && (state == null || scene.lastModified() + LATER > state.lastModified())) read(scene, width)?.let { return it }
-        val both = state?.let { read(it, 0) } ?: return null
+        return state?.let(::betterHalf)
+    }
+
+    /** What a [state] of [rom] shows. One of an older build only has the small picture of both screens. */
+    fun load(rom: Rom, state: SaveStateSlot, width: Int): Bitmap? {
+        val scene = states.getSceneFile(rom, state)
+        val saved = state.lastUsedDate?.time ?: 0
+        // An older build would have replaced the state, but not this picture.
+        if (scene.isFile && scene.lastModified() + LATER > saved) read(scene, width)?.let { return it }
+        return state.screenshot?.path?.let { betterHalf(File(it)) }
+    }
+
+    /** The touch screen in the small picture of a [state]. */
+    fun loadTouchScreen(state: SaveStateSlot): Bitmap? =
+        state.screenshot?.path?.let { read(File(it), 0) }?.let { Bitmap.createBitmap(it, 0, it.height / 2, it.width, it.height / 2) }
+
+    private fun betterHalf(screenshot: File): Bitmap? {
+        val both = read(screenshot, 0) ?: return null
         val halves = listOf(0, both.height / 2).map { Bitmap.createBitmap(both, 0, it, both.width, both.height / 2) }
         return halves.maxBy { SceneCamera.variety(it) }
     }

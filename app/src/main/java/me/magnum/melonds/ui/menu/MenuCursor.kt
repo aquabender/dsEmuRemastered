@@ -27,6 +27,14 @@ internal class MenuCursor {
         column = rows[row][place]
     }
 
+    /** What the pad was on is somewhere else now. */
+    fun follow(row: Int, place: Int) {
+        if (row == this.row && place == this.place) return
+        this.row = row
+        this.place = place
+        column = null
+    }
+
     fun vertical(by: Int, rows: List<List<Int>>) {
         row = (row + by).coerceIn(-1, rows.lastIndex)
         val places = rows.getOrNull(row).orEmpty()

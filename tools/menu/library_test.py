@@ -546,8 +546,8 @@ def saved_states():
     states.start()
     shows('teal')
     press(L3, wait=1)
-    press(R1, A, wait=2)  # a quick save of the first banner
-    until(lambda: Screen().has('Quick save: Load'))
+    press(RIGHT, A, wait=1)  # a quick save of the first banner
+    until(lambda: Screen().has('Quick load, Just now'))
     press(B, wait=.6)
     palette()
     shows('crimson')

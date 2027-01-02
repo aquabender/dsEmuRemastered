@@ -25,6 +25,13 @@ class FileSystemSaveStatesRepository(
     private val uriHandler: UriHandler
 ) : SaveStatesRepository {
 
+    private val names = context.getSharedPreferences("state_names", Context.MODE_PRIVATE)
+
+    private fun nameKey(rom: Rom, slot: SaveStateSlot) = "${rom.uri.hashCode()}-${slot.slot}"
+
+    override fun setRomSaveStateName(rom: Rom, saveState: SaveStateSlot, name: String?) =
+        names.edit().putString(nameKey(rom, saveState), name).apply()
+
     override fun getRomSaveStates(rom: Rom): List<SaveStateSlot> {
         val saveStateDirectoryDocument = getSaveStateDirectoryDocument(rom) ?: return emptyList()
         val romFileName = getRomFileNameWithoutExtension(rom) ?: return emptyList()
@@ -39,7 +46,7 @@ class FileSystemSaveStatesRepository(
                 val slotNumber = fileName.last().digitToInt()
                 val slot = SaveStateSlot(slotNumber, true, Date(it.lastModified()), null)
                 val screenshotUri = saveStateScreenshotProvider.getRomSaveStateScreenshotUri(rom, slot)
-                saveStateSlots[slotNumber] = slot.copy(screenshot = screenshotUri)
+                saveStateSlots[slotNumber] = slot.copy(screenshot = screenshotUri, name = names.getString(nameKey(rom, slot), null))
             }
         }
         if (getWaitingState(rom, SaveStateSlot.LEFT_OFF_SLOT) != null) {
@@ -126,6 +133,10 @@ class FileSystemSaveStatesRepository(
         saveStateScreenshotProvider.saveRomSaveStateScreenshot(rom, saveState, screenshot)
     }
 
+    override fun setRomSaveStateScene(rom: Rom, saveState: SaveStateSlot, scene: Bitmap) {
+        scene.storeAt(saveStateScreenshotProvider.getSceneFile(rom, saveState))
+    }
+
     override fun deleteRomSaveStateScreenshot(rom: Rom, saveState: SaveStateSlot) {
         saveStateScreenshotProvider.deleteRomSaveStateScreenshot(rom, saveState)
     }
@@ -144,6 +155,7 @@ class FileSystemSaveStatesRepository(
 
         saveStateFile?.delete()
         saveStateScreenshotProvider.deleteRomSaveStateScreenshot(rom, saveState)
+        setRomSaveStateName(rom, saveState, null)
     }
 
     private fun getRomSaveStateDocument(rom: Rom, slot: Int): DocumentFile? {

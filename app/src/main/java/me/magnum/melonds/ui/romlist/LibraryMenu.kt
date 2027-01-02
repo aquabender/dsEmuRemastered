@@ -5,12 +5,12 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
 import android.view.Gravity
-import android.view.WindowManager
+import android.view.View
 import android.widget.FrameLayout
+import android.widget.LinearLayout
 import androidx.activity.ComponentActivity
 import androidx.activity.result.ActivityResultCaller
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.appcompat.app.AlertDialog
 import androidx.documentfile.provider.DocumentFile
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -21,7 +21,6 @@ import kotlinx.coroutines.withContext
 import me.magnum.melonds.R
 import me.magnum.melonds.common.Permission
 import me.magnum.melonds.common.contracts.FilePickerContract
-import me.magnum.melonds.databinding.DialogTextInputBinding
 import me.magnum.melonds.domain.model.ConsoleType
 import me.magnum.melonds.domain.model.SaveStateSlot
 import me.magnum.melonds.domain.model.rom.Rom
@@ -30,8 +29,8 @@ import me.magnum.melonds.domain.model.rom.config.RomGbaSlotConfig
 import me.magnum.melonds.domain.model.rom.config.RuntimeConsoleType
 import me.magnum.melonds.domain.model.rom.config.RuntimeMicSource
 import me.magnum.melonds.parcelables.RomParcelable
-import me.magnum.melonds.profiles.Field
 import me.magnum.melonds.profiles.GameIdentity
+import me.magnum.melonds.profiles.TwinUi
 import me.magnum.melonds.ui.emulator.EmulatorActivity
 import me.magnum.melonds.ui.layouts.LayoutSelectorActivity
 import me.magnum.melonds.ui.menu.GameData
@@ -43,6 +42,7 @@ import me.magnum.melonds.ui.menu.MenuResults
 import me.magnum.melonds.ui.menu.PageBuilder
 import me.magnum.melonds.ui.menu.Press
 import me.magnum.melonds.ui.menu.TabbedMenu
+import me.magnum.melonds.ui.menu.Wrap
 import me.magnum.melonds.ui.menu.title
 import me.magnum.melonds.ui.romdetails.RomDetailsActivity
 import java.util.UUID
@@ -179,7 +179,7 @@ internal class LibraryMenu(
     /** The touch screen in the newest picture of the game. */
     override suspend fun takeTouchPicture(): Bitmap? {
         val newest = data.states(rom).filter { it.screenshot != null }.maxByOrNull { it.lastUsedDate?.time ?: 0 } ?: return null
-        return picture(newest)?.let { Bitmap.createBitmap(it, 0, it.height / 2, it.width, it.height / 2) }
+        return data.touchScreen(newest)
     }
 
     private fun header() = cart.let { cart ->
@@ -231,8 +231,8 @@ internal class LibraryMenu(
             addView(GameIcon(ui, 60).apply { show(icon) }, FrameLayout.LayoutParams(ui.dp(60), ui.dp(60), Gravity.CENTER))
         }
         val play = Press("Play", R.drawable.menu_play, primary = true) { library.play(rom) }
-        val (view, stops) = if (place != null) {
-            stateCard(picture, "Where you left off", describe(place.lastUsedDate) ?: "", listOf(play,
+        if (place != null) {
+            card(picture, "Where you left off", describe(place.lastUsedDate) ?: "", listOf(play,
                 Press("Start over", question = "Give up this place and start over?") { library.play(rom, EmulatorActivity.START_OVER) }))
         } else {
             val reason = obstacle ?: when {
@@ -240,29 +240,33 @@ internal class LibraryMenu(
                 slots == null -> "Looking for the place where you left off…"
                 else -> "You have not left this game anywhere yet"
             }
-            stateCard(picture, "From the beginning", reason, listOf(play))
+            card(picture, "From the beginning", reason, listOf(play))
         }
-        add(view, stops, gap = 0)
+    }
+
+    private fun PageBuilder.card(picture: View, name: String, note: String, presses: List<Press>) {
+        val words = words(name, note)
+        val buttons = presses.map { button(it, words.ask, name) }
+        add(with(ui) {
+            row().apply {
+                setPadding(dp(10), dp(10), dp(10), dp(10 + TwinUi.SHADE))
+                background = sheet()
+                addView(picture, LinearLayout.LayoutParams(dp(120), dp(90)))
+                addView(column().apply {
+                    setPadding(dp(14), 0, 0, 0)
+                    addView(words.view)
+                    addView(Wrap(this@with, gap = 6).apply { buttons.forEach(::addView) },
+                        LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
+                }, LinearLayout.LayoutParams(0, -2, 1f))
+            }
+        }, buttons.map(::stop))
     }
 
     private fun rename() {
-        // The lower panel does not lie under a question that is open on the upper one.
-        if (!host.hasWindowFocus()) return
-        val field = DialogTextInputBinding.inflate(host.layoutInflater)
-        field.editText.setText(rom.title)
-        field.editText.selectAll()
-        fun use(name: String?) = change(rom.config.copy(customName = name?.takeIf { it.isNotEmpty() && it != rom.name }))
-        AlertDialog.Builder(host)
-            .setTitle(R.string.name_of_game)
-            .setView(field.root)
-            .setPositiveButton(R.string.ok) { _, _ -> use(field.editText.text.toString().trim()) }
-            .setNegativeButton(R.string.cancel, null)
-            .apply { if (rom.config.customName != null) setNeutralButton(R.string.original_name) { _, _ -> use(null) } }
-            .create().apply {
-                window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE)
-                show()
-            }
-        field.editText.requestFocus()
+        val original = if (rom.config.customName != null) host.getString(R.string.original_name) else null
+        askName(host.getString(R.string.name_of_game), rom.title, original) { name ->
+            change(rom.config.copy(customName = name?.takeIf { it != rom.name }))
+        }
     }
 
     /** Comes back if the slot is a game again. */
@@ -320,7 +324,7 @@ internal class LibraryMenu(
         val saved = slots.filter { it.exists }
         if (saved.isEmpty()) return text("There are no states of this game yet. Its menu saves them while it runs.")
         stateCards(saved) { slot ->
-            listOfNotNull(if (obstacle == null) Press("Play from here", primary = true) { library.play(rom, slot.slot) } else null, deletion(slot))
+            listOfNotNull(if (obstacle == null) Press("Play from here", primary = true) { library.play(rom, slot.slot) } else null, naming(slot), deletion(slot))
         }
     }
 

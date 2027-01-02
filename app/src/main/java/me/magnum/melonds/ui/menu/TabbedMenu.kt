@@ -43,6 +43,8 @@ internal class TabbedMenu(
     hint: String,
     /** The page to begin with. */
     start: Int = 0,
+    /** What the player has put on the first page. Null if that is not possible. */
+    private val pins: Pins? = null,
     /** Moves the picture of the whole host to a part of it, or back with null. */
     private val shrinkPicture: (Area?) -> Unit = {},
     private val leave: () -> Unit,
@@ -85,8 +87,25 @@ internal class TabbedMenu(
     var hint = hint
         set(value) {
             field = value
-            if (mounted) hints.text = ui.keys(value)
+            if (mounted) tellKeys()
         }
+
+    private fun tellKeys() {
+        hints.text = ui.keys(if (lines.any { it.pin != null }) "$hint       X   Pin" else hint)
+    }
+
+    private val keysAgain = Runnable { if (mounted) tellKeys() }
+
+    /** A setting has come to the first page or has left it. The line at the bottom says so for a moment. */
+    private fun tellPin(pin: String) {
+        if (!mounted) return
+        fill()
+        val title = pin.substringAfter('/')
+        val first = pages[0].name
+        hints.text = if (pins != null && pin in pins) "$title is in the $first tab now" else "$title is not in the $first tab any more"
+        hints.removeCallbacks(keysAgain)
+        hints.postDelayed(keysAgain, 3000)
+    }
 
     /** What the game shows, for the dark look. It may come a moment later than the menu. */
     var picture: Bitmap? = null
@@ -99,6 +118,7 @@ internal class TabbedMenu(
         }
 
     init {
+        pins?.told = ::tellPin
         activity.addContentView(cover, TwinUi.fill)
         cover.requestFocus()
         cover.setOnTouchListener { _, event ->
@@ -314,7 +334,7 @@ internal class TabbedMenu(
     }
 
     private fun fill() {
-        val builder = PageBuilder(ui, width, ::refresh)
+        val builder = PageBuilder(ui, width, ::refresh, page, pins)
         page.fill(builder)
         side.removeAllViews()
         val beside = builder.side
@@ -330,10 +350,18 @@ internal class TabbedMenu(
         scroll.addView(builder.column)
         column = builder.column
         // A choice can add rows above its own, or take some away. The pad stays on it.
-        val title = lines.getOrNull(cursor.row)?.title
+        val row = cursor.row
+        val title = lines.getOrNull(row)?.title
+        val name = stop()?.name
         lines = builder.lines
         cursor.fit(lines.map { it.stops.size }, lines.indices.filter { title != null && lines[it].title == title })
+        if (name != null) lines.forEachIndexed { index, line ->
+            val place = line.stops.indexOfFirst { it.name == name }
+            if (place >= 0) cursor.follow(index, place)
+        }
         point()
+        if (framed && cursor.row != row) scroll.post { if (mounted) reveal() }
+        tellKeys()
     }
 
     /** The pad goes on where the finger was. */
@@ -410,6 +438,11 @@ internal class TabbedMenu(
                     } else {
                         stop()?.press?.invoke()
                     }
+                }
+                KeyEvent.KEYCODE_BUTTON_X -> {
+                    if (framed) lines.getOrNull(cursor.row)?.pin?.let { pins?.toggle(it) }
+                    framed = true
+                    point()
                 }
                 KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_ESCAPE -> leave()
             }

@@ -2,12 +2,12 @@ package me.magnum.melonds.ui.menu
 
 import android.graphics.Color
 import android.graphics.drawable.Drawable
-import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.view.isVisible
+import me.magnum.melonds.R
 import me.magnum.melonds.profiles.TwinUi
 import kotlin.math.ceil
 
@@ -17,6 +17,8 @@ internal class MenuPage(
     val icon: Int,
     /** Gets the left stick. The cursor does too, unless this returns true. */
     val stick: ((Float, Float) -> Boolean)? = null,
+    /** Whether the player can have its settings on the first page too. */
+    val canPin: Boolean = false,
     val fill: PageBuilder.() -> Unit,
 )
 
@@ -26,23 +28,37 @@ internal class Press(
     val icon: Int = 0,
     val primary: Boolean = false,
     val question: String? = null,
+    /** For a screen reader. A button with only an icon needs it. */
+    val says: String = label,
     val action: () -> Unit,
 )
 
 /** Builds one page. The pad can reach whatever has a stop in [lines]. */
-internal class PageBuilder(val ui: TwinUi, val width: Int, private val refresh: () -> Unit) {
-    class Line(val view: View, val stops: List<Stop>, val title: String? = null)
+internal class PageBuilder(
+    val ui: TwinUi,
+    val width: Int,
+    private val refresh: () -> Unit,
+    private val page: MenuPage? = null,
+    private val pins: Pins? = null,
+    /** If this is not null, only the settings with these titles are built. */
+    private val only: Set<String>? = null,
+) {
+    /** With a [pin], the player can have the setting on the first page, or take it away from there. */
+    class Line(val view: View, val stops: List<Stop>, val title: String? = null, val pin: String? = null)
 
     /** A title with a note. [write] changes the note. [ask] puts a question in its place, and null brings the note back. */
-    class Words(val title: String, val view: View, val write: (String) -> Unit, val ask: (String?) -> Unit)
+    class Words(val title: String, val label: TextView, val view: View, val write: (String) -> Unit, val ask: (String?) -> Unit)
 
     val column = ui.column()
     val lines = mutableListOf<Line>()
     /** Stays in place beside the page. A narrow panel has it above the first row. */
     var side: View? = null
     val wide get() = width >= 560
+    /** False if this only builds a few settings of a page, for another one. */
+    val whole get() = only == null
 
     fun add(view: View, stops: List<Stop> = emptyList(), gap: Int = 4) {
+        if (!whole) return
         with(ui) { column.place(view, gap = gap) }
         if (stops.isNotEmpty()) lines.add(Line(view, stops))
     }
@@ -51,9 +67,34 @@ internal class PageBuilder(val ui: TwinUi, val width: Int, private val refresh: 
 
     private fun row(words: Words, control: View?, vararg stops: Stop): View {
         val view = SettingRow(ui, words.view, control)
+        if (only != null && words.title !in only) return view
         with(ui) { column.place(view, gap = 3) }
-        if (stops.isNotEmpty()) lines.add(Line(view, stops.asList(), words.title))
+        if (stops.isEmpty()) return view
+        val pin = if (pins != null && page?.canPin == true) "${page.name}/${words.title}" else null
+        if (pins != null && pin != null) {
+            if (pin in pins) words.label.apply {
+                layoutParams = LinearLayout.LayoutParams(-2, -2)
+                setCompoundDrawables(null, null, ui.icon(R.drawable.menu_pin, 15, ui.soft), null)
+                compoundDrawablePadding = ui.dp(6)
+                contentDescription = "${words.title}, pinned"
+            }
+            view.setOnLongClickListener {
+                pins.toggle(pin)
+                true
+            }
+        }
+        lines.add(Line(view, stops.asList(), words.title, pin))
         return view
+    }
+
+    /** The pinned settings of [other]. They are the same as over there, and its own page builds them. */
+    fun pinned(other: MenuPage) {
+        val titles = pins?.of(other.name).orEmpty()
+        if (titles.isEmpty()) return
+        val few = PageBuilder(ui, width, refresh, other, pins, titles).also(other.fill)
+        if (few.lines.isEmpty()) return
+        with(ui) { column.place(few.column, gap = 0) }
+        lines.addAll(few.lines)
     }
 
     fun words(title: String, about: String?): Words {
@@ -62,11 +103,12 @@ internal class PageBuilder(val ui: TwinUi, val width: Int, private val refresh: 
             setPadding(0, ui.dp(1), 0, 0)
             isVisible = !note.isNullOrEmpty()
         }
+        val label = ui.label(title, 16, ui.ink, true).apply { setPadding(0, 0, 0, 0) }
         val view = ui.column().apply {
-            addView(ui.label(title, 16, ui.ink, true).apply { setPadding(0, 0, 0, 0) })
+            addView(label)
             addView(below)
         }
-        return Words(title, view, { note = it; below.text = it }) { question ->
+        return Words(title, label, view, { note = it; below.text = it }) { question ->
             below.minHeight = below.height
             below.text = question ?: note
             below.setTextColor(if (question == null) ui.soft else ui.red)
@@ -164,7 +206,7 @@ internal class PageBuilder(val ui: TwinUi, val width: Int, private val refresh: 
         if (press.question != null && ask == null && press.icon == 0) view.minWidth = maxOf(view.minWidth,
             view.paddingLeft + view.paddingRight + ceil(view.paint.measureText(press.question)).toInt())
         view.isFocusable = false
-        if (of != null) view.contentDescription = "$of: ${press.label.ifEmpty { "Delete" }}"
+        if (of != null) view.contentDescription = "$of: ${press.says}"
         return view
     }
 }

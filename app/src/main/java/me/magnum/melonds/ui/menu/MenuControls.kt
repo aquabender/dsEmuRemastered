@@ -16,8 +16,11 @@ import androidx.core.view.children
 import me.magnum.melonds.profiles.TwinUi
 import kotlin.math.roundToInt
 
-/** A place that the pad can reach. [press] is A. [turn] gets -1 for left and 1 for right. Without it the pad moves on. */
-internal class Stop(val view: View, val turn: ((Int) -> Unit)? = null, val press: () -> Unit)
+/**
+ * A place that the pad can reach. [press] is A. [turn] gets -1 for left and 1 for right. Without it the pad moves on.
+ * The pad goes along with one that has a [name] when it is somewhere else on the page after a change.
+ */
+internal class Stop(val view: View, val turn: ((Int) -> Unit)? = null, val name: String? = null, val press: () -> Unit)
 
 /** One choice out of a few, as a pill. The menu draws the page again after a choice. */
 @SuppressLint("ViewConstructor")

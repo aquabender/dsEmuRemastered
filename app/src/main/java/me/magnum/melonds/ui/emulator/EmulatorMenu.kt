@@ -1,9 +1,11 @@
 package me.magnum.melonds.ui.emulator
 
 import android.graphics.Bitmap
+import android.graphics.Color
 import android.net.Uri
 import android.view.Gravity
-import android.view.View
+import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
 import androidx.activity.result.ActivityResultCaller
 import androidx.activity.result.contract.ActivityResultContracts
@@ -28,8 +30,13 @@ import me.magnum.melonds.ui.menu.MenuHeader
 import me.magnum.melonds.ui.menu.MenuPage
 import me.magnum.melonds.ui.menu.MenuResults
 import me.magnum.melonds.ui.menu.PageBuilder
+import me.magnum.melonds.ui.menu.Pins
 import me.magnum.melonds.ui.menu.Press
+import me.magnum.melonds.ui.menu.ScreenPicture
 import me.magnum.melonds.ui.menu.TabbedMenu
+import me.magnum.melonds.ui.menu.age
+import me.magnum.melonds.ui.menu.largeButton
+import me.magnum.melonds.ui.menu.stateCard
 import me.magnum.melonds.ui.menu.title
 
 internal class EmulatorResults(caller: ActivityResultCaller, tell: (EmulatorMenu.() -> Unit) -> Unit) : MenuResults<EmulatorMenu>(caller, tell) {
@@ -54,20 +61,20 @@ internal class EmulatorMenu(private val activity: EmulatorActivity) : GameMenu(a
     private val pages = listOfNotNull(
         MenuPage("Games", R.drawable.menu_games) { games() },
         rom?.let { MenuPage("States", R.drawable.menu_states) { states() } },
-        MenuPage("Display", R.drawable.menu_display) { display() },
-        rom?.let { MenuPage("Graphics", R.drawable.menu_graphics) { graphics() } },
-        MenuPage("Sound", R.drawable.menu_sound) { sound() },
-        MenuPage("Controls", R.drawable.menu_controls, ::moveStick) { controls() },
+        MenuPage("Display", R.drawable.menu_display, canPin = true) { display() },
+        rom?.let { MenuPage("Graphics", R.drawable.menu_graphics, canPin = true) { graphics() } },
+        MenuPage("Sound", R.drawable.menu_sound, canPin = true) { sound() },
+        MenuPage("Controls", R.drawable.menu_controls, ::moveStick, canPin = true) { controls() },
         rom?.let { MenuPage("Cheats", R.drawable.menu_cheats) { cheats() } },
         rom?.let { MenuPage("Packs", R.drawable.menu_packs) { packs() } },
         rom?.let { MenuPage("Textures", R.drawable.menu_textures) { textures() } },
-        MenuPage("System", R.drawable.menu_system) {
+        MenuPage("System", R.drawable.menu_system, canPin = true) {
             MelonEmulator.takeShaderProblem()?.let { CrashReport.problem("The graphics chip cannot draw a part of the picture", it) }
             system("press Reset in the Games tab")
         },
     )
     override val menu = TabbedMenu(activity, pages, ::header, "L1  R1   Change tab       A   Choose       B   Resume",
-        shrinkPicture = activity::shrinkPicture) {
+        pins = Pins(activity), shrinkPicture = activity::shrinkPicture) {
         activity.closeMenu(model::resumeEmulator)
     }
 
@@ -105,38 +112,68 @@ internal class EmulatorMenu(private val activity: EmulatorActivity) : GameMenu(a
         MenuHeader(title, listOf(rom?.developerName) + cart?.badges.orEmpty() + cart?.id, icon)
     }
 
+    /** What is needed most, without a way through the tabs. */
     private fun PageBuilder.games() {
-        val columns = maxOf(2, minOf(5, (width - 52) / 180))
-        val cards = mutableListOf(card(icon, title, game?.cart, rom?.developerName.orEmpty(), true,
-            Press("Resume", R.drawable.menu_play, primary = true) { activity.closeMenu(model::resumeEmulator) }))
-        recent.mapTo(cards) { entry ->
-            card(entry.icon, entry.rom.title, entry.cart, entry.rom.developerName, false,
-                Press("Play", R.drawable.menu_play, primary = true, question = "Stop and play?") { play(entry.rom) })
-        }
-        val size = minOf(190, (width - 60) / columns - 10)
-        fun show(views: List<View>) = views.chunked(columns).forEach { group ->
-            val line = ui.row().apply { gravity = Gravity.CENTER_HORIZONTAL }
-            for (view in group) line.addView(view, LinearLayout.LayoutParams(ui.dp(size), -1).apply {
-                setMargins(ui.dp(5), 0, ui.dp(5), 0)
-            })
-            add(line, group.map(::stop))
-        }
-        // Beside the game, the cards need more rows. What is for the running game stays near its card then.
-        val first = if (menu.beside) 1 else cards.size
-        show(cards.take(first))
+        quick()
         buttons(*listOfNotNull(
             Press("Reset", question = "Reset now?") { activity.closeMenu(model::resetEmulator) },
             Press("Stop", question = "Stop the game?") { activity.closeMenu { model.exitEmulator() } },
             if (model.hasAchievements) Press("Achievements") { activity.closeMenu(model::openAchievements) } else null,
         ).toTypedArray())
-        show(cards.drop(first))
+        section("Pinned. X on a setting, or a finger that stays on it, pins it here or takes it away")
+        pages.forEach(::pinned)
+        others()
     }
 
-    private fun PageBuilder.card(icon: Bitmap?, name: String, cart: CartInfo?, maker: String, running: Boolean, press: Press) =
+    private fun PageBuilder.quick() {
+        val tiles = mutableListOf(ui.largeButton("Resume", "Go on playing", R.drawable.menu_play, primary = true) {
+            activity.closeMenu(model::resumeEmulator)
+        })
+        if (rom != null) {
+            if (slots == null) loadSlots()
+            val slot = slots?.find { it.slot == SaveStateSlot.QUICK_SAVE_SLOT }
+            val state = slot?.takeIf { it.exists }
+            tiles += ui.largeButton("Quick save", quickNote, R.drawable.menu_save, on = slot != null) {
+                slot?.let { save(it) { saved -> quickNote = if (saved) "Saved" else "Not saved" } }
+            }
+            val age = when {
+                !canLoadStates -> "Not in hardcore mode"
+                state != null -> state.lastUsedDate?.let { age(it) }.orEmpty()
+                else -> if (slots == null) "" else "Nothing saved yet"
+            }
+            tiles += ui.largeButton("Quick load", age, R.drawable.menu_load, state?.takeIf { it.screenshot != null }?.let { statePicture(it, 8) },
+                on = state != null && canLoadStates) {
+                state?.let(::load)
+            }
+        }
+        val line = ui.row()
+        for (tile in tiles) line.addView(tile, LinearLayout.LayoutParams(0, -1, 1f).apply { setMargins(ui.dp(4), ui.dp(4), ui.dp(4), ui.dp(4)) })
+        add(line, tiles.filter { it.isEnabled }.map(::stop), gap = 0)
+    }
+
+    private fun PageBuilder.others() {
+        if (recent.isEmpty()) return
+        section("Other games")
+        val columns = maxOf(2, minOf(5, (width - 52) / 180))
+        val size = minOf(190, (width - 60) / columns - 10)
+        for (group in recent.chunked(columns)) {
+            val cards = group.map { entry ->
+                card(entry.icon, entry.rom.title, entry.cart, entry.rom.developerName,
+                    Press("Play", R.drawable.menu_play, primary = true, question = "Stop and play?") { play(entry.rom) })
+            }
+            val line = ui.row().apply { gravity = Gravity.CENTER_HORIZONTAL }
+            for (view in cards) line.addView(view, LinearLayout.LayoutParams(ui.dp(size), -1).apply {
+                setMargins(ui.dp(5), 0, ui.dp(5), 0)
+            })
+            add(line, cards.map(::stop))
+        }
+    }
+
+    private fun PageBuilder.card(icon: Bitmap?, name: String, cart: CartInfo?, maker: String, press: Press) =
         GameCard(ui, button(press), ui.ring(18)).apply {
             show(icon, data.smoothIcons)
             title(name)
-            facts(maker, cart, if (running) "Running" else null)
+            facts(maker, cart, null)
             setOnClickListener { button.performClick() }
         }
 
@@ -152,23 +189,49 @@ internal class EmulatorMenu(private val activity: EmulatorActivity) : GameMenu(a
             action("Rewind", "Pick a moment from the last ${rewindSeconds()} seconds",
                 Press("Open") { activity.closeMenu(model::onOpenRewind) })
         }
-        // The place where the game was left comes last, if there is one.
-        stateCards(slots.filter { it.exists || it.slot != SaveStateSlot.LEFT_OFF_SLOT }) { slot ->
+        // A new state is always made at the same place, and shows up beside it then.
+        val free = slots.firstOrNull { !it.exists && it.canHaveName }
+        if (free == null) text("All eight places have a state. Save over one of them, or delete one.")
+        stateCards(slots.filter { it.exists }, free?.let { newState(it) }) { slot ->
             listOfNotNull(
-                if (slot.exists && canLoadStates) Press("Load", primary = true) {
-                    activity.closeMenu { model.loadStateFromSlot(slot) }
-                } else null,
-                if (slot.slot != SaveStateSlot.LEFT_OFF_SLOT) Press("Save", question = if (slot.exists) "Replace this state?" else null) {
-                    scope.launch {
-                        model.saveStateToSlot(slot)
-                        forgetPicture(slot)
-                        loadSlots()
-                    }
-                } else null,
-                if (slot.exists) deletion(slot) else null,
+                if (canLoadStates) Press("Load", primary = true) { load(slot) } else null,
+                if (slot.slot != SaveStateSlot.LEFT_OFF_SLOT) Press("Save", question = "Replace this state?") { save(slot) } else null,
+                naming(slot),
+                deletion(slot),
             )
         }
     }
+
+    /** It shows what the state will show. */
+    private fun PageBuilder.newState(slot: SaveStateSlot) = stateCard("new", ScreenPicture(ui).apply {
+        image.setImageBitmap(menu.picture)
+        image.alpha = .4f
+        addView(ImageView(context).apply {
+            setImageDrawable(ui.icon(R.drawable.menu_add, 44, Color.WHITE))
+            scaleType = ImageView.ScaleType.CENTER
+        }, FrameLayout.LayoutParams(-1, -1))
+    }, "New state", describe(slot), listOf(Press("Save", primary = true) { save(slot) }))
+
+    private var quickNote = "Keep this place"
+    private var saving = false
+
+    /** The menu stays open, with the new state in it. */
+    private fun save(slot: SaveStateSlot, done: (Boolean) -> Unit = {}) {
+        // A second press must not make a second state.
+        if (saving) return
+        saving = true
+        scope.launch {
+            try {
+                done(model.saveStateToSlot(slot))
+            } finally {
+                saving = false
+            }
+            forgetPicture(slot)
+            loadSlots()
+        }
+    }
+
+    private fun load(slot: SaveStateSlot) = activity.closeMenu { model.loadStateFromSlot(slot) }
 
     private fun PageBuilder.display() {
         screens(activity.screensSwapped) { if (activity.screensSwapped != it) activity.swapScreen() }

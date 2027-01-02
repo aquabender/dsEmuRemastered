@@ -24,7 +24,7 @@ APP = 'io.github.aquabender.twinleaf.dev'
 FOLDER = '/storage/emulated/0/Download/DS'
 SAVES = f'/storage/emulated/0/Android/data/{APP}/files/saves'
 TABS = ['Games', 'States', 'Display', 'Graphics', 'Sound', 'Controls', 'Cheats', 'Packs', 'Textures', 'System']
-UP, DOWN, LEFT, RIGHT, A, B, L1, R1, L3, VIEW = 19, 20, 21, 22, 96, 97, 102, 103, 106, 100
+UP, DOWN, LEFT, RIGHT, A, B, X, L1, R1, L3, VIEW = 19, 20, 21, 22, 96, 97, 99, 102, 103, 106, 100
 passed = failed = 0
 
 
@@ -164,41 +164,83 @@ def has_sound():
 
 
 def games_and_states():
-    shell(f'rm -f {SAVES}/Isle.ml*')
+    shell(f'rm -f {SAVES}/Isle.ml*; run-as {APP} rm -rf files/ss_screenshots shared_prefs/state_names.xml')
     play('')
     title = range(960, 1320, 3), range(200, 270, 3)  # names the view of the scene, on the top screen
     before = Capture().area(*title)
     press(L3, wait=1)
     screen = Screen()
     check('L3 opens the menu with ten tabs', screen.has(*TABS))
-    check('the cursor starts on the running game', 'Resume' in screen.cursor())
-
-    press(R1, A)
-    check('A saves a state and the menu stays open', until(lambda: Screen().has('Quick save: Load', 'Quick save: Delete', 'Slot 1: Save')))
+    check('the cursor starts on Resume', any('Resume' in name for name in screen.cursor()), screen.cursor())
+    check('there is nothing to load quickly yet', screen.has('Quick load, Nothing saved yet'))
+    press(RIGHT, A)
+    check('Quick save keeps the place, and the menu stays open', until(lambda: Screen().has('Quick save, Saved', 'Quick load, Just now')))
     press(B)
     shell(f'input keyevent --longpress {VIEW}')
     time.sleep(.6)
     other = Capture().area(*title)
     check('B goes on with the game', other != before)
     press(L3, wait=1)
-    press(R1, wait=1)
-    press(A, wait=1)
-    check('Load brings the saved moment back and closes the menu', Capture().area(*title) == before)
+    press(RIGHT, RIGHT, A, wait=1)
+    check('Quick load brings the saved moment back and closes the menu', Capture().area(*title) == before)
 
     press(L3, wait=1)
     press(R1, wait=1)
     screen = Screen()
-    screen.tap('Quick save: Save')
-    screen.tap('Quick save: Delete')
+    check('States: a new one comes first', 'New state: Save' in screen.cursor() and screen.has('Quick save: Load'), screen.cursor())
+    press(A)
+    check('States: it takes the first free place', until(lambda: Screen().has('Slot 1: Load', 'Slot 1: Delete', 'New state: Save')))
+    Screen().tap('Slot 1: Rename', wait=1.2)
+    shell('input text North%sCoast')
+    Screen().tap('OK', wait=1)
+    check('States: one can have a name', until(lambda: Screen().has('North Coast: Load', 'Slot 1  ')))
+    screen = Screen()
+    screen.tap('North Coast: Save')
+    screen.tap('North Coast: Delete')
     asked = Screen()
-    check('Delete and Replace ask first', asked.has('Delete this state?', 'Quick save: Load') and not asked.has('Replace this state?'))
-    asked.tap('Quick save: Delete', wait=1.5)
-    check('the second press deletes the state', until(lambda: not Screen().has('Quick save: Load')))
+    check('States: Delete and Replace ask first', asked.has('Delete this state?', 'North Coast: Load') and not asked.has('Replace this state?'))
+    asked.tap('North Coast: Save')
+    Screen().tap('North Coast: Save', wait=1.5)
+    check('States: another one in its place keeps the name', until(lambda: Screen().has('North Coast: Load')))
+    Screen().tap('North Coast: Delete')
+    Screen().tap('North Coast: Delete', wait=1.5)
+    check('States: the second press deletes it', until(lambda: not Screen().has('North Coast')) and Screen().has('Quick save: Load'))
+    Screen().tap('New state: Save', wait=1)
+    check('States: and its name', until(lambda: Screen().has('Slot 1: Load')))
 
     press(L1, DOWN, RIGHT, A)
     check('Stop asks first', Screen().has('Stop the game?'))
     press(A)
     check('the second press ends the game', until(lambda: 'EmulatorActivity' not in in_front()))
+
+
+def pins():
+    """What the player has on the first page."""
+    def hold(text):
+        left, top, right, bottom = Screen().place(text)
+        x, y = (left + right) // 2, (top + bottom) // 2
+        shell(f'input swipe {x} {y} {x} {y} 900')
+        time.sleep(.6)
+    play('')
+    press(L3, wait=1)
+    check('pins: Picture and Volume are there at first', Screen().has('Picture, pinned', 'Volume, pinned', 'X   Pin'))
+    press(R1, R1, R1, R1, DOWN, X)
+    check('pins: X takes Volume away', Screen().has('Volume is not in the Games tab any more') and not Screen().has('Volume, pinned'))
+    press(DOWN, X)
+    check('pins: X brings another setting', Screen().has('Interpolation is in the Games tab now', 'Interpolation, pinned'))
+    press(L1, L1, L1, L1, wait=.6)
+    screen = Screen()
+    check('pins: the first page follows', screen.has('Picture, pinned', 'Interpolation, pinned') and not screen.has('Volume'))
+    press(DOWN, DOWN, DOWN, RIGHT)
+    check('pins: a setting works there as in its own tab', until(lambda: stored(f'{APP}_preferences', 'audio_interpolation') == 'linear'),
+          stored(f'{APP}_preferences', 'audio_interpolation'), Screen().cursor())
+    hold('Interpolation, pinned')
+    check('pins: a finger that stays on it takes it away', until(lambda: not Screen().has('Interpolation, pinned')))
+    Screen().tap('Sound')
+    hold('Bit depth')
+    Screen().tap('Games')
+    check('pins: or brings one', Screen().has('Bit depth, pinned'))
+    shell(f'am force-stop {APP}')
 
 
 def settings():
@@ -345,7 +387,7 @@ def two_panels():
 
 def touch():
     """A finger on the lower panel. Android lists no texts there, so these are places for 1240x1080 at 320 dpi."""
-    display, swapped, whole, one, reset, leave = (420, 180), (1060, 324), (1120, 646), (1120, 782), (470, 792), (1176, 72)
+    display, swapped, whole, one, reset, leave = (420, 180), (1060, 324), (1120, 646), (1120, 782), (470, 546), (1176, 72)
     shell('settings put global overlay_display_devices 1240x1080/320')
     time.sleep(2)
 
@@ -537,7 +579,7 @@ def main():
     forget_played()
     # Rewind adds a row to the States tab.
     shell(f"run-as {APP} sed -i 's/name=\"enable_rewind\" value=\"true\"/name=\"enable_rewind\" value=\"false\"/' shared_prefs/{APP}_preferences.xml")
-    parts = {'games': games_and_states, 'settings': settings, 'speed': speed, 'pad': real_pad, 'panels': two_panels, 'touch': touch, 'launcher': launcher, 'crash': last_crash}
+    parts = {'games': games_and_states, 'pins': pins, 'settings': settings, 'speed': speed, 'pad': real_pad, 'panels': two_panels, 'touch': touch, 'launcher': launcher, 'crash': last_crash}
     for name in sys.argv[2:] or parts:
         parts[name]()
     shell(f'am force-stop {APP}')

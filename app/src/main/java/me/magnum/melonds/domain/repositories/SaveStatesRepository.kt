@@ -21,6 +21,11 @@ interface SaveStatesRepository {
     /** The folder of the states can be slow, so the game may already be over, or even start again, while this runs. */
     fun deliverRomLeftOffState(rom: Rom)
     fun setRomSaveStateScreenshot(rom: Rom, saveState: SaveStateSlot, screenshot: Bitmap)
+    /** One screen, as sharp as the game was drawn. The screenshot is small, and has both. */
+    fun setRomSaveStateScene(rom: Rom, saveState: SaveStateSlot, scene: Bitmap)
+    /** The name stays when another state takes the place, and goes with [deleteRomSaveState] or null. */
+    fun setRomSaveStateName(rom: Rom, saveState: SaveStateSlot, name: String?)
+    /** Takes the scene away too. */
     fun deleteRomSaveStateScreenshot(rom: Rom, saveState: SaveStateSlot)
     fun deleteRomSaveState(rom: Rom, saveState: SaveStateSlot)
 }

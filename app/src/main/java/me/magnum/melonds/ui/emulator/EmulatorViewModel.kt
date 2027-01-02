@@ -436,32 +436,40 @@ class EmulatorViewModel @Inject constructor(
     private fun save(rom: Rom?) {
         val place = rom?.takeIf(::canContinue)
         var scene: Bitmap? = null
+        var placeSaved = false
         savingGame = saveInOrder {
             if (rom != null) scene = takeScene?.invoke()
             // The picture takes one more frame. The files come after it, so that they agree with each other.
             val picture = if (place != null) takePicture() else null
             onDisk { emulatorManager.writeSaveFiles() }
-            if (place != null) savePlace(place, picture)
+            if (place != null) placeSaved = savePlace(place, picture)
         }
         if (rom != null) saveInOrder {
-            scene?.let { onDisk { scenes.save(rom, it) } }
+            scene?.let {
+                onDisk {
+                    scenes.save(rom, it)
+                    if (placeSaved) saveStatesRepository.setRomSaveStateScene(rom, leftOff, it)
+                }
+            }
             scenes.tell(rom)
         }
         // The game can end before this is done. Only the next start waits for it.
         if (place != null) saveInOrder { onDisk { saveStatesRepository.deliverRomLeftOffState(place) } }
     }
 
-    private suspend fun savePlace(rom: Rom, picture: Bitmap?) {
+    private val leftOff = SaveStateSlot(SaveStateSlot.LEFT_OFF_SLOT, true, null, null)
+
+    private suspend fun savePlace(rom: Rom, picture: Bitmap?): Boolean {
         val saved = onDisk { saveStatesRepository.saveRomLeftOffState(rom, emulatorManager::saveState) }
         onDisk {
             crashWatch.end()
             if (saved == true) {
-                val slot = SaveStateSlot(SaveStateSlot.LEFT_OFF_SLOT, true, null, null)
-                saveStatesRepository.deleteRomSaveStateScreenshot(rom, slot)
-                if (picture != null) saveStatesRepository.setRomSaveStateScreenshot(rom, slot, picture)
+                saveStatesRepository.deleteRomSaveStateScreenshot(rom, leftOff)
+                if (picture != null) saveStatesRepository.setRomSaveStateScreenshot(rom, leftOff, picture)
             }
         }
         if (saved != true) _toastEvent.tryEmit(ToastEvent.StateSaveFailed)
+        return saved == true
     }
 
     private fun forgetPlace(rom: Rom) {
@@ -688,11 +696,14 @@ class EmulatorViewModel @Inject constructor(
     }
 
     /** For the menu, which keeps the game paused. Waits for the picture too, unless that needs the game to go on. */
-    suspend fun saveStateToSlot(slot: SaveStateSlot) {
-        val rom = runningRom ?: return
+    suspend fun saveStateToSlot(slot: SaveStateSlot): Boolean {
+        val rom = runningRom ?: return false
+        // The name of a state whose file is gone.
+        if (!slot.exists) saveStatesRepository.setRomSaveStateName(rom, slot, null)
         val picture = saveRomState(rom, slot)
         if (picture == null) _toastEvent.emit(ToastEvent.StateSaveFailed)
         if (canLoadStates) picture?.join()
+        return picture != null
     }
 
     fun loadStateFromSlot(slot: SaveStateSlot) {
@@ -772,6 +783,7 @@ class EmulatorViewModel @Inject constructor(
         // The old picture would be wrong from now on, even if there will be no new one.
         saveStatesRepository.deleteRomSaveStateScreenshot(rom, slot)
         return sessionCoroutineScope.launch {
+            takeScene?.invoke()?.let { withContext(Dispatchers.IO) { saveStatesRepository.setRomSaveStateScene(rom, slot, it) } }
             val picture = takePicture() ?: return@launch
             withContext(Dispatchers.IO) { saveStatesRepository.setRomSaveStateScreenshot(rom, slot, picture) }
         }

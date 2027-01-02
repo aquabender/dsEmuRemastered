@@ -36,6 +36,10 @@ class SaveStateScreenshotProvider(
         }
     }
 
+    /** Where the sharp picture of a state is, if it has one. */
+    fun getSceneFile(rom: Rom, saveState: SaveStateSlot) =
+        File(File(getScreenshotsDir(), rom.uri.hashCode().toString()), "${saveState.slot}.jpg")
+
     fun getNewestScreenshot(rom: Rom): File? =
         File(getScreenshotsDir(), rom.uri.hashCode().toString()).listFiles()?.filter { it.extension == "png" }?.maxByOrNull { it.lastModified() }
 
@@ -44,6 +48,7 @@ class SaveStateScreenshotProvider(
             invalidateScreenshotFile(it)
             it.delete()
         }
+        getSceneFile(rom, saveState).delete()
     }
 
     private fun getRomSaveStateScreenshotFile(rom: Rom, saveState: SaveStateSlot, createDirectoriesIfNeeded: Boolean = false): File? {

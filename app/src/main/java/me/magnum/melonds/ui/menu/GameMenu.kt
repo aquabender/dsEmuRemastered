@@ -2,17 +2,16 @@ package me.magnum.melonds.ui.menu
 
 import android.content.Intent
 import android.content.SharedPreferences
+import android.content.res.Configuration
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.net.Uri
+import android.view.ContextThemeWrapper
 import android.view.Gravity
+import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
-import android.view.ViewGroup
-import android.widget.FrameLayout
-import android.widget.ImageView
+import android.view.WindowManager
 import android.widget.LinearLayout
-import android.widget.Space
 import androidx.activity.ComponentActivity
 import androidx.appcompat.app.AlertDialog
 import androidx.core.content.edit
@@ -28,6 +27,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import me.magnum.melonds.R
+import me.magnum.melonds.databinding.DialogTextInputBinding
 import me.magnum.melonds.domain.model.CheatFolder
 import me.magnum.melonds.domain.model.SaveStateSlot
 import me.magnum.melonds.domain.model.rom.Rom
@@ -180,7 +180,7 @@ internal abstract class GameMenu(
     /** Null until they have been read. */
     protected var slots: List<SaveStateSlot>? = null
         private set
-    private val pictures = mutableMapOf<Int, Pair<SaveStateSlot, Bitmap>>()
+    private val pictures = mutableMapOf<Int, Pair<Date?, Bitmap>>()
 
     protected fun loadSlots() = scope.launch {
         slots = rom?.let { data.states(it) }.orEmpty()
@@ -201,19 +201,15 @@ internal abstract class GameMenu(
 
     protected fun forgetPicture(slot: SaveStateSlot) = pictures.remove(slot.slot)
 
-    /** Two states beside each other if there is room. [presses] are the buttons of each. */
-    protected fun PageBuilder.stateCards(slots: List<SaveStateSlot>, presses: (SaveStateSlot) -> List<Press>) {
-        for (group in slots.chunked(if (wide) 2 else 1)) {
-            val line = ui.row()
-            val stops = group.flatMap { slot ->
-                val (view, stops) = stateCard(statePicture(slot), describe(slot), describe(slot.lastUsedDate) ?: "Empty", presses(slot))
-                with(ui) { line.place(view, 1f) }
-                stops
-            }
-            if (group.size == 1 && wide) with(ui) { line.place(Space(context), 1f) }
-            add(line, stops, gap = 0)
-        }
-    }
+    /** The newest state comes first, and [first] before all of them. [presses] are the buttons of each. */
+    protected fun PageBuilder.stateCards(states: List<SaveStateSlot>, first: StateCard? = null, presses: (SaveStateSlot) -> List<Press>) =
+        // The app keeps the place where the game was left by itself, so that one does not count as the newest.
+        stateCards(listOfNotNull(first) + states.sortedWith(compareBy<SaveStateSlot> { it.slot == SaveStateSlot.LEFT_OFF_SLOT }
+            .thenByDescending { it.lastUsedDate }).map { slot ->
+            val date = describe(slot.lastUsedDate)
+            stateCard("${slot.slot}", statePicture(slot), slot.name ?: describe(slot),
+                listOfNotNull(if (slot.name != null) describe(slot) else null, date).joinToString("  ·  "), presses(slot))
+        })
 
     protected fun describe(slot: SaveStateSlot) = when (slot.slot) {
         SaveStateSlot.QUICK_SAVE_SLOT -> "Quick save"
@@ -224,52 +220,58 @@ internal abstract class GameMenu(
     protected fun describe(date: Date?): String? =
         date?.let(DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT)::format)
 
-    protected fun deletion(slot: SaveStateSlot) = Press("", R.drawable.menu_delete, question = "Delete this state?") {
+    protected fun deletion(slot: SaveStateSlot) = Press("", R.drawable.menu_delete, question = "Delete this state?", says = "Delete") {
         scope.launch {
             rom?.let { runCatching { data.deleteState(it, slot) } }
             loadSlots()
         }
     }
 
-    protected fun PageBuilder.stateCard(picture: View, name: String, note: String, presses: List<Press>): Pair<View, List<Stop>> {
-        val words = words(name, note)
-        val buttons = presses.map { button(it, words.ask, name) }
-        val view = with(ui) {
-            row().apply {
-                setPadding(dp(10), dp(10), dp(10), dp(10 + TwinUi.SHADE))
-                background = sheet()
-                addView(picture, LinearLayout.LayoutParams(dp(60), dp(90)))
-                addView(column().apply {
-                    setPadding(dp(12), 0, 0, 0)
-                    addView(words.view)
-                    addView(Wrap(this@with, gap = 6).apply { buttons.forEach(::addView) },
-                        LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) })
-                }, LinearLayout.LayoutParams(0, -2, 1f))
+    protected fun naming(slot: SaveStateSlot) = if (!slot.canHaveName) null else Press("", R.drawable.menu_edit, says = "Rename") {
+        askName("Name of ${describe(slot)}", slot.name.orEmpty(), if (slot.name != null) "No name" else null) { name ->
+            scope.launch {
+                rom?.let { data.nameState(it, slot, name) }
+                loadSlots()
             }
         }
-        return view to buttons.map(::stop)
     }
 
-    /** Both screens, as they were when the state was saved. */
-    protected fun PageBuilder.statePicture(slot: SaveStateSlot): View = FrameLayout(ui.context).apply {
-        background = ui.tile(0xff22262e.toInt(), radius = 11)
-        clipToOutline = true
-        val image = ImageView(context).apply { scaleType = ImageView.ScaleType.FIT_XY }
-        if (!slot.exists) addView(ui.label("Empty", 11, 0xff9aa0ae.toInt()).apply {
-            gravity = Gravity.CENTER
-            setPadding(0, 0, 0, 0)
-        }, ViewGroup.LayoutParams(-1, -1))
-        addView(image, ViewGroup.LayoutParams(-1, -1))
-        val known = pictures[slot.slot]?.takeIf { it.first == slot }?.second
-        if (known != null) image.setImageBitmap(known) else scope.launch { image.setImageBitmap(picture(slot)) }
+    /** The question is on the panel with the keyboard. [without] is the button for no name, and null is what it gives. */
+    protected fun askName(question: String, old: String, without: String?, use: (String?) -> Unit) {
+        // The lower panel does not lie under a question that is open on the upper one.
+        if (!host.hasWindowFocus()) return
+        // What Android draws has to fit the look of the menu, also over a game.
+        val look = ContextThemeWrapper(host, R.style.LibraryTheme).apply {
+            val night = if (TwinUi(host).dark) Configuration.UI_MODE_NIGHT_YES else Configuration.UI_MODE_NIGHT_NO
+            applyOverrideConfiguration(Configuration().apply {
+                fontScale = 0f
+                uiMode = host.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK.inv() or night
+            })
+        }
+        val field = DialogTextInputBinding.inflate(LayoutInflater.from(look))
+        field.editText.setText(old)
+        field.editText.selectAll()
+        AlertDialog.Builder(look)
+            .setTitle(question)
+            .setView(field.root)
+            .setPositiveButton(R.string.ok) { _, _ -> use(field.editText.text.toString().trim().ifEmpty { null }) }
+            .setNegativeButton(R.string.cancel, null)
+            .apply { if (without != null) setNeutralButton(without) { _, _ -> use(null) } }
+            .create().apply {
+                window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE)
+                show()
+            }
+        field.editText.requestFocus()
     }
 
-    protected suspend fun picture(slot: SaveStateSlot): Bitmap? {
-        val uri = slot.screenshot ?: return null
-        return withContext(Dispatchers.IO) {
-            runCatching { host.contentResolver.openInputStream(uri)?.use(BitmapFactory::decodeStream) }.getOrNull()
-        }?.also { pictures[slot.slot] = slot to it }
+    /** What the state shows. It comes a moment later. */
+    protected fun PageBuilder.statePicture(slot: SaveStateSlot, radius: Int = 12): View = ScreenPicture(ui, radius).apply {
+        val known = pictures[slot.slot]?.takeIf { it.first == slot.lastUsedDate }?.second
+        if (known != null) image.setImageBitmap(known) else scope.launch { picture(slot)?.let(image::setImageBitmap) ?: image.sign(ui) }
     }
+
+    private suspend fun picture(slot: SaveStateSlot): Bitmap? =
+        rom?.let { data.picture(it, slot, 480) }?.also { pictures[slot.slot] = slot.lastUsedDate to it }
 
     // Display
 
@@ -418,7 +420,7 @@ internal abstract class GameMenu(
             choice("Left stick", if (steering) "The stylus follows the stick inside the circle" else null, listOf("Game", "Stylus"),
                 profile[Field.steering]) { set(Field.steering, it) }
             if (steering) {
-                side = steeringPreview(profile.game, ::set)
+                if (whole) side = steeringPreview(profile.game, ::set)
                 for ((field, note) in listOf(Field.centerX to "Where the stylus rests", Field.centerY to null,
                     Field.radius to "How far it goes", Field.deadZone to "How far the stick moves before it counts",
                     Field.curve to "Above 100% is finer near the center")) {
