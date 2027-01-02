@@ -860,7 +860,7 @@ def panels():
 def touch():
     """A finger on the lower panel. Android lists no texts there, so these are places in dp, for 1240x1080 at 320 dpi."""
     settings, search = (478, 507), (361, 32)
-    display, touch_screen, one, rename, play, close = (220, 90), (530, 162), (560, 391), (545, 268), (138, 200), (588, 36)
+    display, touch_screen, one, rename, play, close = (220, 90), (530, 162), (560, 391), (545, 268), (204, 204), (588, 36)
     shell('settings put global overlay_display_devices 1240x1080/320')
     time.sleep(2)
 

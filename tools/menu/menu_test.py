@@ -191,7 +191,8 @@ def games_and_states():
     check('Quick load: somebody who is quick does not save instead', shell(f'stat -c %y {state}') == saved)
 
     def picture():
-        return shell(f"run-as {APP} sh -c 'stat -c %y files/ss_screenshots/*/0.jpg files/ss_screenshots/*/0.png'").split('\n')
+        # Right after a save there is none for a moment, because the old ones do not fit any more.
+        return shell(f"run-as {APP} sh -c 'stat -c %y files/ss_screenshots/*/0.jpg files/ss_screenshots/*/0.png'; true").split('\n')
     old = picture()
     if 'Resume' not in str(Screen().nodes):
         press(L3, wait=1)

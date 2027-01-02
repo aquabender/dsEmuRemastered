@@ -538,7 +538,7 @@ internal abstract class GameMenu(
         val current = installed.find { it.id == profile.assetPackId }
         action("Original art", "The pictures of the game itself", use(current == null, null))
         for (pack in installed) action(pack.name, describe(pack), use(pack === current, pack.id),
-            Press("", R.drawable.menu_delete, question = "Delete this pack?") {
+            Press("", R.drawable.menu_delete, question = "Delete this pack?", says = "Delete") {
                 data.packs.remove(PackRef(profile.game, pack.id))
                 if (pack === current) use(null) else menu.refresh()
             })
